@@ -8,6 +8,7 @@ audience — is read from the environment only, never hardcoded. A local `.env` 
 from __future__ import annotations
 
 import datetime
+import zoneinfo
 from enum import StrEnum
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,8 +25,10 @@ SUPADATA_API_KEY_ENV = "SUPADATA_API_KEY"
 INGEST_SECRET_ENV = "INGEST_SECRET"
 INGEST_EMAIL_DOMAIN_ENV = "INGEST_EMAIL_DOMAIN"
 
-# Newsletters arrive in morning bursts; waiting this long lets one brief rewrite cover the whole burst.
-BRIEF_REWRITE_DELAY = datetime.timedelta(minutes=15)
+# Newsletters arrive in an early-morning burst plus a few stragglers by mid-afternoon, so the brief is rewritten at
+# set local times rather than after every arrival; each rewrite re-reads the whole inbox, so fewer runs cost less.
+BRIEF_REWRITE_TIMEZONE = zoneinfo.ZoneInfo("America/Chicago")
+BRIEF_REWRITE_TIMES = (datetime.time(hour=9), datetime.time(hour=15))
 
 
 class ConfigError(RuntimeError):
@@ -100,11 +103,28 @@ class Settings(BaseSettings):
             raise ConfigError(f"{ARCHIE_ENV_ENV} must be one of {', '.join(ArchieEnv)}, not {self.archie_env!r}.")
         return ArchieEnv(normalized)
 
-    def brief_rewrite_delay(self) -> datetime.timedelta:
-        """How long a newsletter's arrival waits before the brief is rewritten; none outside `PROD`."""
-        if self.env() == ArchieEnv.PROD:
-            return BRIEF_REWRITE_DELAY
-        return datetime.timedelta(0)
+    def brief_rewrite_delay(self, *, now: datetime.datetime | None = None) -> datetime.timedelta:
+        """How long a newsletter's arrival waits before the brief is rewritten; none outside `PROD`.
+
+        In `PROD` it waits for the next of `BRIEF_REWRITE_TIMES` in `BRIEF_REWRITE_TIMEZONE`. `now` must be timezone-aware.
+        """
+        if self.env() != ArchieEnv.PROD:
+            return datetime.timedelta(0)
+
+        # UTC, so the subtraction counts real elapsed time across a daylight-saving change.
+        current = (now or datetime.datetime.now(tz=datetime.UTC)).astimezone(datetime.UTC)
+        return _next_brief_rewrite(after=current) - current
+
+
+def _next_brief_rewrite(*, after: datetime.datetime) -> datetime.datetime:
+    """The first of `BRIEF_REWRITE_TIMES` strictly after `after`, today or tomorrow in local time."""
+    local_day = after.astimezone(BRIEF_REWRITE_TIMEZONE).date()
+    candidates = [
+        datetime.datetime.combine(day, slot, tzinfo=BRIEF_REWRITE_TIMEZONE)
+        for day in (local_day, local_day + datetime.timedelta(days=1))
+        for slot in BRIEF_REWRITE_TIMES
+    ]
+    return next(candidate for candidate in candidates if candidate > after)
 
 
 def get_settings() -> Settings:

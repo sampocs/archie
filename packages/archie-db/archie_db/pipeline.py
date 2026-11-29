@@ -170,7 +170,7 @@ def finish_step(db: sqlalchemy.orm.Session, *, source: models.Source) -> None:
     to create a primer that is already on its way. A running primer job is the step finishing, so it doesn't block.
 
     A newsletter in the inbox that becomes READY is one the brief now covers, so the user's brief is queued for a
-    rewrite, after the settings' debounce delay so a burst of arrivals shares one.
+    rewrite, at the settings' next scheduled time so a day's arrivals share one or two rewrites.
     """
     required = required_artifacts(kind=models.SourceKind(source.kind), state=models.SourceState(source.state))
     if any(current_artifact(db, source_id=source.id, kind=kind) is None for kind in required):

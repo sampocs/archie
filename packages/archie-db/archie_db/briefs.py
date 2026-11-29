@@ -53,19 +53,21 @@ def open_brief(db: sqlalchemy.orm.Session, *, user_id: int) -> models.Brief | No
 def enqueue_update(db: sqlalchemy.orm.Session, *, user_id: int, delay: datetime.timedelta | None = None) -> None:
     """Queue an `update_brief` for the user, due after `delay` (now when `None`), unless one is already queued.
 
-    A queued one will see every newsletter that is ready by the time it runs; a running one may have read its
-    newsletters already, so it doesn't count and a follow-up is queued.
+    A queued one will see every newsletter that is ready by the time it runs, so it is only moved earlier when this
+    call wants it sooner (an arrival's wait for the next scheduled time mustn't hold back a rewrite wanted now). A
+    running one may have read its newsletters already, so it doesn't count and a follow-up is queued.
     """
-    already_queued = db.scalar(
-        sqlalchemy.select(
-            sqlalchemy.exists().where(
-                models.Job.kind == models.JobKind.UPDATE_BRIEF.value,
-                models.Job.status == models.JobStatus.QUEUED.value,
-                models.Job.user_id == user_id,
-            )
+    queued = db.scalars(
+        sqlalchemy.select(models.Job).where(
+            models.Job.kind == models.JobKind.UPDATE_BRIEF.value,
+            models.Job.status == models.JobStatus.QUEUED.value,
+            models.Job.user_id == user_id,
         )
-    )
-    if already_queued:
+    ).first()
+    if queued is not None:
+        wanted_at = sqlalchemy.func.now() + (delay or datetime.timedelta(0))
+        queued.next_run_at = sqlalchemy.func.least(models.Job.next_run_at, wanted_at)
+        db.flush()
         return
 
     jobs.enqueue(

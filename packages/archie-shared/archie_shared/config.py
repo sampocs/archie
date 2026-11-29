@@ -106,7 +106,8 @@ class Settings(BaseSettings):
     def brief_rewrite_delay(self, *, now: datetime.datetime | None = None) -> datetime.timedelta:
         """How long a newsletter's arrival waits before the brief is rewritten; none outside `PROD`.
 
-        In `PROD` it waits for the next of `BRIEF_REWRITE_TIMES` in `BRIEF_REWRITE_TIMEZONE`. `now` must be timezone-aware.
+        In `PROD` it waits for the next of `BRIEF_REWRITE_TIMES` in `BRIEF_REWRITE_TIMEZONE`. `now` must be aware of
+        its timezone.
         """
         if self.env() != ArchieEnv.PROD:
             return datetime.timedelta(0)

@@ -33,6 +33,7 @@ def test_the_brief_rewrite_runs_at_once_outside_prod(archie_env: str | None) -> 
 def test_the_brief_rewrite_waits_for_the_next_slot_in_prod(
     arrived: datetime.datetime, rewrites: datetime.datetime
 ) -> None:
+    """An arrival waits for the first slot strictly after it, whatever timezone the clock reports in."""
     settings = config.Settings(archie_env="prod")
     arrived_utc = arrived.astimezone(datetime.UTC)
 

@@ -95,7 +95,7 @@ The phone applies it optimistically (brief done, those newsletters briefed).
   unbriefed newsletters behind. Arrivals are debounced: they enqueue it due `Settings.brief_rewrite_delay()` later
   (the next 9am or 3pm Central in prod, none for `dev`/`test`), so a day's newsletters share two rewrites, which reads every
   ready newsletter when it runs; `jobs.enqueue(delay=...)` sets `next_run_at`. `finish_brief`'s follow-up runs at once. At most one QUEUED
-  `update_brief` per user (enqueue is skipped if one is queued; a running one doesn't block a new one, so a newsletter
+  `update_brief` per user (enqueue adds none if one is queued, only moving its due time earlier when asked for sooner; a running one doesn't block a new one, so a newsletter
   that lands mid-run triggers a follow-up).
 - Steps:
   1. Load (or create) the user's open brief. Collect covered newsletters: the user's newsletter sources in `inbox`

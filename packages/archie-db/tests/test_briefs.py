@@ -64,9 +64,29 @@ def test_a_delayed_rewrite_is_due_later_and_covers_a_second_arrival(
 
     [job] = _brief_jobs(db, user_id=user.id)
     db.refresh(job)
-    until_due = db.scalar(sqlalchemy.select(sqlalchemy.func.extract("epoch", job.next_run_at - sqlalchemy.func.now())))
-    assert until_due is not None
-    assert DELAY.total_seconds() - 60 < float(until_due) <= DELAY.total_seconds()
+    assert DELAY.total_seconds() - 60 < _seconds_until_due(db, job=job) <= DELAY.total_seconds()
+
+
+def test_a_rewrite_wanted_now_pulls_a_waiting_scheduled_one_forward(
+    db: sqlalchemy.orm.Session, user: models.User
+) -> None:
+    """Done with newsletters left over wants a rewrite now, even while an arrival's rewrite waits for tomorrow."""
+    briefs.enqueue_update(db, user_id=user.id, delay=datetime.timedelta(hours=18))
+    briefs.enqueue_update(db, user_id=user.id)
+
+    [job] = _brief_jobs(db, user_id=user.id)
+    db.refresh(job)
+    assert _seconds_until_due(db, job=job) <= 0
+
+
+def test_a_later_arrival_does_not_push_a_queued_rewrite_back(db: sqlalchemy.orm.Session, user: models.User) -> None:
+    """An earlier due time wins, whichever call asked for it."""
+    briefs.enqueue_update(db, user_id=user.id, delay=DELAY)
+    briefs.enqueue_update(db, user_id=user.id, delay=datetime.timedelta(hours=18))
+
+    [job] = _brief_jobs(db, user_id=user.id)
+    db.refresh(job)
+    assert DELAY.total_seconds() - 60 < _seconds_until_due(db, job=job) <= DELAY.total_seconds()
 
 
 def test_the_rewrite_job_gets_only_two_attempts(db: sqlalchemy.orm.Session, user: models.User) -> None:
@@ -212,3 +232,9 @@ def _brief_jobs(db: sqlalchemy.orm.Session, *, user_id: int) -> list[models.Job]
             .order_by(models.Job.id)
         )
     )
+
+
+def _seconds_until_due(db: sqlalchemy.orm.Session, *, job: models.Job) -> float:
+    until_due = db.scalar(sqlalchemy.select(sqlalchemy.func.extract("epoch", job.next_run_at - sqlalchemy.func.now())))
+    assert until_due is not None
+    return float(until_due)

@@ -151,3 +151,63 @@ def test_a_huge_image_is_read_only_up_to_the_byte_limit() -> None:
         assert load_images._load(client, url=f"https://{PUBLIC_IP}/big.png") is True
 
     assert served * CHUNK_BYTES < load_images.MAX_IMAGE_BYTES + 2 * CHUNK_BYTES
+
+
+def test_a_host_with_an_over_long_label_is_skipped_without_a_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The idna codec raises UnicodeError for a 64-character label; the loader must treat it as a failed URL."""
+
+    def encode_like_getaddrinfo(host: str, *args: object, **kwargs: object) -> None:
+        # The suite's network guard replaces getaddrinfo; the real one fails in exactly this encode, before any lookup.
+        host.encode("idna")
+
+    monkeypatch.setattr(public_fetch.socket, "getaddrinfo", encode_like_getaddrinfo)
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200)
+
+    with _client(handler) as client:
+        assert load_images._load(client, url="https://" + "a" * 64 + ".example/x.gif") is False
+
+    assert sent == []
+
+
+def test_a_url_that_drips_bytes_past_its_deadline_is_abandoned(monkeypatch: pytest.MonkeyPatch) -> None:
+    """httpx's timeout is per read, so the loader's own wall-clock deadline ends a slow-drip response."""
+    now = [0.0]
+    monkeypatch.setattr(load_images.time, "monotonic", lambda: now[0])
+    served = 0
+
+    def chunks() -> collections.abc.Iterator[bytes]:
+        nonlocal served
+        for _ in range(1000):
+            served += 1
+            now[0] += load_images._URL_DEADLINE_SECONDS / 2
+            yield b"x"
+
+    with _client(lambda request: httpx.Response(200, content=chunks())) as client:
+        assert load_images._load(client, url=f"https://{PUBLIC_IP}/slow.gif") is False
+
+    assert served == 3
+
+
+def test_the_job_budget_skips_the_remaining_urls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Once the first URL has used the whole budget, the others are never requested and the count is the loaded ones."""
+    now = [0.0]
+    monkeypatch.setattr(load_images.time, "monotonic", lambda: now[0])
+    requested: list[str] = []
+
+    def spend_the_budget() -> collections.abc.Iterator[bytes]:
+        yield b"gif"
+        now[0] += load_images._JOB_BUDGET_SECONDS
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested.append(request.url.path)
+        return httpx.Response(200, content=spend_the_budget())
+
+    urls = [f"https://{PUBLIC_IP}/{name}.gif" for name in ("a", "b", "c")]
+    with _client(handler) as client:
+        assert load_images._load_all(client, urls=urls) == 1
+
+    assert requested == ["/a.gif"]

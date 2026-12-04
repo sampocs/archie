@@ -64,6 +64,7 @@ def _resolve(host: str) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:
 
     try:
         infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
-    except socket.gaierror as error:
+    except (socket.gaierror, UnicodeError) as error:
+        # UnicodeError: the idna codec rejects a label over 63 characters, which httpx itself accepts.
         raise RefusedAddressError(f"Refused {host}: it does not resolve") from error
     return [ipaddress.ip_address(info[4][0]) for info in infos]

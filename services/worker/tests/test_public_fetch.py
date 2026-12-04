@@ -15,9 +15,7 @@ CHUNK_BYTES = 65_536
 
 
 def _client(handler: collections.abc.Callable[[httpx.Request], httpx.Response]) -> httpx.Client:
-    return public_fetch.public_client(
-        timeout_seconds=1, max_redirects=5, headers={}, transport=httpx.MockTransport(handler)
-    )
+    return public_fetch.public_client(timeout_seconds=1, headers={}, transport=httpx.MockTransport(handler))
 
 
 def _ok(request: httpx.Request) -> httpx.Response:
@@ -63,8 +61,11 @@ def test_a_redirect_from_a_public_address_to_a_private_one_is_refused_on_the_sec
         seen_hosts.append(request.url.host)
         return httpx.Response(302, headers={"Location": "https://10.0.0.1/internal"})
 
-    with _client(handler) as client, pytest.raises(public_fetch.RefusedAddressError):
-        client.get(f"https://{PUBLIC_IP}/pixel.gif")
+    with _client(handler) as client:
+        first = client.send(client.build_request("GET", f"https://{PUBLIC_IP}/pixel.gif"))
+        assert first.next_request is not None
+        with pytest.raises(public_fetch.RefusedAddressError):
+            client.send(first.next_request)
 
     assert seen_hosts == [PUBLIC_IP]
 
@@ -125,8 +126,8 @@ def test_a_failing_url_is_skipped_and_the_others_still_load() -> None:
     assert requested == ["/missing.gif", "/ok.gif"]
 
 
-def test_a_redirect_loop_gives_up_after_five_hops_and_is_skipped() -> None:
-    """More than five redirects raises inside httpx; the loader treats it as a failed URL."""
+def test_a_redirect_loop_gives_up_after_the_hop_limit_and_is_skipped() -> None:
+    """More than `_MAX_REDIRECTS` redirects is a failed URL, not an error."""
     hops: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -136,7 +137,7 @@ def test_a_redirect_loop_gives_up_after_five_hops_and_is_skipped() -> None:
     with _client(handler) as client:
         assert load_images._load(client, url=f"https://{PUBLIC_IP}/start") is False
 
-    assert len(hops) == 6
+    assert len(hops) == load_images._MAX_REDIRECTS + 1
 
 
 def test_a_huge_image_is_read_only_up_to_the_byte_limit() -> None:
@@ -213,3 +214,52 @@ def test_the_job_budget_skips_the_remaining_urls(monkeypatch: pytest.MonkeyPatch
         assert load_images._load_all(client, urls=urls) == 1
 
     assert requested == ["/a.gif"]
+
+
+def test_a_redirect_body_is_never_read() -> None:
+    """The 302's body is a generator that counts chunks; following by hand drops it unread, then the target loads."""
+    redirect_chunks_served = 0
+
+    def redirect_body() -> collections.abc.Iterator[bytes]:
+        nonlocal redirect_chunks_served
+        for _ in range(1000):
+            redirect_chunks_served += 1
+            yield b"x" * CHUNK_BYTES
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/ok.gif":
+            return httpx.Response(200, stream=httpx.ByteStream(b"gif"))
+        return httpx.Response(302, headers={"Location": f"https://{PUBLIC_IP}/ok.gif"}, content=redirect_body())
+
+    with _client(handler) as client:
+        assert load_images._load(client, url=f"https://{PUBLIC_IP}/start.gif") is True
+
+    assert redirect_chunks_served == 0
+
+
+def test_a_redirect_chain_longer_than_the_limit_is_skipped_without_raising() -> None:
+    """Every hop answers with another redirect; the loader stops at its hop limit and reports failure."""
+    hops = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal hops
+        hops += 1
+        return httpx.Response(302, headers={"Location": f"https://{PUBLIC_IP}/hop{hops}"})
+
+    with _client(handler) as client:
+        assert load_images._load(client, url=f"https://{PUBLIC_IP}/start") is False
+
+    assert hops == load_images._MAX_REDIRECTS + 1
+
+
+def test_a_src_with_an_invalid_ipv6_bracket_is_skipped_without_raising(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`urlsplit` raises ValueError for this; computing the host for the log must not fail the job."""
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise socket.gaierror("no such host")
+
+    # httpx percent-encodes the bracket into a hostname, which the guard then fails to resolve.
+    monkeypatch.setattr(public_fetch.socket, "getaddrinfo", fail)
+
+    with _client(_ok) as client:
+        assert load_images._load(client, url="https://[x/a.gif") is False

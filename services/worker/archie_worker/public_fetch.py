@@ -1,8 +1,9 @@
 """An HTTP client that only talks to the public internet over https.
 
 Image URLs come from outside mail, so a hostile sender could point one at this machine's private network or a cloud
-metadata address. The client refuses every request, the first and each redirect hop, unless the scheme is https and
-every address the host resolves to is global. The check runs when the request is built, so DNS rebinding between
+metadata address. The client refuses every request it sends, the first and each redirect hop the caller follows by
+hand (it never follows redirects itself, so a redirect body is never read), unless the scheme is https and every
+address the host resolves to is global. The check runs when the request is built, so DNS rebinding between
 that lookup and the connection could slip past; that is accepted because only allowed senders trigger fetches and
 the responses are discarded.
 """
@@ -25,18 +26,17 @@ class RefusedAddressError(httpx.HTTPError):
 def public_client(
     *,
     timeout_seconds: float,
-    max_redirects: int,
     headers: Mapping[str, str],
     transport: httpx.BaseTransport | None = None,
 ) -> httpx.Client:
-    """A client that follows up to `max_redirects` redirects and raises `RefusedAddressError` for a non-public hop.
+    """A client that raises `RefusedAddressError` for any non-public request and never follows redirects itself.
 
+    The caller loops over `response.next_request`, so the guard runs on each hop and no redirect body is read.
     `transport` stands in for the network in tests; the guard runs in front of it either way.
     """
     return httpx.Client(
         timeout=timeout_seconds,
-        follow_redirects=True,
-        max_redirects=max_redirects,
+        follow_redirects=False,
         headers=headers,
         transport=transport,
         event_hooks={"request": [_refuse_non_public]},

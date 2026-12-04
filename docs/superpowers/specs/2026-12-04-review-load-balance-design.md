@@ -27,7 +27,7 @@ they get reviewed. Nothing changes in the UI.
 **Scheduler (`schedule.ts`).** FSRS stays `enable_fuzz: false`, so FSRS's own interval is unchanged. `applyGrade` and
 `knewItState` take a `load: DueLoad`. When the FSRS result is in `review` state, its due day is replaced by
 `balancedDays(...)` (interval = whole days from `now` to the FSRS due date; elapsed = whole days since the last review,
-as `toFsrsCard` computes it). Relearning (missed) results and short intervals are left alone. The extra-practice rule
+as `toFsrsCard` computes it). Missed grades (never balanced) and short intervals are left alone. The extra-practice rule
 runs after placement: a card that wasn't due never moves later than it already was.
 
 **Load source.** `getOtherDueDates(db, cardId)` in `app/src/db/dueDates.ts` returns the `dueAt` of every card that is

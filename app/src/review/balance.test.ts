@@ -72,6 +72,7 @@ describe("balancedDays", () => {
     // Day 10's cards are due at 23:30 local; a card placed at noon now still lands on that same local day's count.
     const load = dueLoadOf([dayAt(10, 23, 30), dayAt(10, 23, 45)]);
 
-    expect(balance(load)).not.toBe(10);
+    // Day 10 is busy and 8, 9, 11, 12 are empty; 9 and 11 tie on distance, and the earlier wins.
+    expect(balance(load)).toBe(9);
   });
 });

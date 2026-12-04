@@ -196,3 +196,51 @@ def test_a_sender_address_is_lower_cased_and_a_missing_from_gives_none() -> None
 
     assert with_from.sender_address == "writer@example.com"
     assert (without_from.sender_address, without_from.sender, without_from.list_id) == (None, None, None)
+
+
+def _email_with_body(body: str | None) -> bytes:
+    message = email.message.EmailMessage()
+    message["From"] = "writer@example.com"
+    message["Subject"] = "An issue"
+    message["Message-ID"] = "<images@example.com>"
+    message.set_content("A plain part.")
+    if body is not None:
+        message.add_alternative(f"<html><body>{body}</body></html>", subtype="html")
+    return message.as_bytes()
+
+
+def test_image_urls_keep_only_https_sources_unique_and_in_document_order() -> None:
+    """Relative, http, data and cid sources and a repeat are dropped; whitespace around a source is stripped."""
+    body = (
+        '<img src="https://a.example/1.gif"><img src="/relative.gif"><img src="http://b.example/2.gif">'
+        '<img src="data:image/gif;base64,R0lGOD"><img src="cid:logo@example"><img alt="no source">'
+        '<img src="  https://c.example/3.gif  "><img src="https://a.example/1.gif">'
+    )
+
+    parsed = email_message.parse(_email_with_body(body))
+
+    assert parsed.image_urls == ["https://a.example/1.gif", "https://c.example/3.gif"]
+
+
+def test_image_urls_are_capped_at_forty_and_a_source_over_2048_characters_is_skipped() -> None:
+    """The first 40 qualifying sources are kept; an over-long one doesn't count toward them."""
+    too_long = "https://long.example/" + "x" * email_message.MAX_IMAGE_URL_LENGTH
+    just_fits = "https://fits.example/" + "y" * (email_message.MAX_IMAGE_URL_LENGTH - len("https://fits.example/"))
+    body = f'<img src="{too_long}"><img src="{just_fits}">' + "".join(
+        f'<img src="https://cdn.example/{index}.gif">' for index in range(60)
+    )
+
+    parsed = email_message.parse(_email_with_body(body))
+
+    expected_tail = [f"https://cdn.example/{index}.gif" for index in range(email_message.MAX_IMAGE_URLS - 1)]
+    assert parsed.image_urls == [just_fits, *expected_tail]
+
+
+def test_an_email_with_no_html_part_has_no_image_urls() -> None:
+    """A plain-text email, even one that mentions an img tag, yields none."""
+    message = email.message.EmailMessage()
+    message["From"] = "writer@example.com"
+    message["Message-ID"] = "<plain@example.com>"
+    message.set_content('<img src="https://a.example/1.gif">')
+
+    assert email_message.parse(message.as_bytes()).image_urls == []

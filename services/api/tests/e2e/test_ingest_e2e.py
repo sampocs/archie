@@ -334,6 +334,84 @@ def test_an_email_from_an_allowed_sender_is_processed_as_before_and_keeps_its_ad
     assert (job.kind, job.payload[pipeline.SOURCE_ID_KEY]) == ("fetch_content", str(source.id))
 
 
+def test_an_allowed_sender_with_images_queues_one_single_attempt_load_images_job(live_stack: LiveStack) -> None:
+    """The https images, unique and in order, go to the user's one load_images job, beside fetch_content."""
+    address = _ingest_address(live_stack)
+    _allow(live_stack, address="writer@example.com")
+
+    raw = _newsletter_with_images(message_id="img@example.com")
+
+    assert _deliver(live_stack, raw=raw, to=address).status_code == 202
+
+    [source] = _source_rows(live_stack)
+    [job] = _load_images_jobs(live_stack)
+    assert job.payload == {"urls": ["https://pixel.example/open/abc123.gif", "https://cdn.example/hero.png"]}
+    assert (job.max_attempts, job.user_id) == (1, source.user_id)
+    kinds = sorted(row.kind for row in _query(live_stack, sqlalchemy.select(models.Job)))
+    assert kinds == ["fetch_content", "load_images"]
+
+
+def test_an_allowed_email_with_images_but_no_readable_text_still_queues_load_images_alone(
+    live_stack: LiveStack,
+) -> None:
+    """Unreadable allowed mail fails its source and queues no fetch_content, yet the sender still sees an open."""
+    address = _ingest_address(live_stack)
+    _allow(live_stack, address="writer@example.com")
+    raw = _newsletter_with_images(message_id="unreadable@example.com", readable=False)
+
+    assert _deliver(live_stack, raw=raw, to=address).status_code == 202
+
+    [source] = _source_rows(live_stack)
+    assert (source.processing, source.processing_error) == ("failed", models.UNREADABLE_EMAIL_ERROR)
+    [job] = _query(live_stack, sqlalchemy.select(models.Job))
+    assert (job.kind, job.payload["urls"][0]) == ("load_images", "https://pixel.example/open/abc123.gif")
+
+
+def test_an_allowed_email_without_images_queues_no_load_images_job(live_stack: LiveStack) -> None:
+    """Nothing to load, nothing queued: only fetch_content."""
+    address = _ingest_address(live_stack)
+    _allow(live_stack, address="writer@example.com")
+
+    assert _deliver(live_stack, raw=_ordinary_newsletter(message_id="plain@example.com"), to=address).status_code == 202
+
+    assert _load_images_jobs(live_stack) == []
+    [job] = _query(live_stack, sqlalchemy.select(models.Job))
+    assert job.kind == "fetch_content"
+
+
+def test_pending_and_blocked_senders_never_get_their_images_loaded(live_stack: LiveStack) -> None:
+    """A sender nobody decided on, and a blocked one, must not learn the address is live."""
+    address = _ingest_address(live_stack)
+    _decide(live_stack, address="spammer@blocked.example.net", status=models.SenderStatus.BLOCKED)
+    blocked = _newsletter_with_images(message_id="blocked@example.com", sender="spammer@blocked.example.net")
+
+    pending = _newsletter_with_images(message_id="pending@example.com")
+
+    assert _deliver(live_stack, raw=pending, to=address).status_code == 202
+    assert _deliver(live_stack, raw=blocked, to=address).status_code == 202
+
+    [pending_source] = _source_rows(live_stack)
+    assert pending_source.sender_pending is True
+    assert _query(live_stack, sqlalchemy.select(models.Job)) == []
+
+
+def test_a_signup_confirmation_with_images_never_gets_them_loaded(live_stack: LiveStack) -> None:
+    """A confirmation from an allowed sender is shown at once and queues nothing, images included."""
+    address = _ingest_address(live_stack)
+    _allow(live_stack, address="writer@example.com")
+    raw = _newsletter_with_images(
+        message_id="confirm@example.com",
+        subject="Please confirm your subscription",
+        extra_html='<a href="https://example.com/c">Confirm email</a>',
+    )
+
+    assert _deliver(live_stack, raw=raw, to=address).status_code == 202
+
+    [source] = _source_rows(live_stack)
+    assert source.confirm_url == "https://example.com/c"
+    assert _query(live_stack, sqlalchemy.select(models.Job)) == []
+
+
 def test_an_email_from_a_blocked_sender_is_accepted_and_dropped(live_stack: LiveStack) -> None:
     """A blocked sender costs nothing and shows nothing; its mail is acknowledged so Cloudflare doesn't retry."""
     address = _ingest_address(live_stack)
@@ -475,6 +553,33 @@ def _decide(
         db.commit()
 
     _query_with(live_stack, run)
+
+
+def _newsletter_with_images(
+    *,
+    message_id: str,
+    subject: str = "An issue with pictures",
+    readable: bool = True,
+    sender: str = "writer@example.com",
+    extra_html: str = "",
+) -> bytes:
+    """An HTML newsletter holding two https images, a repeat and an http one, plus any `extra_html`."""
+    message = email.message.EmailMessage()
+    message["From"] = f"Writer Name <{sender}>"
+    message["Subject"] = subject
+    message["Message-ID"] = f"<{message_id}>"
+    message.set_content("Just a short plain note." if readable else "")
+    message.add_alternative(
+        '<html><body><p>Hello</p><img src="https://pixel.example/open/abc123.gif">'
+        '<img src="https://cdn.example/hero.png"><img src="https://pixel.example/open/abc123.gif">'
+        '<img src="http://insecure.example/x.gif">' + extra_html + "</body></html>",
+        subtype="html",
+    )
+    return message.as_bytes()
+
+
+def _load_images_jobs(live_stack: LiveStack) -> list[models.Job]:
+    return [job for job in _query(live_stack, sqlalchemy.select(models.Job)) if job.kind == "load_images"]
 
 
 def _ordinary_newsletter(*, message_id: str) -> bytes:

@@ -10,7 +10,7 @@ from typing import Annotated
 
 import fastapi
 import sqlalchemy
-from archie_db import changes, models, pipeline, senders
+from archie_db import changes, jobs, models, pipeline, senders
 from archie_shared import config, urls
 from sqlalchemy import orm
 
@@ -131,10 +131,14 @@ def _insert_newsletter(
 ) -> None:
     """Add the source and its captured text, and queue fetch_content (which only has to analyze a capture).
 
+    For mail from an allowed sender, readable or not, it also queues one `load_images` job (one attempt) when the
+    email has images, so the sender sees an open.
+
     A signup confirmation (`parsed.confirm_url`) is stored the same way but is `ready` at once and queues nothing: it
     is never summarised, carded, embedded or briefed, and the owner opens its link from the phone. So is mail from a
     sender nobody has allowed yet (`pending`): ready at once, with no error even when unreadable, and no jobs, until
-    the owner allows the sender (see `senders.resolve_pending`) or blocks it.
+    the owner allows the sender (see `senders.resolve_pending`) or blocks it. Neither loads images, so a sender never
+    learns the address is live before the owner says so.
     """
     text, subject = parsed.text, parsed.subject
     confirm_url = parsed.confirm_url
@@ -164,13 +168,22 @@ def _insert_newsletter(
     db.add(source)
     db.flush()
 
-    if not readable:
-        return
-    db.add(models.SourceCapture(source_id=source.id, title=subject, text=text))
-    db.flush()
+    if readable:
+        db.add(models.SourceCapture(source_id=source.id, title=subject, text=text))
+        db.flush()
     if confirm_url or pending:
         return
-    pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.FETCH_CONTENT])
+
+    if readable:
+        pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.FETCH_CONTENT])
+    if parsed.image_urls:
+        jobs.enqueue(
+            db,
+            kind=models.JobKind.LOAD_IMAGES,
+            user_id=user.id,
+            payload={jobs.IMAGE_URLS_KEY: parsed.image_urls},
+            max_attempts=1,
+        )
 
 
 def _newsletter_processing(*, readable: bool, ready_unprocessed: bool) -> models.ProcessingStatus:

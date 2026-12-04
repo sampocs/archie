@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/api/client";
 import { reviewCard } from "@/db/actions";
 import { db } from "@/db/client";
+import { getOtherDueDates } from "@/db/dueDates";
 import { requestSync } from "@/sync/useSync";
 import { haptic } from "@/ui/haptics";
 
+import { dueLoadOf } from "./balance";
 import { GRADE_TIMEOUT_MS } from "./constants";
 import {
   GRADE_FAILED_REASON,
@@ -61,7 +63,10 @@ export function useGrader({ card, wasDue, sessionKey, onGraded }: GraderArgs) {
   }, []);
 
   function record(grade: ReviewGrade, gradedBy: "model" | "self", answer: string, missing: string): RecordedReview {
-    const input = reviewInputFor(latest.current.card, { grade, gradedBy, answer, missing, wasDue, now: new Date() });
+    // Read at the grade, so it sees every review saved before this one.
+    const load = dueLoadOf(getOtherDueDates(db, latest.current.card.id));
+    const review = { grade, gradedBy, answer, missing, wasDue, now: new Date() };
+    const input = reviewInputFor(latest.current.card, review, load);
     const reviewId = reviewCard(db, input);
     requestSync();
     latest.current.onGraded(input.cardId, grade);
@@ -116,7 +121,8 @@ export function useGrader({ card, wasDue, sessionKey, onGraded }: GraderArgs) {
   // "I actually knew it": a self got_it replacing the model's review, scheduled from where that review started.
   function knewIt(): void {
     if (phase.kind !== "graded" || phase.replaced === null) return;
-    const input = knewItInput(latest.current.card, phase.replaced, phase.answer, new Date());
+    const load = dueLoadOf(getOtherDueDates(db, latest.current.card.id));
+    const input = knewItInput(latest.current.card, phase.replaced, phase.answer, new Date(), load);
     reviewCard(db, input);
     requestSync();
     latest.current.onGraded(input.cardId, "got_it");

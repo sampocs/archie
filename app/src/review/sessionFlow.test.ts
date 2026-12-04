@@ -118,7 +118,7 @@ describe("reviewInputFor and knewItInput", () => {
       missing: "the spiral",
       wasDue: true,
       now: NOW,
-    });
+    }, new Map());
     expect(input).toEqual({
       cardId: "c1",
       grade: "partly",
@@ -128,15 +128,15 @@ describe("reviewInputFor and knewItInput", () => {
       wasDue: true,
       reviewedAt: NOW,
       stateBefore: fsrsFieldsOf(card),
-      stateAfter: applyGrade({ ...fsrsFieldsOf(card), kind: card.kind }, "partly", NOW, true),
+      stateAfter: applyGrade({ ...fsrsFieldsOf(card), kind: card.kind }, "partly", NOW, true, new Map()),
     });
   });
 
   it("drops the missing line for got_it and for any self-grade; an empty answer is null", () => {
     const base = { answer: "x", missing: "", wasDue: true, now: NOW };
-    expect(reviewInputFor(card, { ...base, grade: "got_it", gradedBy: "model" }).missing).toBeNull();
-    expect(reviewInputFor(card, { ...base, grade: "missed", gradedBy: "self", missing: "y" }).missing).toBeNull();
-    expect(reviewInputFor(card, { ...base, answer: " ", grade: "missed", gradedBy: "self" }).answer).toBeNull();
+    expect(reviewInputFor(card, { ...base, grade: "got_it", gradedBy: "model" }, new Map()).missing).toBeNull();
+    expect(reviewInputFor(card, { ...base, grade: "missed", gradedBy: "self", missing: "y" }, new Map()).missing).toBeNull();
+    expect(reviewInputFor(card, { ...base, answer: " ", grade: "missed", gradedBy: "self" }, new Map()).answer).toBeNull();
   });
 
   it("I actually knew it replaces the review, starting from that review's state", () => {
@@ -147,13 +147,13 @@ describe("reviewInputFor and knewItInput", () => {
       missing: "all of it",
       wasDue: false,
       now: NOW,
-    });
+    }, new Map());
     const replaced = recordedReview("r1", first);
     const later = new Date(NOW.getTime() + 5_000);
     // The card row now holds the missed state; the redo must ignore it.
     const graded = { ...card, ...first.stateAfter };
 
-    expect(knewItInput(graded, replaced, "no idea", later)).toEqual({
+    expect(knewItInput(graded, replaced, "no idea", later, new Map())).toEqual({
       cardId: "c1",
       grade: "got_it",
       gradedBy: "self",
@@ -162,7 +162,7 @@ describe("reviewInputFor and knewItInput", () => {
       wasDue: false,
       reviewedAt: later,
       stateBefore: fsrsFieldsOf(card),
-      stateAfter: knewItState(card.kind, replaced),
+      stateAfter: knewItState(card.kind, replaced, new Map()),
       replacesReviewId: "r1",
     });
     expect(replaced.reviewedAt).toBe(NOW.toISOString());

@@ -2,6 +2,7 @@
 // how a grading call is timed out, what each review records, and the Done screen's summary line.
 import type { ReviewInput } from "@/db/actions";
 
+import type { DueLoad } from "./balance";
 import { applyGrade, knewItState } from "./schedule";
 import { cardsWord } from "./labels";
 import { SESSION_MODES, type SessionMode } from "./session";
@@ -90,6 +91,7 @@ export function reviewInputFor(
     wasDue: boolean;
     now: Date;
   },
+  load: DueLoad,
 ): ReviewInput {
   const stateBefore = fsrsFieldsOf(card);
   const keepsMissing = review.gradedBy === "model" && review.grade !== "got_it";
@@ -102,12 +104,18 @@ export function reviewInputFor(
     wasDue: review.wasDue,
     reviewedAt: review.now,
     stateBefore,
-    stateAfter: applyGrade({ ...stateBefore, kind: card.kind }, review.grade, review.now, review.wasDue),
+    stateAfter: applyGrade({ ...stateBefore, kind: card.kind }, review.grade, review.now, review.wasDue, load),
   };
 }
 
 /** "I actually knew it": a self got_it that replaces `replaced`, scheduled from the state that review started from. */
-export function knewItInput(card: CardRow, replaced: RecordedReview, answer: string, now: Date): ReviewInput {
+export function knewItInput(
+  card: CardRow,
+  replaced: RecordedReview,
+  answer: string,
+  now: Date,
+  load: DueLoad,
+): ReviewInput {
   return {
     cardId: card.id,
     grade: "got_it",
@@ -117,7 +125,7 @@ export function knewItInput(card: CardRow, replaced: RecordedReview, answer: str
     wasDue: replaced.wasDue,
     reviewedAt: now,
     stateBefore: replaced.stateBefore,
-    stateAfter: knewItState(card.kind, replaced),
+    stateAfter: knewItState(card.kind, replaced, load),
     replacesReviewId: replaced.reviewId,
   };
 }

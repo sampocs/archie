@@ -1,9 +1,11 @@
 """Turn a raw RFC 822 email into the few fields a newsletter source needs.
 
 The message is outside input: it is parsed as data, its HTML is reduced to markdown by trafilatura (headings and
-paragraphs kept), and nothing in it is ever executed or followed. A signup confirmation (a newsletter's "confirm your
-signup" mail, or Gmail's forwarding confirmation) is recognised here and its link is kept in `confirm_url`; the link
-is only stored, never fetched.
+paragraphs kept), and nothing in it is ever executed. No link is followed: a signup confirmation (a newsletter's
+"confirm your signup" mail, or Gmail's forwarding confirmation) is recognised here and its link is kept in
+`confirm_url`, only stored, never fetched. The one thing loaded is each `<img>` URL, listed in `image_urls`: for a
+newsletter from an allowed sender the worker loads them once, discarding the bytes, because senders count an image
+load as an open and stop mailing a subscription that never opens (see `archie_worker.handlers.load_images`).
 """
 
 from __future__ import annotations
@@ -63,6 +65,8 @@ _CONFIRM_LINK_TEXTS = frozenset(
 )
 # A regular issue can carry a stray "Confirm subscription" link, so the subject has to say it too (lower-cased).
 _CONFIRM_SUBJECT_WORDS = ("confirm", "verify", "activate")
+MAX_IMAGE_URLS = 40
+MAX_IMAGE_URL_LENGTH = 2048
 MAX_CONFIRM_URL_LENGTH = 2048  # the width of the `Source.confirm_url` column
 _GMAIL_FORWARDING_SENDER = "forwarding-noreply@google.com"
 _GMAIL_FORWARDING_SUBJECT = "Forwarding Confirmation"
@@ -71,6 +75,8 @@ _GMAIL_CONFIRM_URL = re.compile(r"https://mail-settings\.google\.com/mail/vf-[^\
 _HTTPS_PREFIX = "https://"
 _ANCHOR_TAG = "a"
 _HREF_ATTRIBUTE = "href"
+_IMAGE_TAG = "img"
+_SRC_ATTRIBUTE = "src"
 _MESSAGE_ID_FALLBACK_PREFIX = "sha256:"
 MAX_MESSAGE_ID_LENGTH = 998  # the width of the `Source.newsletter_message_id` column
 
@@ -89,6 +95,8 @@ class ParsedEmail:
     text: str
     # Set when this is a signup confirmation: the https link that confirms it (see `_confirm_url`).
     confirm_url: str | None
+    # Every https `<img src>` of the HTML part, de-duplicated, in document order, capped (see `_image_urls`).
+    image_urls: list[str]
 
 
 def parse(raw: bytes) -> ParsedEmail:
@@ -108,6 +116,7 @@ def parse(raw: bytes) -> ParsedEmail:
         web_url=_web_url(message, plain=plain, html=html),
         text=_without_nul(_readable_text(html=html, plain=plain)[:MAX_TEXT_LENGTH]),
         confirm_url=_confirm_url(message, subject=subject, plain=plain, html=html),
+        image_urls=_image_urls(html),
     )
 
 
@@ -234,6 +243,31 @@ class _LinkFinder(html.parser.HTMLParser):
         if self.url is None and link_text in self._link_texts and href.startswith(_HTTPS_PREFIX):
             self.url = href
         self._href = None
+
+
+def _image_urls(html_text: str) -> list[str]:
+    """The https image sources worth loading: stripped, unique, at most `MAX_IMAGE_URL_LENGTH` long, first 40 kept."""
+    finder = _ImageFinder()
+    finder.feed(html_text)
+    finder.close()
+    return finder.urls
+
+
+class _ImageFinder(html.parser.HTMLParser):
+    """Collects each `<img>`'s https `src` in document order, without repeats, up to `MAX_IMAGE_URLS`."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.urls: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != _IMAGE_TAG or len(self.urls) >= MAX_IMAGE_URLS:
+            return
+
+        source = (dict(attrs).get(_SRC_ATTRIBUTE) or "").strip()
+        # Relative, http, data and cid sources can't be a sender's per-recipient pixel over https, so they are skipped.
+        if source.startswith(_HTTPS_PREFIX) and len(source) <= MAX_IMAGE_URL_LENGTH and source not in self.urls:
+            self.urls.append(source)
 
 
 def _body_text(message: email.message.Message, *, subtype: str) -> str:

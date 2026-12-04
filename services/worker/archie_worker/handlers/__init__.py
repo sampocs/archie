@@ -17,6 +17,7 @@ from archie_worker.handlers import (
     fetch_content,
     fetch_title,
     file_topic,
+    load_images,
     name_chat,
     news_quiz,
     note_cards,
@@ -99,4 +100,6 @@ HANDLERS: dict[models.JobKind, HandlerSpec] = {
     models.JobKind.BOOK_CARDS: HandlerSpec(run=book_cards.handle),
     # When it gives up a chat about an item is named after the item; a general chat keeps its first question.
     models.JobKind.NAME_CHAT: HandlerSpec(run=name_chat.handle, on_final_failure=name_chat.name_from_fallback),
+    # No failure hook: a missed open only matters if it keeps happening, and nothing shows on the newsletter.
+    models.JobKind.LOAD_IMAGES: HandlerSpec(run=load_images.handle),
 }

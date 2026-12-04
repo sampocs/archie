@@ -187,6 +187,7 @@ class JobKind(StrEnum):
     WRITE_BOOK = "write_book"
     BOOK_CARDS = "book_cards"
     NAME_CHAT = "name_chat"
+    LOAD_IMAGES = "load_images"
 
 
 class TopicOrigin(StrEnum):

@@ -21,6 +21,9 @@ TAKE_VERSION_ID_KEY = "take_version_id"
 ITEM_KIND_KEY = "item_kind"
 ITEM_ID_KEY = "item_id"
 
+# A `load_images` job's payload key: the list of https image URLs to load once.
+IMAGE_URLS_KEY = "urls"
+
 
 def enqueue(
     db: sqlalchemy.orm.Session,

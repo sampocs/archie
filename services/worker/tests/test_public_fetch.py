@@ -21,7 +21,7 @@ def _client(handler: collections.abc.Callable[[httpx.Request], httpx.Response]) 
 
 
 def _ok(request: httpx.Request) -> httpx.Response:
-    return httpx.Response(200, content=b"gif")
+    return httpx.Response(200, stream=httpx.ByteStream(b"gif"))
 
 
 def _resolving_to(monkeypatch: pytest.MonkeyPatch, *addresses: str) -> None:
@@ -36,6 +36,8 @@ def _resolving_to(monkeypatch: pytest.MonkeyPatch, *addresses: str) -> None:
         "https://10.0.0.1/",
         "https://169.254.169.254/latest/meta-data",
         "https://[::1]/",
+        "https://[64:ff9b::7f00:1]/",
+        "https://[::127.0.0.1]/",
         f"http://{PUBLIC_IP}/pixel.gif",
     ],
 )
@@ -107,7 +109,7 @@ def test_a_failing_url_is_skipped_and_the_others_still_load() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         requested.append(request.url.path)
-        return httpx.Response(404 if request.url.path == "/missing.gif" else 200, content=b"gif")
+        return httpx.Response(404 if request.url.path == "/missing.gif" else 200, stream=httpx.ByteStream(b"gif"))
 
     with _client(handler) as client:
         results = [

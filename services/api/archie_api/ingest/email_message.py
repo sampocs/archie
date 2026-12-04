@@ -246,7 +246,8 @@ class _LinkFinder(html.parser.HTMLParser):
 
 
 def _image_urls(html_text: str) -> list[str]:
-    """The https image sources worth loading: stripped, unique, at most `MAX_IMAGE_URL_LENGTH` long, first 40 kept."""
+    """The https image sources worth loading: stripped, unique, at most `MAX_IMAGE_URL_LENGTH` long, and the first
+    `MAX_IMAGE_URLS` of them."""
     finder = _ImageFinder()
     finder.feed(html_text)
     finder.close()

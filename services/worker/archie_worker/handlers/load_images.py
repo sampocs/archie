@@ -62,7 +62,7 @@ def _load_all(client: httpx.Client, *, urls: list[str]) -> int:
 
 
 def _load(client: httpx.Client, *, url: str) -> bool:
-    """Read up to `MAX_IMAGE_BYTES` of `url` and throw them away; False (logged by host) when it fails or runs late."""
+    """Read `url`'s first `MAX_IMAGE_BYTES` wire bytes (never inflated), discard them; False if it fails or is slow."""
     host = urllib.parse.urlsplit(url).hostname
     deadline = time.monotonic() + _URL_DEADLINE_SECONDS
 
@@ -71,7 +71,7 @@ def _load(client: httpx.Client, *, url: str) -> bool:
             response.raise_for_status()
 
             read = 0
-            for chunk in response.iter_bytes():
+            for chunk in response.iter_raw():
                 read += len(chunk)
                 if read >= MAX_IMAGE_BYTES:
                     break

@@ -44,7 +44,7 @@ def test_a_real_image_is_loaded_once_and_the_job_is_done(
     with _replay(request) as cassette:
         assert loop.run_one(engine, handlers=handlers.HANDLERS) is True
 
-    assert cassette.play_count == 1
+    assert len(cassette.requests) == 1
     job = _only_job(engine)
     assert (job.status, job.attempts, job.max_attempts) == (models.JobStatus.DONE.value, 1, 1)
 
@@ -58,7 +58,7 @@ def test_a_refused_address_in_the_list_does_not_fail_the_job_or_stop_the_rest(
     with _replay(request) as cassette:
         loop.run_one(engine, handlers=handlers.HANDLERS)
 
-    assert cassette.play_count == 1
+    assert len(cassette.requests) == 1
     job = _only_job(engine)
     assert (job.status, job.last_error) == (models.JobStatus.DONE.value, None)
 

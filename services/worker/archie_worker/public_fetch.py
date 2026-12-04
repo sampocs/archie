@@ -43,6 +43,10 @@ def public_client(
     )
 
 
+_NAT64_NETWORK = ipaddress.IPv6Network("64:ff9b::/96")
+_IPV4_COMPATIBLE_NETWORK = ipaddress.IPv6Network("::/96")
+
+
 def _refuse_non_public(request: httpx.Request) -> None:
     if request.url.scheme != _HTTPS_SCHEME:
         raise RefusedAddressError(f"Refused a {request.url.scheme} request: only https is loaded")
@@ -51,8 +55,19 @@ def _refuse_non_public(request: httpx.Request) -> None:
     if not host:
         raise RefusedAddressError("Refused a request with no host")
 
-    if not all(address.is_global for address in _resolve(host)):
+    if not all(_is_public(address) for address in _resolve(host)):
         raise RefusedAddressError(f"Refused {host}: it does not resolve to a public address")
+
+
+def _is_public(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Global; a NAT64 (`64:ff9b::/96`) or IPv4-compatible (`::/96`) address is judged by its embedded IPv4."""
+    embeds_ipv4 = isinstance(address, ipaddress.IPv6Address) and (
+        address in _NAT64_NETWORK or address in _IPV4_COMPATIBLE_NETWORK
+    )
+    if embeds_ipv4:
+        return ipaddress.IPv4Address(address.packed[-4:]).is_global
+
+    return address.is_global
 
 
 def _resolve(host: str) -> list[ipaddress.IPv4Address | ipaddress.IPv6Address]:

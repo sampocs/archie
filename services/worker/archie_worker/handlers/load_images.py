@@ -85,7 +85,9 @@ def _load(client: httpx.Client, *, url: str) -> bool:
                 request = response.next_request
             finally:
                 response.close()
-    except (httpx.HTTPError, httpx.InvalidURL) as error:
+    # ValueError covers what httpx raises outside its own hierarchy, like an IDNAError for a bad `xn--` host label
+    # in a src or a redirect's Location: one odd image must not fail the job and skip the rest.
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as error:
         _logger.info("Could not load an image from %s: %s", host, type(error).__name__)
         return False
 

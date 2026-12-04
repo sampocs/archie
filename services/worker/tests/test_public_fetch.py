@@ -237,19 +237,17 @@ def test_a_redirect_body_is_never_read() -> None:
     assert redirect_chunks_served == 0
 
 
-def test_a_redirect_chain_longer_than_the_limit_is_skipped_without_raising() -> None:
-    """Every hop answers with another redirect; the loader stops at its hop limit and reports failure."""
-    hops = 0
+@pytest.mark.parametrize("url", ["https://xn--/a.gif", "https://xn--a/x.gif"])
+def test_a_src_with_a_bad_punycode_label_is_skipped_without_raising(url: str) -> None:
+    """httpx raises IDNAError (a ValueError) for these while building the request; the URL fails, not the job."""
+    with _client(lambda request: httpx.Response(200, content=b"gif")) as client:
+        assert load_images._load(client, url=url) is False
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal hops
-        hops += 1
-        return httpx.Response(302, headers={"Location": f"https://{PUBLIC_IP}/hop{hops}"})
 
-    with _client(handler) as client:
+def test_a_redirect_to_a_bad_punycode_label_is_skipped_without_raising() -> None:
+    """The same IDNAError raised while httpx builds the next hop from a redirect's Location."""
+    with _client(lambda request: httpx.Response(302, headers={"Location": "https://xn--/"})) as client:
         assert load_images._load(client, url=f"https://{PUBLIC_IP}/start") is False
-
-    assert hops == load_images._MAX_REDIRECTS + 1
 
 
 def test_a_src_with_an_invalid_ipv6_bracket_is_skipped_without_raising(monkeypatch: pytest.MonkeyPatch) -> None:

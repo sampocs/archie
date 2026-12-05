@@ -5,7 +5,14 @@ import { Card } from "@/theme/components/Card";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
-type GroupedListProps = { title?: string; right?: ReactNode; children: ReactNode; testID?: string };
+type GroupedListProps = {
+  title?: string;
+  // A section title (Today's "Up next") rather than the small label most lists use.
+  prominentTitle?: boolean;
+  right?: ReactNode;
+  children: ReactNode;
+  testID?: string;
+};
 
 // `roundTop` / `roundBottom`: the row sits at the card's top or bottom, so what it slides out is clipped to the card's
 // rounded corners there.
@@ -19,7 +26,7 @@ export const NO_BLEED: RowBleed = { left: 0, right: 0, roundTop: false, roundBot
 export const RowBleedContext = createContext<RowBleed>(NO_BLEED);
 
 /** A section label row above a card of children separated by hairlines. */
-export function GroupedList({ title, right, children, testID }: GroupedListProps) {
+export function GroupedList({ title, prominentTitle, right, children, testID }: GroupedListProps) {
   const theme = useTheme();
   const items = Children.toArray(children);
   const inset = theme.spacing.lg;
@@ -28,9 +35,15 @@ export function GroupedList({ title, right, children, testID }: GroupedListProps
     <View testID={testID} style={{ gap: theme.spacing.sm }}>
       {title || right ? (
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text variant="monoLabel" tone="ink3">
-            {title}
-          </Text>
+          {prominentTitle ? (
+            <Text variant="articleTitle" style={{ fontSize: 20, letterSpacing: -0.03 * 20 }}>
+              {title}
+            </Text>
+          ) : (
+            <Text variant="monoLabel" tone="ink3">
+              {title}
+            </Text>
+          )}
           {right}
         </View>
       ) : null}

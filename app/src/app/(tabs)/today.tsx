@@ -28,6 +28,7 @@ import { requestSync, useFirstSyncPending } from "@/sync/useSync";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
+import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 import { DayDoneCard } from "@/today/DayDoneCard";
 import { DoneRow } from "@/today/DoneRow";
@@ -112,7 +113,7 @@ export default function TodayScreen() {
     upNextItems.length === 0 && tasks.review === null && tasks.notes === null && tasks.quiz === null && tasks.brief === null;
 
   const dateLabel = (
-    <Text testID="today-date" variant="monoLabel" tone="ink3">
+    <Text testID="today-date" variant="body" tone="ink3" style={{ fontFamily: fontFamily.medium }}>
       {todayDate(now)}
     </Text>
   );
@@ -175,7 +176,6 @@ export default function TodayScreen() {
         count={review.due}
         headerDetail={review.status === "pending" ? `about ${review.minutes} min` : `${review.reviewed} of ${review.total} done`}
         progress={review.status === "inProgress" ? { reviewed: review.reviewed, total: review.total } : undefined}
-        waiting={review.status === "pending" ? review.waiting : 0}
         onPress={() => router.push({ pathname: "/review/session", params: { mode: "due" } })}
       />,
     );
@@ -281,6 +281,7 @@ export default function TodayScreen() {
         <Animated.View layout={motion ? LinearTransition.duration(SLOT_LAYOUT_MS) : undefined}>
           <GroupedList
             title="Up next"
+            prominentTitle
             right={
               <Pressable
                 testID="today-see-all"

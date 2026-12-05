@@ -20,8 +20,6 @@ type ReviewStartCardProps = {
   headerDetail?: string;
   // Today's progress once some of today's cards are reviewed: "N cards left" and a bar of reviewed / total.
   progress?: { reviewed: number; total: number };
-  // Today's due cards the daily cap holds back, named under the minutes before any review; 0 shows nothing.
-  waiting?: number;
 };
 
 /** The green block that opens a due-cards session. */
@@ -31,7 +29,6 @@ export function ReviewStartCard({
   testID = "review-start",
   headerDetail,
   progress,
-  waiting = 0,
 }: ReviewStartCardProps) {
   const theme = useTheme();
   const minutes = minutesFor(count);
@@ -55,14 +52,12 @@ export function ReviewStartCard({
       <Text testID={`${testID}-count`} variant="articleTitle" style={{ color: "#FFFFFF" }}>
         {progress ? `${cardsWord(count)} left` : cardsWord(count)}
       </Text>
-      <Text variant="monoLabel" style={{ color: ON_GREEN_SOFT }}>
-        {`about ${minutes} ${minutes === 1 ? "minute" : "minutes"}`}
-      </Text>
-      {waiting > 0 ? (
-        <Text testID={`${testID}-waiting`} variant="monoLabel" style={{ color: ON_GREEN_SOFT }}>
-          {`${waiting} more wait for tomorrow`}
+      {/* The time shows once: in Today's header when there is one, else here. */}
+      {headerDetail ? null : (
+        <Text variant="secondary" style={{ color: ON_GREEN_SOFT }}>
+          {`About ${minutes} ${minutes === 1 ? "minute" : "minutes"}`}
         </Text>
-      ) : null}
+      )}
       {progress ? (
         <View
           testID={`${testID}-progress`}

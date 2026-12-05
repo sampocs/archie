@@ -4,5 +4,5 @@ import { todayDate } from "./todayLabels";
 const now = new Date(2026, 10, 4, 9);
 
 test("todayDate", () => {
-  expect(todayDate(now)).toBe("Wed · Nov 4");
+  expect(todayDate(now)).toBe("Wed, Nov 4");
 });

@@ -37,9 +37,9 @@ so the app caps what one day shows and lets the rest wait.
 ## Where it shows (see mocks)
 
 - **Today review card, pending / in progress** (mock 1): the count, minutes and progress use today's set only
-  ("20 cards", "about 7 minutes"). When waiting > 0 and no review has happened yet, one extra line under the minutes on
-  the green card: "14 more wait for tomorrow" (mono label, on-green soft color). In progress, `total` = reviewed + left
-  in today's set.
+  ("20 cards", "about 7 min" in the header). The waiting count is not shown before a review (it read as an unhelpful
+  backlog; changed 2026-12-05); it appears once today's set is done, on the done row. In progress, `total` = reviewed +
+  left in today's set.
 - **Today review, done** (mock 4): today's set is empty. Done counts as done: the task is DONE, the day can be done,
   the streak counts it (the streak needs no change). The `DoneRow` shows "20 cards reviewed"; when waiting > 0 its
   detail reads "14 more waiting" and its link is "Keep going ›", which opens a `more` session. With nothing waiting it

@@ -16,9 +16,9 @@ export const MONTHS = [
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAY_WINDOW_DAYS = 6;
 
-/** The header date: "Wed · Nov 4". */
+/** The header date: "Wed, Nov 4". */
 export function todayDate(now: Date): string {
-  return `${WEEKDAYS[now.getDay()]} · ${MONTHS[now.getMonth()]} ${now.getDate()}`;
+  return `${WEEKDAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
 }
 
 /** "Mon" within the last 6 days, else "Nov 1". */

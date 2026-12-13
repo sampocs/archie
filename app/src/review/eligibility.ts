@@ -43,8 +43,8 @@ export function cardOrigin(card: CardRow): CardOrigin {
 
 /**
  * A card joins reviews only once you've taken in what it came from: a source's cards once it is consumed, foundation
- * cards once their primer was opened, take cards, chat cards and a chat item's cards at once. Quiz cards are answered
- * only in the quiz. A card with `availableAt` (an imported book's, released over a few weeks) also waits until then.
+ * cards once their primer was opened (a queued primer's once it is marked done), take cards, chat cards and a chat
+ * item's cards at once. Quiz cards are answered only in the quiz. A card with `availableAt` (an imported book's, released over a few weeks) also waits until then.
  */
 export function isReviewable(card: CardRow, data: ReviewData, now: Date = new Date()): boolean {
   if (card.deletedAt !== null) return false;
@@ -56,7 +56,9 @@ export function isReviewable(card: CardRow, data: ReviewData, now: Date = new Da
       if (!source || source.deletedAt !== null) return false;
       // The owner kept a chat item's cards from a chat they just had, and the item never leaves the inbox.
       if (source.kind === CHAT_KIND) return true;
-      return card.kind === "foundation" ? source.primerOpenedAt !== null : source.state === "consumed";
+      if (card.kind !== "foundation") return source.state === "consumed";
+      // Opening a queued primer is only a peek: it stays in the queue, and its cards wait, until "Mark as done".
+      return source.primerOpenedAt !== null && source.primerQueuePosition === null;
     }
     case "topicPrimer": {
       const primer = data.topicPrimersById.get(origin.topicPrimerId);

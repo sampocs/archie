@@ -41,6 +41,14 @@ describe("isReviewable", () => {
     expect(isReviewable(cardRow({ kind: "foundation" }), data)).toBe(true);
   });
 
+  it("a queued primer's foundation cards wait for Mark as done, even once it was opened", () => {
+    const opened = { id: "s1", state: "queued", primerOpenedAt: dayAt(-1) };
+    const stillQueued = reviewData([], { sources: [sourceRow({ ...opened, primerQueuePosition: -2 })] });
+    expect(isReviewable(cardRow({ kind: "foundation" }), stillQueued)).toBe(false);
+    const done = reviewData([], { sources: [sourceRow({ ...opened, primerQueuePosition: null })] });
+    expect(isReviewable(cardRow({ kind: "foundation" }), done)).toBe(true);
+  });
+
   it("a card of a deleted or missing source is not", () => {
     const deleted = reviewData([], { sources: [sourceRow({ id: "s1", state: "consumed", deletedAt: dayAt(-1) })] });
     expect(isReviewable(cardRow({}), deleted)).toBe(false);

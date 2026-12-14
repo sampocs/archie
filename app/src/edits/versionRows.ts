@@ -1,9 +1,9 @@
 import { takeDate } from "@/takes/takes";
 
-import type { EditTargetKind } from "./types";
+import type { VersionTargetKind } from "./types";
 import { originLabel, type VersionEntry } from "./versions";
 
-const SHEET_TITLES: Record<EditTargetKind, string> = {
+const SHEET_TITLES: Record<VersionTargetKind, string> = {
   summary: "Summary versions",
   primer: "Primer versions",
   topic_primer: "Primer versions",
@@ -11,7 +11,7 @@ const SHEET_TITLES: Record<EditTargetKind, string> = {
   take: "Earlier versions",
 };
 
-export function sheetTitle(kind: EditTargetKind): string {
+export function sheetTitle(kind: VersionTargetKind): string {
   return SHEET_TITLES[kind];
 }
 

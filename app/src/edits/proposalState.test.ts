@@ -1,4 +1,4 @@
-import { shownStatus, targetHref } from "./proposalState";
+import { shownStatus, statusLine, targetHref } from "./proposalState";
 
 describe("shownStatus", () => {
   it("shows a proposal as stale once this phone's copy of the target moved past its base version", () => {
@@ -29,4 +29,16 @@ it("opens each kind's own page", () => {
     "/take/x",
     "/review/session?mode=card&id=x",
   ]);
+});
+
+it("has no page to open for a card removal", () => {
+  expect(targetHref("card_removal", "c1")).toBeNull();
+});
+
+it("words a removal's ending as removed, not applied, and a stale one as already removed", () => {
+  expect(statusLine("card_removal", "applied")).toBe("Removed");
+  expect(statusLine("card_removal", "stale")).toBe("Already removed");
+  expect(statusLine("card_removal", "undone")).toBe("Undone");
+  expect(statusLine("card", "applied")).toBe("Applied");
+  expect(statusLine("card", "stale")).toBe("Changed since you asked. Ask again to redo it.");
 });

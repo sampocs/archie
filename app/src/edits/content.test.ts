@@ -1,4 +1,4 @@
-import { editLines, parseContent, summaryAsMarkdown, type SummaryShape } from "./content";
+import { editLines, parseCard, parseContent, summaryAsMarkdown, type SummaryShape } from "./content";
 
 const SUMMARY: SummaryShape = {
   gist: "Index funds beat most stock pickers.",
@@ -58,4 +58,24 @@ it("renders a summary as markdown for the version preview", () => {
   expect(summaryAsMarkdown(SUMMARY)).toBe(
     "Index funds beat most stock pickers.\n\n## Key ideas\n\n1. They track an index.\n2. Low fees compound.",
   );
+});
+
+describe("card removals", () => {
+  it("reads a removal's before as a card, with its detail lines", () => {
+    const before = { question: "Q?", answer: "A.", detail: "Why.\nSo." };
+    expect(parseContent("card_removal", before)).toEqual(before);
+    expect(parseCard(before)).toEqual(before);
+    expect(parseCard({})).toBeNull();
+    expect(editLines("card_removal", parseContent("card_removal", before))).toEqual([
+      "Question: Q?",
+      "Answer: A.",
+      "Detail:",
+      "Why.",
+      "So.",
+    ]);
+  });
+
+  it("reads a removal's empty after as nothing", () => {
+    expect(parseContent("card_removal", {})).toBeNull();
+  });
 });

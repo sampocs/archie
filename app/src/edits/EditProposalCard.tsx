@@ -12,9 +12,9 @@ import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
 
 import { isConflict, sendEditAction, type EditAction } from "./api";
-import { editLines, parseContent } from "./content";
+import { editLines, parseCard, parseContent } from "./content";
 import { foldUnchanged, lineDiff, type ShownLine } from "./diff";
-import { KICKERS, NETWORK_FAILED, STATUS_LINES, shownStatus, targetHref, UNDO_CONFLICT } from "./proposalState";
+import { KICKERS, NETWORK_FAILED, shownStatus, statusLine, targetHref, UNDO_CONFLICT } from "./proposalState";
 import type { ProposalView } from "./types";
 import { useProposalRow } from "./useProposals";
 import { useTargetVersions } from "./useTargetVersions";
@@ -29,7 +29,11 @@ type EditProposalCardProps = {
   onToast: (message: string) => void;
 };
 
-/** One edit Ask proposed: what changes, as a diff, with Apply / Discard, then Applied · Undo or how it ended. */
+/**
+ * One edit Ask proposed: what changes, as a diff, with Apply / Discard, then Applied · Undo or how it ended. A card
+ * removal shows the card's question and answer instead of a diff, with a destructive Remove in Apply's place. Neither
+ * writes the phone's rows: the server's answer is stored and the card row follows by sync.
+ */
 export function EditProposalCard({ proposal: streamed, ready, online, supersededLive, onToast }: EditProposalCardProps) {
   const theme = useTheme();
   const router = useRouter();
@@ -38,13 +42,16 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
 
   // The stored row wins once the phone has it: it carries what Apply, Undo or Discard did.
   const proposal = useProposalRow(streamed.id) ?? streamed;
+  const isRemoval = proposal.targetKind === "card_removal";
   const { current } = useTargetVersions(proposal.targetKind, proposal.targetId);
   const status = shownStatus(proposal, current, supersededLive);
+  const removedCard = isRemoval ? parseCard(proposal.before) : null;
   const lines = useMemo(() => {
+    if (isRemoval) return [];
     const kind = proposal.targetKind;
     const before = editLines(kind, parseContent(kind, proposal.before));
     return foldUnchanged(lineDiff(before, editLines(kind, parseContent(kind, proposal.after))));
-  }, [proposal.targetKind, proposal.before, proposal.after]);
+  }, [isRemoval, proposal.targetKind, proposal.before, proposal.after]);
 
   function act(action: EditAction): void {
     if (!sessionKey || busy) return;
@@ -67,29 +74,48 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
   }
 
   const id = proposal.id;
+  const href = targetHref(proposal.targetKind, proposal.targetId);
   return (
     <Card testID={`edit-proposal-${id}`} style={{ gap: theme.spacing.sm }}>
       <Text variant="kicker" tone="ink2">
         {KICKERS[proposal.targetKind]}
       </Text>
-      <Pressable
-        testID={`edit-title-${id}`}
-        hitSlop={8}
-        onPress={() => router.push(targetHref(proposal.targetKind, proposal.targetId))}
-      >
-        <Text variant="headline">{`${proposal.title} ›`}</Text>
-      </Pressable>
+      {href ? (
+        <Pressable testID={`edit-title-${id}`} hitSlop={8} onPress={() => router.push(href)}>
+          <Text variant="headline">{`${proposal.title} ›`}</Text>
+        </Pressable>
+      ) : (
+        <Text testID={`edit-title-${id}`} variant="headline">
+          {proposal.title}
+        </Text>
+      )}
       <Text tone="ink2">{proposal.description}</Text>
-      <View testID={`edit-diff-${id}`} style={{ gap: theme.spacing.xs }}>
-        {lines.map((line, index) => (
-          <DiffRow key={index} line={line} />
-        ))}
-      </View>
+      {isRemoval ? (
+        removedCard ? (
+          <View testID={`edit-removed-card-${id}`} style={{ gap: theme.spacing.xs }}>
+            <Text>{removedCard.question}</Text>
+            <Text tone="ink2">{removedCard.answer}</Text>
+          </View>
+        ) : null
+      ) : (
+        <View testID={`edit-diff-${id}`} style={{ gap: theme.spacing.xs }}>
+          {lines.map((line, index) => (
+            <DiffRow key={index} line={line} />
+          ))}
+        </View>
+      )}
       {status === "proposed" ? (
         online ? (
           <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
             <View style={{ flex: 1 }}>
-              <Button testID={`edit-apply-${id}`} label="Apply" disabled={!ready || busy} onPress={() => act("apply")} />
+              <Button
+                testID={`edit-apply-${id}`}
+                variant={isRemoval ? "secondary" : "primary"}
+                labelColor={isRemoval ? theme.signals.missed : undefined}
+                label={isRemoval ? "Remove" : "Apply"}
+                disabled={!ready || busy}
+                onPress={() => act("apply")}
+              />
             </View>
             <View style={{ flex: 1 }}>
               <Button
@@ -109,7 +135,7 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
           <Text testID={`edit-status-${id}`} tone="ink2">
-            {STATUS_LINES[status]}
+            {statusLine(proposal.targetKind, status)}
           </Text>
           {status === "applied" && online ? (
             <Pressable testID={`edit-undo-${id}`} hitSlop={8} disabled={busy} onPress={() => act("undo")}>

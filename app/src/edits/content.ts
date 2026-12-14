@@ -12,11 +12,16 @@ export type MarkdownShape = { markdown: string };
 export type CardShape = { question: string; answer: string; detail: string };
 export type EditContent = SummaryShape | MarkdownShape | CardShape;
 
-/** A proposal's or version's content in its kind's shape; anything else (an older or newer shape) is null. */
+/** A card-shaped value (a card edit's content, a removal's `before`), or null when it isn't one. */
+export function parseCard(value: unknown): CardShape | null {
+  return parseContent("card", value) as CardShape | null;
+}
+
+/** A proposal's or version's content in its kind's shape (a removal's `before` is a card); anything else (an older or newer shape) is null. */
 export function parseContent(kind: EditTargetKind, value: unknown): EditContent | null {
   if (typeof value !== "object" || value === null) return null;
   const record = value as Record<string, unknown>;
-  if (kind === "card") {
+  if (kind === "card" || kind === "card_removal") {
     return typeof record.question === "string" && typeof record.answer === "string"
       ? { question: record.question, answer: record.answer, detail: typeof record.detail === "string" ? record.detail : "" }
       : null;
@@ -40,7 +45,7 @@ export function parseContent(kind: EditTargetKind, value: unknown): EditContent 
 /** The content as the lines the diff compares: a summary by section, markdown by line, a card as Q, A and its detail lines. */
 export function editLines(kind: EditTargetKind, content: EditContent | null): string[] {
   if (content === null) return [];
-  if (kind === "card") {
+  if (kind === "card" || kind === "card_removal") {
     const card = content as CardShape;
     const detail = detailLines(card.detail);
     return [`Question: ${card.question}`, `Answer: ${card.answer}`, ...(detail.length > 0 ? ["Detail:", ...detail] : [])];

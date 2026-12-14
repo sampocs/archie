@@ -52,29 +52,47 @@ def origin_title(db: sqlalchemy.orm.Session, *, card: models.Card) -> str | None
 
 
 def origin_is_live(db: sqlalchemy.orm.Session, *, card: models.Card) -> bool:
-    """Whether the card's origin still stands, so bringing it back would not resurrect an orphan or a duplicate: its
-    source is live and the card is from the source's current summary (or is a foundation card, which only a primer
-    rewrite retires), its take is live, or its topic primer is the topic's current one. A card with no origin (a
-    chat's) always is."""
+    """Whether the card's origin still stands, so bringing it back would not resurrect an orphan or a duplicate.
+
+    A source card needs a live source with cards on, and (when it names an artifact) to be from the source's current
+    artifact: the summary for a concept card, the primer for a foundation card, as a re-analysis or a primer rewrite
+    retires the older ones. A card with no artifact (saved from a chat, or an imported book's) stands with its source.
+    A take card needs a live take and to be from its current version (or none); a topic-primer card, its topic's
+    current primer. A card with no origin (a chat's) always stands.
+    """
     if card.source_id is not None:
-        source = db.get_one(models.Source, card.source_id)
-        if source.deleted_at is not None:
-            return False
-        if card.kind == models.CardKind.FOUNDATION.value:
-            return True
-        current_summary_id = db.scalar(
-            sqlalchemy.select(models.SourceArtifact.id).where(
-                models.SourceArtifact.source_id == card.source_id,
-                models.SourceArtifact.kind == models.ArtifactKind.SUMMARY.value,
-                models.SourceArtifact.is_current,
-            )
-        )
-        return card.artifact_id == current_summary_id
+        return _source_card_is_live(db, card=card)
     if card.take_id is not None:
-        return db.get_one(models.Take, card.take_id).deleted_at is None
+        take = db.get_one(models.Take, card.take_id)
+        if take.deleted_at is not None:
+            return False
+        if card.take_version_id is None:
+            return True
+        version = db.get_one(models.TakeVersion, card.take_version_id)
+        return version.version == take.current_version
     if card.topic_primer_id is not None:
         return db.get_one(models.TopicPrimer, card.topic_primer_id).is_current
     return True
+
+
+def _source_card_is_live(db: sqlalchemy.orm.Session, *, card: models.Card) -> bool:
+    source = db.get_one(models.Source, card.source_id)
+    if source.deleted_at is not None or source.cards_off:
+        return False
+    if card.artifact_id is None:
+        return True
+
+    artifact_kind = (
+        models.ArtifactKind.PRIMER if card.kind == models.CardKind.FOUNDATION.value else models.ArtifactKind.SUMMARY
+    )
+    current_artifact_id = db.scalar(
+        sqlalchemy.select(models.SourceArtifact.id).where(
+            models.SourceArtifact.source_id == card.source_id,
+            models.SourceArtifact.kind == artifact_kind.value,
+            models.SourceArtifact.is_current,
+        )
+    )
+    return card.artifact_id == current_artifact_id
 
 
 def detail_lines(lines: Sequence[str]) -> list[str]:

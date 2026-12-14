@@ -26,8 +26,8 @@ export const REMOVAL_STATUS_LINES: Record<Exclude<EditStatus, "proposed">, strin
 
 export const NETWORK_FAILED = "Couldn't reach Archie. Try again.";
 const UNDO_CONFLICT = "This was changed since. Use Earlier versions to go back.";
-// A removal has no earlier versions; its Undo is refused when the card is already back or its origin is gone.
-const REMOVAL_UNDO_CONFLICT = "This card is already back.";
+// A removal has no earlier versions; its Undo is refused when the card is already back or where it came from changed.
+const REMOVAL_UNDO_CONFLICT = "This card can't come back: it's already back, or where it came from changed.";
 
 /** What to tell the owner when Undo is refused with a conflict. */
 export function undoConflictMessage(targetKind: EditTargetKind): string {

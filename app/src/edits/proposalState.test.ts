@@ -49,6 +49,8 @@ it("titles a removal 'Remove card', apart from a card edit's kicker", () => {
 });
 
 it("words a refused Undo of a removal without pointing at Earlier versions, which removals don't have", () => {
-  expect(undoConflictMessage("card_removal")).toBe("This card is already back.");
+  expect(undoConflictMessage("card_removal")).toBe(
+    "This card can't come back: it's already back, or where it came from changed.",
+  );
   expect(undoConflictMessage("card")).toContain("Earlier versions");
 });

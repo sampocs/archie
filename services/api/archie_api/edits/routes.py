@@ -162,7 +162,8 @@ def _apply_removal(db: orm.Session, *, user: models.User, proposal: models.EditP
 
 def _undo_removal(db: orm.Session, *, user: models.User, proposal: models.EditProposal) -> schemas.EditProposalOut:
     """Bring the card back with its review state, while it is still retired and where it came from still stands; once
-    it is live again, or its source, take or primer is gone or replaced, 409."""
+    it is live again, or its source is gone or has cards off, or its summary, primer or take version was replaced,
+    409."""
     card = db.get(models.Card, proposal.target_id)
     if card is None or card.user_id != user.id or card.deleted_at is None:
         raise fastapi.HTTPException(status_code=409, detail=CHANGED_SINCE)

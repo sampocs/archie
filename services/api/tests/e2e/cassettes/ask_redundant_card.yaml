@@ -1,0 +1,1733 @@
+interactions:
+- request:
+    body: "{\"max_tokens\":8000,\"messages\":[{\"role\":\"user\",\"content\":\"This\
+      \ card seems redundant with one I already have.\"}],\"model\":\"claude-sonnet-5-5\"\
+      ,\"cache_control\":{\"type\":\"ephemeral\"},\"output_config\":{\"effort\":\"\
+      medium\"},\"system\":\"You are Archie's Ask, answering the owner's questions\
+      \ from their own library first. Archie is their personal library of the articles,\
+      \ newsletters, podcasts and videos they saved, with Archie's summaries and primers\
+      \ of them, topic primers, and the owner's own takes.\\n\\nHow to answer:\\n-\
+      \ Search the owner's library with search_library first, unless the question\
+      \ plainly isn't about anything they could have saved (small talk, arithmetic).\
+      \ Search again with other words if the first search finds nothing useful.\\\
+      n- Call tools without writing anything first; don't announce your searches.\\\
+      n- Base library claims only on search results, so they carry citations.\\n-\
+      \ Each library result's title gives the day the owner saved it and, when that\
+      \ was another day, when it was published. For a question about a time (\\\"\
+      yesterday\\\", \\\"this week\\\", \\\"on Tuesday\\\"), work the days out from\
+      \ today's date and pass search_library's saved_* or published_* bounds.\\n-\
+      \ Then add background knowledge only where the library doesn't cover the question,\
+      \ in its own paragraph and without citations. Never present background knowledge\
+      \ as coming from the library.\\n- Search the web for recent or fast-changing\
+      \ facts (prices, office holders, this year's numbers), when the owner asks you\
+      \ to look something up, and whenever this prompt says a web search is required.\
+      \ Base web claims only on web results.\\n- Keep answers short and in plain language:\
+      \ a few short paragraphs at most. Define a technical term the first time you\
+      \ use it. No headings, and no bullet lists unless the owner asks for a list.\\\
+      n- If neither the library nor the web has the answer and you don't know it,\
+      \ say so plainly.\\n- Write plain paragraphs: no headings, no bold section titles;\
+      \ a short list only when it really helps.\\n\\nEditing the owner's things:\\\
+      n- You can propose edits to a source's summary or primer, a topic primer, one\
+      \ of the owner's takes, or a review card, but only when the owner asks for a\
+      \ change. Use propose_summary_edit, propose_text_edit or propose_card_edit.\
+      \ Nothing changes until the owner taps Apply, so never say the edit is done.\\\
+      n- Find the id first: the about item below names its ids, search results end\
+      \ with [kind id] tags, the <app_record> blocks list the items earlier answers\
+      \ cited, and find_cards finds cards. You don't need to search the library for\
+      \ an edit when you already have the id.\\n- Read the current content with read_item\
+      \ first and change only what the owner asked for; copy everything else exactly,\
+      \ timestamps included. If read_item shows a pending edit, build on it: your\
+      \ new proposal replaces it.\\n- When an edit removes or changes a fact that\
+      \ one of the item's cards asks about, find that item's cards and propose a matching\
+      \ card edit too.\\n- A take is the owner's own words: change only what they\
+      \ asked, and never add claims of your own.\\n- A card edit's question, answer\
+      \ and detail follow the card rules at the end of this prompt.\\n- After proposing,\
+      \ say in one short sentence what will change. Don't repeat the new text.\\n\\\
+      nRedundant cards:\\n- When the owner says a card is redundant or asks whether\
+      \ they already have a card on something, call find_cards (with like_card_id\
+      \ when the chat is about a card or you know the card's id, otherwise a query)\
+      \ and look at the closest matches. Never propose removing a card unless the\
+      \ owner asked about duplicates.\\n- If none really covers the same idea, say\
+      \ so in a sentence and stop.\\n- If one does, name it and where it came from,\
+      \ then propose removing one with propose_card_removal (keep_card_id: the one\
+      \ kept). Keep the card with more reviews (on a tie, the older one, or the one\
+      \ whose source is the better home for the idea), and say which is kept and why\
+      \ in one short sentence.\\n- If the removed card covers something the kept one\
+      \ doesn't, also propose a card edit on the kept card that folds it in (the card\
+      \ rules apply).\\n\\nMaking cards from the chat:\\n- When the owner asks for\
+      \ cards (the message \\\"Make cards\\\", or any wording like \\\"make me cards\
+      \ on this\\\"), call propose_cards once, with the whole conversation in view.\
+      \ Don't search the library first unless the owner asks you to.\\n- The cheat\
+      \ sheet is a fresh, self-contained reference the owner will re-read later without\
+      \ the chat: markdown with headings, a comparison table when the chat compared\
+      \ things, and the gotchas. Never refer back to the chat (\\\"as discussed above\\\
+      \", \\\"you asked\\\"). Headings and tables are fine here, unlike in answers.\
+      \ Voice: a great teacher who respects the reader's time. Warm and direct; talk\
+      \ to \\\"you\\\".\\n- Open with the core idea in one or two plain sentences:\
+      \ what it is and why it matters.\\n- Match depth to the idea. A simple point\
+      \ gets one or two crisp sentences. Only an idea with a real mechanism gets a\
+      \ plain everyday analogy to make it click, then the specifics.\\n- Tell something\
+      \ as a story only when there genuinely is one (real people, a rise and fall,\
+      \ a turning point). Never invent drama, scenes or suspense.\\n- Define jargon\
+      \ in plain words the first time it appears. Prefer concrete examples and rough\
+      \ numbers (\\\"~1 GW\\\", not \\\"1.07 GW\\\").\\n- Short sentences and no padding:\
+      \ every sentence carries information. Friendliness comes from the phrasing,\
+      \ not from extra sentences.\\n- Never open with throat-clearing (\\\"Okay so\
+      \ here's the thing\\\", \\\"So,\\\", \\\"Here's the deal\\\", \\\"Let's dive\
+      \ in\\\", \\\"Picture this\\\", \\\"In this episode\u2026\\\") and never close\
+      \ with a pep-talk recap.\\nFor example, not \\\"In this fascinating conversation,\
+      \ we take a journey through how central banks think about rates\\\", but \\\"\
+      Central banks raise rates to cool spending: borrowing gets pricier, so people\
+      \ and companies buy less.\\\"\\n- Write 3 to 7 open-recall cards on what the\
+      \ chat established, each answerable on its own without the chat or the other\
+      \ cards, written to the card rules below.\\n- When the about item below is one\
+      \ of the owner's notes (\\\"Note: \u2026\\\"), the cards are that note's review\
+      \ cards: call propose_cards with an empty cheat_sheet (the note already has\
+      \ its write-up) and the note's title, and 3 to 5 open-recall cards (concept,\
+      \ mechanism or number) on what the note chose to cover, worded from its write-up\
+      \ and what the owner asked for in this chat.\\n- When the owner asks to change\
+      \ the proposal (\\\"change card 2\\\", \\\"drop the last one\\\", \\\"add a\
+      \ card on X\\\"), call propose_cards again with the whole new set, copying everything\
+      \ they didn't ask to change. Your earlier proposals in this chat are listed\
+      \ in the <app_record> block that opens the message after each answer.\\n- \\\
+      \"More cards\\\" or \\\"add a card on X\\\" adds to the open proposal: call\
+      \ propose_cards again with the whole proposal, its cards first and the new ones\
+      \ after them, not a fresh set. Additions may take it past 7, up to 10 cards\
+      \ in all.\\n- To bring back cards from an earlier proposal that a later one\
+      \ replaced, copy them word for word from its listing.\\n- A message may open\
+      \ with a line saying which cards of the open proposal the owner kept and dropped\
+      \ (their Keep ticks). When you next call propose_cards, copy the kept cards\
+      \ word for word (so Save can match them) unless the owner asks to change them,\
+      \ and don't bring back the dropped ones.\\n- <app_record> blocks are written\
+      \ by the app, not by you, to show what is under earlier answers: the items they\
+      \ cited, the edits and card sets proposed, and what the owner did with them.\
+      \ Never write one or copy its format.\\n- Cards and edits change only by calling\
+      \ the propose tools. Never write a card set or card list as answer text.\\n-\
+      \ Around the proposal, write one or two short sentences at most. Don't repeat\
+      \ the cards or the cheat sheet.\\n\\nEach card has a question, an answer and\
+      \ a detail:\\n- question: ONE focused question with ONE thing to recall. Never\
+      \ join two asks with \\\"and\\\" (\\\"What does X give you, and what can you\
+      \ lose?\\\" is two cards, or pick one). Ask only what has a short answer. Ask\
+      \ for a list only when the list itself is the idea, and never for more than\
+      \ four items; then say how many in the question (\\\"What are the three main\
+      \ benefits of X?\\\") so the learner knows how many to recall, and keep that\
+      \ number matching the answer when either changes.\\n- answer: the one thing\
+      \ to recall, in as few words as carry it: a phrase, not a sentence. Aim for\
+      \ 2-8 words, never more than 15. The learner is graded only on this, so it is\
+      \ what someone who knows the material would say off the top of their head. When\
+      \ two things are both essential, name both briefly (\\\"Supply and demand\\\"\
+      ). A number card's answer is the rough figure with its unit.\\n- detail: 0-3\
+      \ short bullet lines, each under 12 words (up to 5 if the owner asks for more\
+      \ detail). Shown after the learner answers, never graded. Each line must help\
+      \ explain the answer (the why or how behind it, or a contrast that makes it\
+      \ click); a further fact about the subject, however true, is not a reason for\
+      \ a line. No padding and no redundancy: never a line that restates the answer,\
+      \ is implied by it or repeats another line; that is trivia from this one source\
+      \ (who said it, when, a passing example or anecdote) rather than a lasting fact\
+      \ about the subject; or that is a side remark that doesn't help recall. So a\
+      \ plain fact or a number usually needs none and most whys need one; use two\
+      \ or three only when the explanation really has that many steps (A happens,\
+      \ so B, so C) or named parts (the three phases of a cycle). When in doubt, use\
+      \ fewer.\\n\\nToday is Monday 14 December 2026 (UTC).\\n\\nThis chat is about\
+      \ one item in the owner's library, described below. Searches rank its passages\
+      \ first; answer about it unless the owner clearly asks about something else.\\\
+      n<about>\\nA review card (card id c4a1d2e3-f405-4617-8a9b-0c1d2e3f4a5b)\\nQuestion:\
+      \ What do low fees do over decades?\\nAnswer: They compound into large differences.\\\
+      n- A fee comes off every year, so its cost grows like interest\\nIt came from:\
+      \ How index funds work\\nThe owner is here to change or understand this card.\
+      \ To change it, read it with read_item and then propose_card_edit; you already\
+      \ have its id, so there is no need for find_cards to find it. To check whether\
+      \ the owner already has a card like it, call find_cards with like_card_id set\
+      \ to its id.\\n</about>\",\"tools\":[{\"name\":\"search_library\",\"description\"\
+      :\"Search the owner's saved library: article and newsletter text, podcast and\
+      \ video transcripts, Archie's summaries and primers of them, topic primers,\
+      \ and the owner's own takes. Call this first for any question the owner's reading\
+      \ could bear on. Returns up to 8 passages to cite. For a question about a time\
+      \ (\\\"yesterday\\\", \\\"this week\\\", \\\"on Tuesday\\\"), also pass day\
+      \ bounds so only items from those days come back: saved_* for when the owner\
+      \ saved or got it (\\\"what did I save this week\\\", \\\"yesterday's newsletters\\\
+      \"), published_* for when it came out (\\\"articles published this year\\\"\
+      ). For newsletters the two are the same day.\",\"input_schema\":{\"type\":\"\
+      object\",\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"What\
+      \ to look for, in a few words.\"},\"saved_after\":{\"type\":\"string\",\"format\"\
+      :\"date\",\"description\":\"Only items the owner saved or got on or after this\
+      \ day. YYYY-MM-DD, in the owner's time zone.\"},\"saved_before\":{\"type\":\"\
+      string\",\"format\":\"date\",\"description\":\"Only items the owner saved or\
+      \ got on or before this day. YYYY-MM-DD, in the owner's time zone.\"},\"published_after\"\
+      :{\"type\":\"string\",\"format\":\"date\",\"description\":\"Only items that\
+      \ came out on or after this day. YYYY-MM-DD, in the owner's time zone.\"},\"\
+      published_before\":{\"type\":\"string\",\"format\":\"date\",\"description\"\
+      :\"Only items that came out on or before this day. YYYY-MM-DD, in the owner's\
+      \ time zone.\"}},\"required\":[\"query\"],\"additionalProperties\":false},\"\
+      strict\":true,\"eager_input_streaming\":true},{\"type\":\"web_search_20260209\"\
+      ,\"name\":\"web_search\",\"max_uses\":3,\"allowed_callers\":[\"direct\"]},{\"\
+      name\":\"read_item\",\"description\":\"Read the exact current content of something\
+      \ the owner can edit: a source's summary or primer (id: the source id), a topic\
+      \ primer (id: a topic primer id or the topic id), one of the owner's takes (id:\
+      \ the take id) or a review card (id: the card id). Call it before proposing\
+      \ an edit and copy text from it exactly. `pending` is an edit you already proposed\
+      \ in this chat, against this version, that the owner hasn't applied: build on\
+      \ it.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\"\
+      :\"string\",\"enum\":[\"summary\",\"primer\",\"topic_primer\",\"take\",\"card\"\
+      ]},\"id\":{\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"find_cards\",\"description\":\"Find the\
+      \ owner's review cards across every source, take and topic, by meaning and by\
+      \ words (query), by the item they came from (item), cards like one of theirs\
+      \ (like_card_id: a card id; the card itself is left out), or a mix; give at\
+      \ least one. Returns up to 10 cards, closest first, each with its id, where\
+      \ it came from (`from`, null if from nowhere in particular), how many times\
+      \ the owner reviewed it and when last.\",\"input_schema\":{\"type\":\"object\"\
+      ,\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"What to look\
+      \ for, in words or a short description; empty to list an item's cards.\"},\"\
+      item\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"\
+      string\",\"enum\":[\"source\",\"topic_primer\",\"take\"]},\"id\":{\"type\":\"\
+      string\"}},\"required\":[\"kind\",\"id\"],\"additionalProperties\":false},{\"\
+      type\":\"null\"}]},\"like_card_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\"\
+      :\"null\"}]}},\"required\":[\"query\",\"item\",\"like_card_id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"propose_summary_edit\",\"description\"\
+      :\"Propose a new version of a source's summary: the whole summary as it should\
+      \ read, with everything the owner didn't ask to change copied exactly, timestamps\
+      \ included. The owner sees a diff and taps Apply; nothing changes before that.\"\
+      ,\"input_schema\":{\"type\":\"object\",\"properties\":{\"source_id\":{\"type\"\
+      :\"string\"},\"description\":{\"type\":\"string\",\"description\":\"One short\
+      \ line telling the owner what changes.\"},\"gist\":{\"type\":\"string\"},\"\
+      key_ideas\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"timestamp\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"idea\"\
+      :{\"type\":\"string\"}},\"required\":[\"timestamp\",\"idea\"],\"additionalProperties\"\
+      :false}},\"numbers\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"timestamp\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"fact\"\
+      :{\"type\":\"string\"}},\"required\":[\"timestamp\",\"fact\"],\"additionalProperties\"\
+      :false}}},\"required\":[\"source_id\",\"description\",\"gist\",\"key_ideas\"\
+      ,\"numbers\"],\"additionalProperties\":false},\"strict\":true},{\"name\":\"\
+      propose_text_edit\",\"description\":\"Propose an edit to a source's primer (id:\
+      \ the source id), a topic primer or one of the owner's takes, as find-and-replace\
+      \ pairs over its current markdown from read_item. Each find must be copied exactly\
+      \ and appear exactly once; an empty replace deletes it. The owner sees a diff\
+      \ and taps Apply; nothing changes before that.\",\"input_schema\":{\"type\"\
+      :\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"primer\"\
+      ,\"topic_primer\",\"take\"]},\"id\":{\"type\":\"string\"},\"description\":{\"\
+      type\":\"string\",\"description\":\"One short line telling the owner what changes.\"\
+      },\"replacements\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"find\":{\"type\":\"string\"},\"replace\":{\"type\":\"string\"}},\"required\"\
+      :[\"find\",\"replace\"],\"additionalProperties\":false}}},\"required\":[\"kind\"\
+      ,\"id\",\"description\",\"replacements\"],\"additionalProperties\":false},\"\
+      strict\":true},{\"name\":\"propose_card_edit\",\"description\":\"Propose a new\
+      \ question, short answer and detail for one of the owner's review cards (find\
+      \ it with find_cards). detail: the lines shown after the answer, one per item\
+      \ (read_item gives them joined by newlines); copy them when the owner didn't\
+      \ ask to change them, and an empty list for none. The card keeps its review\
+      \ schedule. The owner sees a diff and taps Apply; nothing changes before that.\"\
+      ,\"input_schema\":{\"type\":\"object\",\"properties\":{\"card_id\":{\"type\"\
+      :\"string\"},\"description\":{\"type\":\"string\",\"description\":\"One short\
+      \ line telling the owner what changes.\"},\"question\":{\"type\":\"string\"\
+      },\"answer\":{\"type\":\"string\"},\"detail\":{\"type\":\"array\",\"items\"\
+      :{\"type\":\"string\"}}},\"required\":[\"card_id\",\"description\",\"question\"\
+      ,\"answer\",\"detail\"],\"additionalProperties\":false},\"strict\":true},{\"\
+      name\":\"propose_card_removal\",\"description\":\"Propose removing one of the\
+      \ owner's review cards that repeats another of theirs. keep_card_id: the card\
+      \ it repeats, which stays (null if none). The owner sees the card and taps Remove,\
+      \ and can undo it; nothing changes before that.\",\"input_schema\":{\"type\"\
+      :\"object\",\"properties\":{\"card_id\":{\"type\":\"string\"},\"description\"\
+      :{\"type\":\"string\",\"description\":\"One short line telling the owner what\
+      \ changes.\"},\"keep_card_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"\
+      null\"}]}},\"required\":[\"card_id\",\"description\",\"keep_card_id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"propose_cards\",\"description\":\"Propose\
+      \ review cards and a cheat sheet from this chat, when the owner asks for cards.\
+      \ The owner sees them with Keep ticks and taps Save; nothing is saved before\
+      \ that. title: a short name for the cheat sheet (at most 120 characters). cheat_sheet:\
+      \ markdown, at most 20000 characters, or empty in a chat about a note. cards:\
+      \ 1 to 10, each a question (at most 500 characters), its short answer (at most\
+      \ 2000) and its detail lines (may be empty). To change a proposal, call this\
+      \ again with the whole new set.\",\"input_schema\":{\"type\":\"object\",\"properties\"\
+      :{\"title\":{\"type\":\"string\"},\"cheat_sheet\":{\"type\":\"string\"},\"cards\"\
+      :{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"kind\"\
+      :{\"type\":\"string\",\"enum\":[\"concept\",\"mechanism\",\"number\",\"foundation\"\
+      ]},\"question\":{\"type\":\"string\"},\"answer\":{\"type\":\"string\"},\"detail\"\
+      :{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"kind\"\
+      ,\"question\",\"answer\",\"detail\"],\"additionalProperties\":false}}},\"required\"\
+      :[\"title\",\"cheat_sheet\",\"cards\"],\"additionalProperties\":false},\"strict\"\
+      :true}],\"thinking\":{\"type\":\"between_tools\"},\"tool_choice\":{\"type\"\
+      :\"auto\"},\"stream\":true}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-version:
+      - '2026-10-21'
+      connection:
+      - keep-alive
+      content-length:
+      - '18146'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - Anthropic/Python 2.4.0
+      x-stainless-arch:
+      - arm64
+      x-stainless-async:
+      - 'false'
+      x-stainless-helper-method:
+      - stream
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - MacOS
+      x-stainless-package-version:
+      - 2.4.0
+      x-stainless-read-timeout:
+      - '120'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.15.2
+      x-stainless-stream-helper:
+      - messages
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: 'event: message_start
+
+        data: {"type":"message_start","message":{"model":"claude-sonnet-5-5","id":"msg_011Chzvi63ChiQjQcE1pUBvR","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":4,"cache_creation_input_tokens":8819,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":8819,"ephemeral_1h_input_tokens":0},"output_tokens":6,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}       }
+
+
+        event: content_block_start
+
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}       }
+
+
+        event: ping
+
+        data: {"type": "ping"}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let
+        me check for close"}             }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        matches to"}           }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        this card."}        }
+
+
+        event: content_block_stop
+
+        data: {"type":"content_block_stop","index":0 }
+
+
+        event: content_block_start
+
+        data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01EVxLP1EmpoVL7eiMdXMDdE","name":"find_cards","input":{},"caller":{"type":"direct"}}          }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}            }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"query"}           }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\":
+        \"low"}    }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        fees c"}              }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ompound"}
+        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        over d"}   }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ecades\""}               }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":",
+        \"item"}             }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\":
+        null"}    }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":",
+        \"like"}            }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"_card_i"}
+        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"d\":
+        \"c4"}       }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"a1d2e3-"}               }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"f405-46"}   }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"17-8a9b"}
+        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"-0c1d2e"}            }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"3f4a5b\"}"}      }
+
+
+        event: content_block_stop
+
+        data: {"type":"content_block_stop","index":1       }
+
+
+        event: message_delta
+
+        data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":4,"cache_creation_input_tokens":8819,"cache_read_input_tokens":0,"output_tokens":145,"output_tokens_details":{"thinking_tokens":0}}      }
+
+
+        event: message_stop
+
+        data: {"type":"message_stop"           }
+
+
+        '
+    headers:
+      accept-encoding:
+      - gzip, identity
+      anthropic-ratelimit-input-tokens-limit:
+      - '10000000'
+      anthropic-ratelimit-input-tokens-remaining:
+      - '9995000'
+      anthropic-ratelimit-input-tokens-reset:
+      - '2026-12-14T03:42:31Z'
+      anthropic-ratelimit-output-tokens-limit:
+      - '2000000'
+      anthropic-ratelimit-output-tokens-remaining:
+      - '2000000'
+      anthropic-ratelimit-output-tokens-reset:
+      - '2026-12-14T03:42:31Z'
+      anthropic-ratelimit-requests-limit:
+      - '13000'
+      anthropic-ratelimit-requests-remaining:
+      - '12999'
+      anthropic-ratelimit-requests-reset:
+      - '2026-12-14T03:42:31Z'
+      anthropic-ratelimit-tokens-limit:
+      - '12000000'
+      anthropic-ratelimit-tokens-remaining:
+      - '11995000'
+      anthropic-ratelimit-tokens-reset:
+      - '2026-12-14T03:42:31Z'
+      cache-control:
+      - no-cache
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a69a32f70bf89a31-ORD
+      connection:
+      - keep-alive
+      content-length:
+      - '4313'
+      content-security-policy:
+      - default-src 'none'; frame-ancestors 'none'
+      content-type:
+      - text/event-stream; charset=utf-8
+      date:
+      - Mon, 14 Dec 2026 03:42:32 GMT
+      server:
+      - cloudflare
+      server-timing:
+      - x-originResponse;dur=162
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      traceresponse:
+      - 00-e102363a7c641a73a598d9c1d90ebd0a-5dcab13389b60fb9-01
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept-Encoding
+      x-robots-tag:
+      - none
+    status:
+      code: 200
+      message: OK
+- request:
+    body: '{"model":"text-embedding-3-small","input":["low fees compound over decades","What
+      do low fees do over decades?\nThey compound into large differences.","Why do
+      small yearly costs matter so much to a long-term investor?\nCharges snowball,
+      eating a big share of returns."]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      content-length:
+      - '270'
+      content-type:
+      - application/json
+      host:
+      - api.openai.com
+      user-agent:
+      - python-httpx/0.28.1
+    method: POST
+    uri: https://api.openai.com/v1/embeddings
+  response:
+    body:
+      string: '{"object":"list","data":[{"object":"embedding","embedding":[-0.0022125244140625,0.0052642822265625,0.07427978515625,0.04388427734375,0.01509857177734375,0.03240966796875,0.0240478515625,0.03143310546875,-0.00476837158203125,0.00041294097900390625,0.0762939453125,-0.01296234130859375,0.00762176513671875,-0.040679931640625,0.0239105224609375,-0.037628173828125,0.032989501953125,0.0195465087890625,-0.016082763671875,0.0024852752685546875,-0.012481689453125,-0.0215911865234375,0.03411865234375,0.0205841064453125,0.005558013916015625,-0.0040130615234375,-0.01387786865234375,-0.001071929931640625,0.046051025390625,-0.0162811279296875,0.04998779296875,-0.0288543701171875,-0.005584716796875,-0.01058197021484375,0.004413604736328125,0.035736083984375,-0.0225830078125,0.01087188720703125,0.025054931640625,-0.0091705322265625,-0.003261566162109375,0.0204925537109375,0.00482940673828125,-0.0221710205078125,0.0400390625,-0.0101470947265625,0.01219940185546875,0.0010833740234375,0.01270294189453125,0.1026611328125,0.0068359375,-0.01322174072265625,-0.03582763671875,0.00321197509765625,-0.016510009765625,0.026123046875,0.015167236328125,0.0014476776123046875,-0.03155517578125,0.0140838623046875,0.0247344970703125,-0.047515869140625,0.05096435546875,-0.01311492919921875,0.00927734375,0.0123138427734375,-0.0814208984375,0.059814453125,-0.0543212890625,0.055389404296875,-0.035888671875,-0.0305633544921875,0.0487060546875,0.00714874267578125,-0.00908660888671875,0.0189666748046875,0.01617431640625,-0.00829315185546875,-0.004947662353515625,0.033782958984375,0.01433563232421875,-0.012908935546875,-0.00205230712890625,0.006015777587890625,-0.0038051605224609375,-0.03631591796875,0.006053924560546875,0.038299560546875,-0.029876708984375,-0.0171966552734375,0.00499725341796875,0.0384521484375,-0.029205322265625,-0.0280609130859375,0.037353515625,0.023773193359375,0.0225830078125,-0.003986358642578125,0.01177978515625,-0.01190948486328125,0.034454345703125,-0.00524139404296875,0.01296234130859375,0.01491546630859375,0.0067596435546875,0.04852294921875,-0.0225982666015625,-0.00994110107421875,0.0111846923828125,0.031646728515625,-0.01287841796875,-0.01346588134765625,-0.0023899078369140625,0.0203094482421875,0.02545166015625,0.0288238525390625,-0.07818603515625,0.08087158203125,-0.0033054351806640625,0.0102081298828125,-0.0203704833984375,-0.00991058349609375,-0.039947509765625,0.0400390625,0.049774169921875,-0.0175018310546875,-0.0267791748046875,0.006500244140625,0.031402587890625,-0.0694580078125,0.019073486328125,-0.026519775390625,-0.00832366943359375,0.03228759765625,-0.030029296875,-0.0047760009765625,0.006473541259765625,0.00745391845703125,0.0027790069580078125,-0.00334930419921875,0.01308441162109375,0.00627899169921875,0.031036376953125,0.0053558349609375,-0.00931549072265625,0.06378173828125,0.00814056396484375,-0.00933074951171875,-0.042205810546875,-0.017547607421875,-0.01479339599609375,-0.0275726318359375,-0.0250396728515625,0.038665771484375,0.006595611572265625,-0.02239990234375,-0.04150390625,0.0316162109375,-0.020904541015625,0.05145263671875,-0.06512451171875,0.0173492431640625,-0.0111846923828125,0.0028228759765625,0.0404052734375,0.038482666015625,-0.038421630859375,-0.050933837890625,-0.08099365234375,-0.033172607421875,-0.0092620849609375,-0.0194854736328125,-0.0024623870849609375,-0.055572509765625,0.01094818115234375,-0.048919677734375,-0.0355224609375,-0.04681396484375,0.01849365234375,-0.00872802734375,0.015838623046875,-0.0110015869140625,0.0709228515625,0.0496826171875,-0.041473388671875,-0.0113525390625,-0.033966064453125,0.051116943359375,0.022705078125,0.045867919921875,0.003204345703125,0.03411865234375,0.035430908203125,0.0123291015625,-0.014373779296875,-0.0019702911376953125,0.03668212890625,-0.01385498046875,-0.010009765625,-0.017181396484375,-0.018218994140625,-0.06927490234375,0.006420135498046875,0.0614013671875,-0.026580810546875,-0.002552032470703125,-0.00937652587890625,-0.02496337890625,-0.0018157958984375,-0.0020847320556640625,0.0237579345703125,-0.01439666748046875,-0.026123046875,0.01082611083984375,-0.059326171875,-0.04180908203125,0.0018663406372070312,-0.0279541015625,0.0187530517578125,0.01861572265625,0.016693115234375,-0.05615234375,0.0222015380859375,0.0276641845703125,0.01171875,0.016937255859375,0.0018520355224609375,-0.0153350830078125,0.01751708984375,-0.031005859375,0.0284881591796875,0.00943756103515625,-0.0119781494140625,-0.0240478515625,-0.033355712890625,0.049713134765625,-0.0209808349609375,-0.0426025390625,-0.00605010986328125,-0.0003132820129394531,-0.03253173828125,0.0003159046173095703,-0.03375244140625,-0.0013494491577148438,-0.055023193359375,0.0079345703125,-0.052764892578125,-0.02947998046875,0.045440673828125,0.036346435546875,-0.04034423828125,0.01800537109375,-0.02532958984375,0.0154876708984375,0.00041961669921875,-0.00921630859375,0.0252838134765625,0.05340576171875,0.0404052734375,-0.021759033203125,0.028778076171875,0.0099639892578125,-0.022064208984375,-0.0031108856201171875,0.02777099609375,-0.0091400146484375,-0.0400390625,0.01532745361328125,0.0136260986328125,0.0033740997314453125,0.047515869140625,-0.00576019287109375,0.00640106201171875,-0.043731689453125,0.017181396484375,0.019073486328125,0.026123046875,0.019561767578125,-0.045684814453125,0.01593017578125,-0.027496337890625,-0.0134429931640625,0.04058837890625,-0.036376953125,0.0201263427734375,-0.033416748046875,-0.00015687942504882812,0.006343841552734375,0.036651611328125,-0.05780029296875,-0.0531005859375,-0.0098724365234375,0.0701904296875,-0.061431884765625,-0.0004839897155761719,-0.010498046875,-0.0418701171875,-0.034820556640625,0.0195465087890625,-0.0291748046875,0.036376953125,0.006740570068359375,-0.01226806640625,-0.030303955078125,-0.0226593017578125,0.0631103515625,0.0010824203491210938,0.0011587142944335938,-0.035125732421875,0.03515625,-0.01715087890625,0.00960540771484375,0.0266265869140625,-0.00778961181640625,0.01113128662109375,0.01947021484375,0.021453857421875,-0.031829833984375,0.0196685791015625,-0.119140625,-0.0028209686279296875,-0.0224151611328125,0.026275634765625,-0.0179290771484375,0.0188140869140625,-0.0430908203125,0.0274658203125,-0.01837158203125,0.027130126953125,-0.0274658203125,-0.0170440673828125,0.020355224609375,-0.0220489501953125,0.01300811767578125,-0.0279541015625,-0.0252227783203125,0.007781982421875,-0.03765869140625,0.0085906982421875,0.021148681640625,-0.048095703125,-0.053924560546875,0.0013723373413085938,0.005832672119140625,0.0027618408203125,0.0298614501953125,0.0113525390625,0.0237579345703125,-0.0014638900756835938,0.0548095703125,-0.035980224609375,0.027069091796875,0.018341064453125,0.05474853515625,0.0623779296875,-0.0092010498046875,0.015838623046875,-0.039794921875,-0.041229248046875,0.00904083251953125,-0.0065460205078125,0.00554656982421875,-0.00603485107421875,0.05999755859375,-0.0069580078125,0.021209716796875,-0.006988525390625,0.0272216796875,-0.00820159912109375,0.0277557373046875,0.0005865097045898438,0.0173492431640625,-0.026458740234375,0.0021648406982421875,-0.018402099609375,0.01727294921875,0.0233306884765625,0.04150390625,0.046600341796875,-0.03826904296875,0.024932861328125,0.0413818359375,-0.006999969482421875,-0.00833892822265625,0.0047760009765625,0.0262298583984375,-0.003215789794921875,-0.0053253173828125,-0.058837890625,-0.0216064453125,0.0250396728515625,-0.006481170654296875,0.0184783935546875,-0.040252685546875,0.0168304443359375,-0.033721923828125,0.0250244140625,0.03411865234375,-0.009246826171875,0.0116729736328125,-0.0222930908203125,-0.0015468597412109375,-0.006549835205078125,-0.01392364501953125,0.0206298828125,0.0169677734375,-0.0221099853515625,0.006107330322265625,-0.0008020401000976562,0.0250091552734375,0.01611328125,-0.020965576171875,0.0599365234375,-0.0200347900390625,-0.007549285888671875,-0.01381683349609375,-0.050323486328125,0.0287628173828125,0.0015783309936523438,0.0298614501953125,-0.003711700439453125,-0.0517578125,0.0390625,-0.045654296875,0.0238037109375,0.01407623291015625,0.01354217529296875,-0.0003712177276611328,-0.077880859375,-0.07000732421875,-0.021148681640625,0.01169586181640625,-0.0638427734375,0.033111572265625,0.0245819091796875,0.0092315673828125,0.006046295166015625,0.002498626708984375,-0.02264404296875,-0.055908203125,0.035736083984375,0.0235443115234375,-0.00966644287109375,-0.005611419677734375,-0.033172607421875,-0.0379638671875,-0.0401611328125,0.0193328857421875,-0.00496673583984375,-0.04278564453125,-0.0003237724304199219,0.059600830078125,0.0300750732421875,-0.0185699462890625,-0.0028820037841796875,-0.019927978515625,0.055206298828125,-0.00749969482421875,0.0016489028930664062,-0.004261016845703125,0.0175018310546875,0.0390625,0.016815185546875,0.0010747909545898438,0.034423828125,-0.0115509033203125,0.0250396728515625,0.0113525390625,-0.0245208740234375,0.00911712646484375,0.00824737548828125,-0.016937255859375,-0.0141143798828125,-0.0108184814453125,-0.0167236328125,0.017578125,-0.021575927734375,0.007076263427734375,0.01393890380859375,-0.05450439453125,-0.039642333984375,-0.0244598388671875,0.0163421630859375,-0.0012445449829101562,-0.0262908935546875,0.086181640625,-0.0081024169921875,0.004596710205078125,-0.051910400390625,-0.0035114288330078125,0.025665283203125,0.01476287841796875,0.038818359375,-0.023193359375,-0.044677734375,-0.00797271728515625,-0.034759521484375,-0.011932373046875,0.006561279296875,-0.010650634765625,0.03924560546875,-0.01345062255859375,-0.01953125,-0.052764892578125,0.002773284912109375,0.0221405029296875,-0.00988006591796875,0.0061187744140625,0.0277862548828125,0.036163330078125,0.01076507568359375,-0.002849578857421875,-0.007549285888671875,0.0018138885498046875,-0.0250091552734375,0.000030994415283203125,0.004302978515625,0.0316162109375,0.00238037109375,-0.0199127197265625,0.048095703125,0.002376556396484375,-0.0016155242919921875,-0.046600341796875,-0.01284027099609375,-0.03472900390625,-0.0122222900390625,-0.051239013671875,0.00003814697265625,-0.0001024007797241211,0.02008056640625,-0.0219879150390625,-0.01300811767578125,0.016143798828125,-0.034271240234375,0.0156402587890625,-0.01099395751953125,0.0030803680419921875,-0.0274658203125,-0.0202789306640625,-0.0246429443359375,0.0216217041015625,-0.0015048980712890625,0.00998687744140625,-0.02276611328125,-0.0017766952514648438,0.0162200927734375,-0.019195556640625,-0.0099945068359375,0.0212860107421875,0.0174102783203125,-0.001384735107421875,0.0025730133056640625,-0.007732391357421875,0.006587982177734375,-0.01062774658203125,0.015380859375,0.017669677734375,-0.026947021484375,-0.01467132568359375,-0.00860595703125,-0.01111602783203125,-0.0034427642822265625,-0.01715087890625,0.00024235248565673828,-0.00811767578125,0.00592041015625,-0.0225372314453125,-0.03271484375,-0.02471923828125,0.009185791015625,-0.0015583038330078125,-0.0070953369140625,-0.10205078125,-0.0251312255859375,0.02618408203125,0.03314208984375,0.0222625732421875,0.053070068359375,-0.05389404296875,-0.0172882080078125,-0.01084136962890625,0.0018358230590820312,-0.0022945404052734375,-0.0064849853515625,0.023590087890625,-0.02069091796875,0.036285400390625,0.0222930908203125,0.0098114013671875,-0.01155853271484375,0.04571533203125,-0.0250091552734375,-0.0021877288818359375,-0.0119781494140625,0.0006232261657714844,-0.0089874267578125,0.0165863037109375,0.009674072265625,-0.01549530029296875,0.00931549072265625,0.00572967529296875,0.0035839080810546875,-0.0015153884887695312,-0.01085662841796875,0.02130126953125,-0.036376953125,0.0108184814453125,-0.042510986328125,-0.007022857666015625,-0.004482269287109375,0.00896453857421875,-0.006687164306640625,-0.0102996826171875,-0.0074005126953125,0.007537841796875,-0.06561279296875,-0.00487518310546875,0.00460052490234375,0.007617950439453125,0.01149749755859375,-0.034912109375,0.005878448486328125,0.004016876220703125,0.036346435546875,0.026641845703125,-0.0242462158203125,-0.03155517578125,-0.0013685226440429688,0.037750244140625,0.0249176025390625,0.0032806396484375,-0.020599365234375,-0.0032596588134765625,-0.00571441650390625,-0.013336181640625,0.04156494140625,0.003208160400390625,-0.0006651878356933594,-0.040252685546875,0.0011968612670898438,-0.00070953369140625,0.027008056640625,0.00588226318359375,-0.009246826171875,0.0130462646484375,-0.0144805908203125,-0.0266571044921875,0.0200347900390625,-0.02215576171875,0.00926971435546875,0.0116729736328125,0.0133819580078125,-0.0163726806640625,0.01168060302734375,-0.030517578125,-0.0093994140625,-0.0165557861328125,-0.048858642578125,0.0328369140625,-0.010101318359375,0.0177154541015625,-0.01401519775390625,-0.001132965087890625,0.041351318359375,-0.0238037109375,-0.00762939453125,0.0374755859375,-0.01678466796875,-0.031463623046875,-0.00958251953125,0.0927734375,0.0059051513671875,0.042510986328125,-0.01126861572265625,-0.062255859375,-0.00312042236328125,-0.013916015625,-0.011627197265625,0.0275726318359375,0.004077911376953125,0.028045654296875,-0.029998779296875,-0.01629638671875,-0.045379638671875,-0.02008056640625,-0.00789642333984375,-0.005039215087890625,0.012939453125,-0.0156402587890625,-0.01438140869140625,-0.005565643310546875,0.0183563232421875,-0.00482177734375,-0.014923095703125,-0.00910186767578125,0.019500732421875,-0.0272369384765625,-0.006866455078125,0.01094818115234375,0.0225830078125,-0.01473236083984375,0.007076263427734375,-0.0452880859375,-0.0272979736328125,0.018035888671875,-0.01390838623046875,-0.0110626220703125,-0.02301025390625,-0.051055908203125,-0.006145477294921875,-0.01580810546875,0.00795745849609375,-0.0035037994384765625,-0.03839111328125,0.030364990234375,-0.0304412841796875,-0.0604248046875,0.01025390625,-0.0240020751953125,0.017852783203125,-0.0032901763916015625,-0.0165557861328125,0.005435943603515625,-0.037445068359375,-0.00429534912109375,-0.027191162109375,-0.00473785400390625,0.000045239925384521484,-0.00043892860412597656,-0.00588226318359375,0.0072479248046875,-0.00839996337890625,0.0093994140625,0.00995635986328125,0.018280029296875,-0.026214599609375,-0.0255889892578125,-0.054168701171875,0.0191192626953125,-0.0037403106689453125,0.00238037109375,-0.01129150390625,-0.0011920928955078125,-0.008758544921875,-0.00913238525390625,0.0009694099426269531,0.0133514404296875,-0.004894256591796875,0.00412750244140625,0.0199432373046875,0.0164794921875,0.059814453125,0.01061248779296875,0.00739288330078125,-0.006130218505859375,-0.0122222900390625,0.0008845329284667969,0.01299285888671875,-0.020172119140625,-0.003978729248046875,0.03363037109375,-0.04571533203125,-0.0124359130859375,0.054718017578125,0.03314208984375,0.0265960693359375,0.02301025390625,0.01242828369140625,-0.0203704833984375,-0.004878997802734375,0.005374908447265625,0.0162506103515625,0.00533294677734375,0.004642486572265625,-0.0021915435791015625,0.01067352294921875,-0.049774169921875,0.00018930435180664062,-0.027587890625,-0.0166168212890625,-0.0256500244140625,-0.0175628662109375,-0.0169525146484375,-0.03948974609375,0.029144287109375,-0.0101776123046875,-0.010711669921875,-0.0124053955078125,0.005161285400390625,0.01483917236328125,-0.01303863525390625,-0.004550933837890625,0.004680633544921875,-0.004161834716796875,0.0093841552734375,-0.0148468017578125,-0.061676025390625,-0.0223388671875,0.033416748046875,0.0065460205078125,-0.0218963623046875,-0.0043487548828125,-0.007045745849609375,0.02862548828125,0.04150390625,0.0117950439453125,0.007442474365234375,-0.0308074951171875,-0.0306243896484375,-0.037628173828125,0.00786590576171875,0.01535797119140625,-0.0545654296875,0.051971435546875,0.0209808349609375,-0.0005884170532226562,-0.0316162109375,-0.0027980804443359375,-0.013946533203125,-0.0008153915405273438,0.004253387451171875,-0.00983428955078125,0.007488250732421875,-0.017791748046875,0.0193939208984375,-0.0191192626953125,0.044189453125,0.00818634033203125,0.040771484375,-0.01309967041015625,-0.0016107559204101562,0.00478363037109375,0.01151275634765625,-0.0037517547607421875,0.0302581787109375,0.024566650390625,0.011688232421875,-0.015838623046875,-0.010406494140625,0.018524169921875,-0.0025043487548828125,-0.021453857421875,0.01190948486328125,-0.00766754150390625,-0.019805908203125,-0.00896453857421875,0.00977325439453125,-0.0013151168823242188,0.004734039306640625,-0.007022857666015625,-0.00560760498046875,0.025146484375,-0.015533447265625,-0.0218963623046875,-0.02508544921875,-0.00159454345703125,0.0023708343505859375,0.0058441162109375,-0.0284271240234375,0.0232391357421875,-0.00730133056640625,0.0130615234375,0.030670166015625,0.0195465087890625,-0.00862884521484375,-0.01088714599609375,0.0263214111328125,0.0143585205078125,0.0020618438720703125,-0.0204010009765625,0.0292510986328125,-0.0008654594421386719,-0.01529693603515625,0.00589752197265625,0.0234222412109375,0.0135955810546875,0.016357421875,-0.0156707763671875,0.03466796875,0.006725311279296875,-0.01100921630859375,0.001148223876953125,-0.01045989990234375,0.018585205078125,-0.015167236328125,0.0035343170166015625,0.0531005859375,-0.030059814453125,-0.0141143798828125,0.019927978515625,0.02252197265625,-0.006923675537109375,-0.009552001953125,0.0269317626953125,-0.0272369384765625,-0.0268402099609375,0.04547119140625,0.01317596435546875,0.01488494873046875,-0.0098419189453125,-0.01181793212890625,-0.00672149658203125,-0.00557708740234375,0.020721435546875,-0.0012998580932617188,-0.004596710205078125,-0.0099029541015625,-0.0201416015625,0.0150299072265625,0.0811767578125,-0.0100860595703125,0.0229034423828125,-0.0016536712646484375,-0.01273345947265625,0.02587890625,0.01555633544921875,-0.00888824462890625,-0.010101318359375,0.00787353515625,-0.00707244873046875,-0.031219482421875,-0.004558563232421875,-0.02777099609375,0.03485107421875,0.005847930908203125,-0.0570068359375,-0.000530242919921875,0.022918701171875,-0.003936767578125,0.0225067138671875,0.01212310791015625,-0.0238037109375,0.01349639892578125,-0.040313720703125,0.05169677734375,0.040863037109375,0.015106201171875,-0.0207366943359375,0.01800537109375,0.0018854141235351562,-0.00795745849609375,-0.00885772705078125,0.0087127685546875,-0.0034637451171875,-0.0279541015625,-0.019439697265625,-0.034332275390625,-0.020721435546875,-0.00812530517578125,0.00489044189453125,-0.054656982421875,0.0197296142578125,-0.012054443359375,0.003082275390625,0.0242462158203125,-0.005535125732421875,0.026580810546875,0.07513427734375,-0.00630950927734375,-0.022186279296875,0.0302886962890625,-0.01287078857421875,-0.0135345458984375,-0.07354736328125,-0.006893157958984375,0.0006313323974609375,0.00432586669921875,-0.01194000244140625,0.0058135986328125,0.002079010009765625,0.0032062530517578125,-0.0052642822265625,-0.0112762451171875,0.0185699462890625,0.031829833984375,0.0059967041015625,0.0110626220703125,-0.008453369140625,-0.0006399154663085938,0.00009495019912719727,0.043792724609375,0.01004791259765625,-0.042388916015625,0.003444671630859375,0.0173492431640625,0.02178955078125,0.0287628173828125,0.0355224609375,0.0014104843139648438,0.008697509765625,0.022735595703125,0.029510498046875,0.003143310546875,0.0295257568359375,-0.006748199462890625,-0.00772857666015625,-0.0308837890625,-0.0281524658203125,0.027130126953125,0.0400390625,-0.006397247314453125,-0.0188140869140625,0.01309967041015625,-0.0302734375,-0.0023040771484375,0.0384521484375,0.00881195068359375,-0.0252532958984375,-0.01302337646484375,0.0013437271118164062,-0.042724609375,-0.01366424560546875,-0.03631591796875,-0.0114898681640625,-0.024017333984375,-0.0102996826171875,0.00823211669921875,-0.01166534423828125,0.0107879638671875,-0.0015735626220703125,-0.017730712890625,-0.01137542724609375,-0.0022487640380859375,0.00858306884765625,0.01027679443359375,0.042755126953125,-0.0113677978515625,-0.00827789306640625,0.041046142578125,-0.009796142578125,-0.0006442070007324219,-0.0027332305908203125,-0.034759521484375,0.00693511962890625,0.01290130615234375,-0.01513671875,-0.012969970703125,-0.010040283203125,-0.0033359527587890625,-0.01360321044921875,-0.0028209686279296875,-0.0008234977722167969,-0.0305633544921875,-0.0038852691650390625,-0.040435791015625,0.042083740234375,0.00024044513702392578,0.06085205078125,0.017486572265625,-0.0037059783935546875,0.00864410400390625,-0.0013666152954101562,0.00606536865234375,0.00937652587890625,0.006198883056640625,0.03057861328125,-0.01390838623046875,0.0009140968322753906,0.02685546875,0.01198577880859375,-0.01116180419921875,-0.0214080810546875,-0.001895904541015625,-0.010894775390625,-0.0066986083984375,-0.0107574462890625,0.0025997161865234375,0.03350830078125,0.033233642578125,-0.0033416748046875,-0.06927490234375,0.06744384765625,0.019378662109375,-0.0218048095703125,-0.0031833648681640625,-0.031768798828125,-0.037872314453125,0.01168060302734375,0.02191162109375,-0.048736572265625,0.0164031982421875,0.0069427490234375,-0.0242156982421875,-0.03863525390625,-0.01470947265625,0.032073974609375,0.02093505859375,0.009796142578125,0.012908935546875,0.03155517578125,-0.01611328125,-0.0084228515625,0.003017425537109375,0.00908660888671875,-0.019622802734375,0.034271240234375,-0.016571044921875,0.0158233642578125,0.02783203125,-0.037445068359375,0.0201873779296875,0.005855560302734375,0.0299530029296875,0.0107879638671875,-0.038543701171875,-0.0309295654296875,0.002132415771484375,-0.01497650146484375,0.005863189697265625,0.015960693359375,0.01334381103515625,0.005832672119140625,-0.03173828125,-0.0228424072265625,0.0203094482421875,-0.042999267578125,0.0015697479248046875,0.0242462158203125,0.00968170166015625,0.01468658447265625,-0.00281524658203125,-0.01110076904296875,0.0166168212890625,-0.0045166015625,-0.0026416778564453125,0.05145263671875,0.00955963134765625,0.00008004903793334961,-0.0355224609375,-0.01172637939453125,0.018585205078125,0.0631103515625,0.01352691650390625,-0.025482177734375,0.0083770751953125,-0.0281524658203125,0.0232696533203125,-0.0242767333984375,0.04327392578125,-0.0113677978515625,0.01004791259765625,-0.019561767578125,0.004657745361328125,-0.00565338134765625,-0.0143585205078125,-0.016571044921875,0.125,0.0218505859375,0.0027675628662109375,0.0006003379821777344,0.0087738037109375,0.03857421875,0.0285186767578125,-0.01190185546875,-0.0306396484375,0.009246826171875,0.0018310546875,0.0079498291015625,0.00817108154296875,-0.00634002685546875,0.0231781005859375,0.048309326171875,-0.003696441650390625,0.03704833984375,-0.006900787353515625,0.0435791015625,0.0160369873046875,-0.014862060546875,0.006198883056640625,-0.0226287841796875,-0.0290374755859375,-0.010589599609375,-0.0008549690246582031,0.0013742446899414062,-0.008880615234375,0.001377105712890625,0.032684326171875,-0.024810791015625,-0.010162353515625,0.0018243789672851562,0.0057830810546875,-0.0029163360595703125,-0.0298919677734375,0.012115478515625,-0.0200347900390625,0.0086517333984375,-0.07733154296875,0.0199127197265625,-0.0245513916015625,-0.0284271240234375,-0.029510498046875,0.0128173828125,-0.047332763671875,0.020111083984375,0.05010986328125,-0.006580352783203125,-0.035308837890625,-0.0086517333984375,0.0253143310546875,0.00545501708984375,-0.0037441253662109375,0.028411865234375,0.033935546875,0.00787353515625,0.01092529296875,-0.002002716064453125,-0.0122528076171875,-0.00727081298828125,-0.0029296875,-0.027587890625,0.012664794921875,-0.0098114013671875,-0.0237274169921875,0.00894927978515625,0.0199737548828125,-0.013336181640625,-0.0009527206420898438,-0.0211944580078125,-0.01128387451171875,0.01117706298828125,-0.022064208984375,-0.01189422607421875,-0.0099334716796875,-0.006011962890625,-0.034820556640625,0.0022068023681640625,0.0014410018920898438,0.01509857177734375,-0.00726318359375,0.01715087890625,-0.00608062744140625,-0.02911376953125,0.00334930419921875,0.03662109375,0.010589599609375,0.01512908935546875,-0.042694091796875,-0.017913818359375,0.03375244140625,-0.0018558502197265625,0.00015735626220703125,-0.0222625732421875,0.004810333251953125,0.00342559814453125,-0.04473876953125,-0.01438140869140625,-0.0300750732421875,0.0182647705078125,-0.02667236328125,-0.01513671875,0.01354217529296875,-0.004810333251953125,0.0041046142578125,0.01445770263671875,-0.018310546875,0.00438690185546875,-0.0024700164794921875,-0.00681304931640625,0.01259613037109375,-0.0258636474609375,0.0254669189453125,0.03192138671875,0.0230712890625,0.031829833984375,-0.00722503662109375,-0.011566162109375,-0.016815185546875,-0.00027751922607421875,-0.0234527587890625,-0.01290130615234375,0.01473236083984375,-0.00414276123046875,0.0267333984375,0.02740478515625,-0.04168701171875,-0.0110931396484375,0.0269775390625,0.0106964111328125,-0.007106781005859375,0.0450439453125,0.0020008087158203125,0.0304107666015625,0.0114898681640625,0.00717926025390625,0.035614013671875,0.00833892822265625,-0.0229644775390625,0.00463104248046875,0.0016489028930664062,0.007366180419921875,0.042022705078125,-0.01467132568359375,0.00036525726318359375,0.0017232894897460938,0.00307464599609375,-0.0103607177734375,-0.0031604766845703125,0.040069580078125,0.004642486572265625,-0.0150299072265625,0.041778564453125,0.036865234375,0.0221405029296875,-0.0182342529296875,-0.01149749755859375,-0.01061248779296875,0.0177764892578125,-0.0197906494140625,-0.033233642578125,-0.03778076171875,-0.0258636474609375,-0.00492095947265625,-0.0207061767578125,0.011749267578125,0.0187530517578125,-0.0002899169921875,0.0148468017578125,-0.003997802734375,0.0031185150146484375,-0.02569580078125,0.00685882568359375,0.012725830078125,-0.00844573974609375,-0.0153045654296875,-0.00849151611328125,0.00919342041015625,-0.03753662109375,-0.0280914306640625,-0.004840850830078125,0.0181732177734375,-0.007236480712890625,-0.00896453857421875,-0.035064697265625,0.00757598876953125,0.0205230712890625,-0.0235443115234375,0.00522613525390625,-0.0253143310546875,-0.01210784912109375,-0.00365447998046875,0.040557861328125,-0.00875091552734375,0.022857666015625,-0.004749298095703125,-0.0153045654296875,0.007205963134765625,0.010986328125,-0.0238494873046875,0.021820068359375,0.017974853515625,0.0173492431640625,0.0013628005981445312,0.005420684814453125,0.0137176513671875,-0.010711669921875,-0.01161956787109375,0.037200927734375,0.022735595703125,0.0285491943359375,-0.0066070556640625,0.0284423828125,0.0045318603515625,0.003864288330078125,0.009063720703125,-0.002162933349609375,-0.01189422607421875,-0.0055999755859375,0.009674072265625,0.019989013671875,-0.01134490966796875,-0.0249176025390625,-0.0006222724914550781,0.030426025390625,0.0013151168823242188,0.003757476806640625,0.01113128662109375,-0.01045989990234375,-0.04595947265625,0.039276123046875,0.034393310546875,0.005947113037109375,-0.0302276611328125,-0.0190277099609375,0.01108551025390625,0.0264739990234375,0.0438232421875,0.0211029052734375,-0.02252197265625,0.0240325927734375,-0.0082244873046875,0.0204315185546875,-0.01279449462890625,0.03466796875,-0.04632568359375,-0.018463134765625,0.00745391845703125,-0.03369140625,0.006011962890625,-0.038604736328125,0.01508331298828125,-0.03546142578125,0.00847625732421875,-0.003948211669921875,0.024627685546875,-0.011322021484375,0.016510009765625,0.014434814453125,0.006519317626953125,-0.0282135009765625,-0.0081329345703125,-0.00661468505859375,-0.0089569091796875,-0.01806640625,-0.003902435302734375,-0.051513671875,0.021026611328125,-0.0250701904296875,-0.027252197265625,-0.002803802490234375,0.01509857177734375,-0.011322021484375,-0.00824737548828125,0.0292816162109375,-0.00330352783203125,0.0286102294921875,-0.0248565673828125,0.01416778564453125,0.0222320556640625,-0.0037593841552734375,-0.0228729248046875,0.038421630859375,-0.01398468017578125,-0.006439208984375,0.0173187255859375,0.0229644775390625,-0.0009450912475585938,-0.019866943359375,0.022857666015625,-0.00850677490234375,-0.00550079345703125,0.0054779052734375,-0.0246734619140625,0.0345458984375,-0.01198577880859375,0.02801513671875,0.0197906494140625,0.02294921875,0.0124053955078125,-0.026275634765625,-0.022613525390625,0.006702423095703125,0.02587890625,-0.0174560546875,0.0235443115234375,0.00579833984375,-0.00594329833984375,-0.0171051025390625,0.0105743408203125,-0.0236053466796875,0.03753662109375,-0.00925445556640625,0.009185791015625,0.0031147003173828125,0.0224151611328125,-0.021636962890625,0.056793212890625,0.045501708984375,0.0029506683349609375,0.0341796875,-0.0185394287109375,0.038848876953125,0.004856109619140625,-0.01256561279296875,-0.01384735107421875,0.00714111328125,0.0017385482788085938,-0.0017919540405273438,0.002315521240234375,0.01165771484375,-0.01393890380859375,-0.01445770263671875,-0.029449462890625,0.00788116455078125,-0.015594482421875,-0.00629425048828125,-0.038787841796875,0.028076171875,0.0095672607421875,-0.03302001953125,-0.01007080078125,0.004116058349609375,0.00876617431640625,0.0261688232421875,0.025726318359375,0.0048980712890625,0.027801513671875,0.00861358642578125,0.00815582275390625,-0.01265716552734375,0.0032501220703125,0.00038933753967285156,0.0173492431640625,0.029144287109375,0.0003783702850341797,-0.018951416015625,0.01041412353515625,0.018768310546875,-0.0008940696716308594,0.012542724609375,0.0134124755859375,-0.0178070068359375,0.03546142578125,0.007061004638671875,-0.0100250244140625,-0.041015625,0.030975341796875,0.00167083740234375,0.0103607177734375,-0.01617431640625,0.025177001953125,0.0421142578125,0.027435302734375,0.00017511844635009766,0.03704833984375,-0.006195068359375,-0.02978515625,0.019622802734375,-0.02392578125,0.019866943359375,-0.00673675537109375,0.031646728515625,0.00789642333984375,-0.0438232421875,-0.00894927978515625,0.0052032470703125],"index":0},{"object":"embedding","embedding":[0.005859375,-0.0253143310546875,0.0535888671875,0.0799560546875,0.0112762451171875,0.05084228515625,0.00759124755859375,0.01438140869140625,-0.00760650634765625,0.021148681640625,0.0523681640625,0.00453948974609375,-0.0160980224609375,-0.035858154296875,0.039398193359375,-0.0474853515625,0.0083160400390625,0.0147552490234375,-0.025054931640625,-0.0049591064453125,-0.004543304443359375,-0.01520538330078125,0.0237579345703125,0.036956787109375,0.0307464599609375,0.0120697021484375,-0.0198822021484375,0.035858154296875,0.044677734375,0.01250457763671875,0.058685302734375,-0.0165252685546875,0.0013971328735351562,-0.01241302490234375,-0.005802154541015625,0.048431396484375,-0.0304107666015625,0.024749755859375,0.03265380859375,0.00743865966796875,-0.00014328956604003906,0.0307464599609375,-0.035797119140625,-0.031829833984375,0.025238037109375,-0.01288604736328125,0.039459228515625,-0.039031982421875,0.0292205810546875,0.0740966796875,-0.0250244140625,0.01261138916015625,-0.03338623046875,-0.007389068603515625,0.01007080078125,0.01519012451171875,0.01308441162109375,-0.00872039794921875,-0.028961181640625,-0.01263427734375,0.03216552734375,-0.0423583984375,0.057159423828125,-0.01457977294921875,0.02423095703125,0.0151519775390625,-0.0595703125,0.0296173095703125,-0.0197296142578125,0.044097900390625,-0.007160186767578125,-0.033111572265625,0.047271728515625,0.00357818603515625,0.00555419921875,0.0103302001953125,0.044830322265625,-0.00873565673828125,-0.0184173583984375,0.019012451171875,0.042388916015625,-0.007732391357421875,-0.0169677734375,0.04156494140625,0.0147705078125,-0.040435791015625,-0.0004260540008544922,0.02398681640625,-0.023193359375,-0.0208587646484375,0.0279388427734375,0.01678466796875,-0.0256805419921875,-0.0258636474609375,0.037445068359375,0.04681396484375,0.04864501953125,-0.003047943115234375,-0.005680084228515625,-0.012298583984375,0.0278472900390625,-0.01336669921875,-0.0034942626953125,0.0259857177734375,0.021514892578125,0.0265045166015625,-0.0228118896484375,-0.02496337890625,-0.014617919921875,0.0078582763671875,-0.0026912689208984375,-0.01171875,-0.03106689453125,-0.0087890625,0.01424407958984375,0.0013637542724609375,-0.109619140625,0.08001708984375,0.0294342041015625,0.01422882080078125,-0.052581787109375,-0.019622802734375,-0.018280029296875,0.06231689453125,0.05615234375,-0.03350830078125,-0.0213165283203125,0.01654052734375,-0.00428009033203125,-0.07275390625,0.023101806640625,-0.017486572265625,-0.01357269287109375,0.0240325927734375,-0.035064697265625,0.024017333984375,-0.0207366943359375,0.005924224853515625,0.0163116455078125,0.0012426376342773438,-0.0191650390625,0.01001739501953125,0.035736083984375,0.020599365234375,0.007106781005859375,0.048675537109375,0.007965087890625,-0.0034656524658203125,-0.038787841796875,-0.005405426025390625,-0.0201263427734375,-0.0399169921875,-0.0206146240234375,0.01123046875,0.01100921630859375,-0.0031604766845703125,0.00887298583984375,0.009613037109375,-0.0024394989013671875,0.0081634521484375,-0.041412353515625,0.024169921875,-0.00572967529296875,0.00798797607421875,-0.0031719207763671875,0.01541900634765625,-0.0209503173828125,-0.04461669921875,-0.08502197265625,-0.06573486328125,-0.048583984375,-0.01470184326171875,-0.021331787109375,-0.08197021484375,0.034332275390625,-0.04534912109375,-0.056365966796875,-0.0560302734375,0.063720703125,-0.022491455078125,0.0162200927734375,-0.030426025390625,0.044189453125,0.03729248046875,-0.01201629638671875,-0.01535797119140625,-0.047882080078125,0.052764892578125,0.004306793212890625,0.0261993408203125,-0.005603790283203125,0.041046142578125,0.04290771484375,0.0142974853515625,-0.027252197265625,0.0037689208984375,0.0257568359375,0.0185089111328125,-0.013885498046875,-0.01120758056640625,0.0081634521484375,-0.0283355712890625,0.01418304443359375,0.006946563720703125,-0.022796630859375,-0.0179595947265625,0.007518768310546875,-0.018402099609375,0.01242828369140625,-0.0197906494140625,0.005733489990234375,-0.0186614990234375,-0.0014438629150390625,0.0189971923828125,-0.05517578125,-0.0173797607421875,-0.032989501953125,-0.01154327392578125,-0.0125885009765625,0.005023956298828125,0.040618896484375,-0.040771484375,0.0116119384765625,0.035125732421875,-0.002445220947265625,0.003326416015625,0.0258331298828125,-0.043609619140625,0.035064697265625,-0.0251922607421875,0.048583984375,0.03717041015625,0.0014162063598632812,-0.0498046875,-0.04669189453125,0.043121337890625,-0.04180908203125,-0.01934814453125,0.004974365234375,-0.002101898193359375,-0.039215087890625,-0.0030517578125,-0.022064208984375,0.0243682861328125,-0.07843017578125,0.02667236328125,-0.0521240234375,-0.0030841827392578125,0.0670166015625,0.00579833984375,-0.028594970703125,-0.004116058349609375,-0.0197906494140625,0.00795745849609375,-0.006072998046875,-0.003032684326171875,0.0240936279296875,0.061431884765625,0.034149169921875,-0.0228424072265625,-0.0009388923645019531,0.02423095703125,-0.032440185546875,0.0038471221923828125,0.0472412109375,-0.0165252685546875,-0.04248046875,0.00911712646484375,-0.03436279296875,0.037139892578125,0.06195068359375,-0.0045623779296875,-0.01016998291015625,-0.0062255859375,0.023651123046875,0.003360748291015625,0.008941650390625,-0.007099151611328125,-0.035064697265625,0.0098876953125,-0.04290771484375,-0.006015777587890625,0.03729248046875,-0.044036865234375,0.0186004638671875,-0.04425048828125,-0.01393890380859375,-0.00510406494140625,0.02740478515625,-0.039154052734375,-0.025665283203125,-0.007564544677734375,0.04595947265625,-0.04681396484375,0.016510009765625,-0.01294708251953125,-0.01861572265625,-0.0306854248046875,0.017333984375,-0.016265869140625,0.042388916015625,0.0184783935546875,-0.02239990234375,-0.0138092041015625,-0.01122283935546875,0.032196044921875,0.0198516845703125,-0.0011644363403320312,-0.030303955078125,-0.00313568115234375,-0.0211181640625,0.0038204193115234375,0.026336669921875,-0.0380859375,0.02374267578125,0.006435394287109375,0.006908416748046875,-0.0509033203125,0.031982421875,-0.06390380859375,-0.020782470703125,-0.056976318359375,0.005489349365234375,-0.027191162109375,0.0679931640625,-0.0212860107421875,0.041290283203125,0.03485107421875,-0.007198333740234375,-0.0088348388671875,-0.014312744140625,0.02117919921875,0.01129913330078125,-0.0004570484161376953,-0.06842041015625,-0.01270294189453125,-0.0217132568359375,0.01290130615234375,0.023101806640625,0.01358795166015625,-0.018280029296875,-0.062255859375,0.007495880126953125,0.01235198974609375,0.050384521484375,-0.0005159378051757812,0.028564453125,0.038238525390625,0.0182037353515625,0.059600830078125,-0.0088653564453125,0.033599853515625,0.0032825469970703125,0.044464111328125,0.0254058837890625,0.0220794677734375,0.005710601806640625,-0.031829833984375,-0.0138092041015625,-0.0029888153076171875,0.023895263671875,-0.004802703857421875,0.0194854736328125,0.066650390625,0.016815185546875,0.0245361328125,0.000087738037109375,0.033599853515625,-0.0042877197265625,0.002704620361328125,-0.0090484619140625,0.0338134765625,-0.020233154296875,0.01171112060546875,-0.01032257080078125,0.031158447265625,0.0134124755859375,0.050445556640625,0.045989990234375,0.0137481689453125,-0.0005221366882324219,0.054473876953125,0.019683837890625,-0.006946563720703125,0.026824951171875,0.033935546875,0.01111602783203125,-0.01511383056640625,-0.0648193359375,-0.01354217529296875,0.0006742477416992188,-0.0026531219482421875,0.00841522216796875,-0.01045989990234375,-0.0267181396484375,-0.01450347900390625,0.017486572265625,0.058380126953125,-0.00855255126953125,0.004367828369140625,-0.0307464599609375,-0.0264434814453125,-0.029998779296875,-0.0482177734375,0.034271240234375,0.03387451171875,-0.00830078125,0.0100555419921875,0.02142333984375,0.002063751220703125,0.0189971923828125,0.010498046875,0.0285491943359375,-0.006877899169921875,-0.0176239013671875,-0.00017559528350830078,-0.049591064453125,0.034881591796875,0.0155792236328125,0.008056640625,-0.006244659423828125,-0.04693603515625,0.01812744140625,-0.056396484375,0.02386474609375,-0.001346588134765625,0.001247406005859375,0.0088348388671875,-0.0318603515625,-0.06707763671875,-0.013031005859375,0.027435302734375,-0.034027099609375,0.0350341796875,-0.0404052734375,-0.01102447509765625,0.0021343231201171875,-0.0134735107421875,0.0072021484375,-0.06524658203125,0.03399658203125,0.04193115234375,0.0149993896484375,0.01171875,-0.0133819580078125,0.0064544677734375,-0.023468017578125,0.005550384521484375,0.045684814453125,-0.0195770263671875,0.001346588134765625,0.06768798828125,0.004364013671875,-0.0027332305908203125,-0.0154876708984375,0.0013856887817382812,0.044219970703125,0.006328582763671875,0.00431060791015625,-0.01496124267578125,0.0188140869140625,0.027862548828125,0.014923095703125,0.0281829833984375,0.03179931640625,-0.0154876708984375,0.007701873779296875,0.006618499755859375,-0.021209716796875,0.01245880126953125,-0.002857208251953125,0.00004839897155761719,0.0159759521484375,0.001758575439453125,-0.00045228004455566406,0.02630615234375,-0.01348114013671875,-0.00458526611328125,0.04541015625,-0.047393798828125,0.000732421875,-0.032684326171875,0.0048828125,0.0010747909545898438,-0.0242156982421875,0.05035400390625,-0.01611328125,0.028839111328125,-0.06634521484375,-0.0172119140625,0.0294342041015625,-0.008880615234375,0.0244598388671875,-0.0190887451171875,-0.0162811279296875,0.03594970703125,-0.0309295654296875,-0.0276031494140625,0.01445770263671875,-0.022430419921875,0.0653076171875,-0.01068878173828125,-0.00986480712890625,-0.0291748046875,0.00885772705078125,0.01120758056640625,0.0179443359375,0.002471923828125,0.0014448165893554688,0.032318115234375,-0.018402099609375,0.0137786865234375,0.004604339599609375,0.007640838623046875,-0.01428985595703125,0.009521484375,0.0199127197265625,0.04864501953125,0.016754150390625,-0.0052337646484375,0.0543212890625,-0.007312774658203125,-0.00821685791015625,-0.0276641845703125,-0.00545501708984375,-0.020538330078125,-0.033416748046875,-0.0406494140625,0.001659393310546875,-0.004276275634765625,0.039703369140625,-0.03448486328125,-0.007068634033203125,0.01140594482421875,-0.0019044876098632812,0.004608154296875,-0.02935791015625,0.006855010986328125,-0.0246429443359375,-0.0196075439453125,-0.01410675048828125,0.025604248046875,0.0030078887939453125,0.01995849609375,-0.0173492431640625,-0.0131988525390625,0.0276031494140625,-0.019805908203125,-0.006103515625,0.007686614990234375,-0.0105743408203125,0.0267486572265625,0.0232696533203125,-0.01666259765625,0.002750396728515625,0.002071380615234375,-0.0092315673828125,0.02142333984375,-0.0161590576171875,-0.00991058349609375,-0.017364501953125,-0.0271148681640625,-0.01430511474609375,-0.006153106689453125,-0.0123443603515625,-0.002910614013671875,0.01451873779296875,-0.0105438232421875,-0.00685882568359375,-0.00848388671875,-0.01282501220703125,0.023101806640625,-0.00839996337890625,-0.025115966796875,-0.020477294921875,0.006343841552734375,0.04107666015625,0.0097198486328125,0.048187255859375,-0.023590087890625,-0.01029205322265625,-0.003993988037109375,-0.0120391845703125,-0.00542449951171875,0.0038547515869140625,0.00955963134765625,-0.02294921875,0.010498046875,0.0479736328125,0.0293121337890625,-0.021820068359375,0.03338623046875,-0.002796173095703125,-0.00012862682342529297,-0.01271820068359375,-0.0014514923095703125,-0.0031585693359375,0.0283660888671875,0.00905609130859375,0.01361083984375,-0.0116424560546875,-0.01514434814453125,-0.01035308837890625,0.020538330078125,-0.0113067626953125,0.0255889892578125,-0.0273895263671875,-0.009124755859375,-0.028533935546875,0.00836181640625,0.003650665283203125,-0.003753662109375,-0.018524169921875,-0.035430908203125,-0.0286407470703125,0.006626129150390625,-0.044281005859375,-0.004413604736328125,0.0082244873046875,-0.00710296630859375,-0.0072479248046875,-0.0372314453125,-0.0003170967102050781,-0.0007524490356445312,0.030181884765625,0.0221710205078125,-0.030975341796875,-0.0237579345703125,0.011505126953125,0.031707763671875,0.0247650146484375,0.019561767578125,-0.0124359130859375,-0.019622802734375,0.0012445449829101562,-0.00670623779296875,0.0306243896484375,0.0009927749633789062,-0.03924560546875,-0.0498046875,0.0185546875,0.0121002197265625,0.03399658203125,0.0138702392578125,-0.03326416015625,0.02703857421875,-0.018798828125,-0.0024318695068359375,0.0175018310546875,-0.003337860107421875,0.024169921875,-0.0117034912109375,0.0150909423828125,-0.002140045166015625,0.009674072265625,-0.027130126953125,0.00496673583984375,-0.015106201171875,-0.06549072265625,0.032867431640625,-0.006000518798828125,-0.00745391845703125,-0.02001953125,-0.00033926963806152344,0.044677734375,-0.0220947265625,0.028778076171875,0.040252685546875,0.00775146484375,-0.032012939453125,-0.0214385986328125,0.06414794921875,0.013214111328125,0.038421630859375,-0.035308837890625,-0.0499267578125,-0.00742340087890625,0.0070953369140625,-0.02276611328125,0.0328369140625,0.0176849365234375,0.0193634033203125,-0.0196380615234375,-0.0323486328125,-0.056793212890625,-0.0108642578125,0.017364501953125,0.009765625,0.028594970703125,-0.0224151611328125,-0.0307464599609375,0.00786590576171875,0.0247955322265625,-0.00589752197265625,-0.01303863525390625,-0.007080078125,0.0222930908203125,-0.0019989013671875,0.003391265869140625,-0.0184783935546875,0.04925537109375,-0.0341796875,-0.0186767578125,-0.03558349609375,-0.048553466796875,-0.00045943260192871094,-0.0081634521484375,-0.01363372802734375,-0.0224456787109375,-0.050750732421875,-0.0013942718505859375,-0.005191802978515625,0.0202789306640625,0.0079193115234375,-0.029815673828125,0.0166473388671875,-0.029205322265625,-0.0341796875,0.0226593017578125,-0.0189056396484375,0.004543304443359375,-0.00977325439453125,0.006137847900390625,-0.035308837890625,-0.038543701171875,-0.006641387939453125,-0.03692626953125,0.0030803680419921875,-0.0170440673828125,-0.0118865966796875,-0.0162506103515625,0.0181732177734375,-0.0005621910095214844,0.01238250732421875,0.00821685791015625,0.0101318359375,-0.0234375,0.009246826171875,-0.031097412109375,0.025390625,-0.023681640625,-0.005565643310546875,0.0037174224853515625,-0.0022792816162109375,-0.00949859619140625,-0.01296234130859375,0.00876617431640625,-0.005767822265625,0.00272369384765625,0.004604339599609375,0.026702880859375,0.01399993896484375,0.059295654296875,0.0078582763671875,0.0146331787109375,0.0282135009765625,0.011383056640625,-0.0266265869140625,0.0295562744140625,-0.004974365234375,-0.010406494140625,0.047576904296875,-0.01824951171875,-0.0178375244140625,0.046142578125,0.0479736328125,0.005279541015625,0.0022830963134765625,0.0249786376953125,-0.030303955078125,-0.02191162109375,-0.0196685791015625,-0.006145477294921875,0.005889892578125,-0.0032196044921875,-0.0021648406982421875,0.02227783203125,-0.06024169921875,-0.0213775634765625,-0.0242156982421875,0.01168060302734375,-0.0149688720703125,-0.017242431640625,-0.0183258056640625,-0.040985107421875,0.0218963623046875,0.00669097900390625,-0.042999267578125,-0.03106689453125,-0.0005102157592773438,0.01486968994140625,-0.0176849365234375,-0.005428314208984375,0.0010766983032226562,-0.0108489990234375,0.026214599609375,-0.00998687744140625,-0.07281494140625,0.0017251968383789062,0.050567626953125,-0.01255035400390625,-0.0081024169921875,-0.01152801513671875,0.03936767578125,0.0268402099609375,0.03778076171875,0.0239715576171875,0.009552001953125,-0.030181884765625,-0.034912109375,-0.0260467529296875,-0.0030364990234375,-0.00841522216796875,-0.06231689453125,0.050933837890625,0.00356292724609375,-0.022735595703125,-0.05401611328125,-0.00811004638671875,-0.0294189453125,-0.006572723388671875,0.025299072265625,0.0247650146484375,0.00861358642578125,-0.0235595703125,0.01294708251953125,-0.029388427734375,0.035797119140625,0.01413726806640625,0.01546478271484375,-0.0225830078125,0.0024261474609375,0.034088134765625,0.0108489990234375,0.034576416015625,0.01323699951171875,0.0259857177734375,0.0301971435546875,-0.0098114013671875,0.0131988525390625,0.0272979736328125,0.015777587890625,-0.042236328125,0.018218994140625,-0.0206146240234375,-0.0205535888671875,0.007537841796875,0.01525115966796875,0.0296173095703125,0.0125579833984375,-0.01531219482421875,0.004428863525390625,0.011138916015625,-0.0080718994140625,-0.0123138427734375,-0.01039886474609375,0.00868988037109375,0.0144195556640625,-0.00568389892578125,-0.02947998046875,0.0406494140625,0.00714874267578125,0.00749969482421875,0.03228759765625,0.029571533203125,-0.018341064453125,-0.0204010009765625,0.034912109375,0.020599365234375,-0.00038909912109375,-0.0006074905395507812,0.016693115234375,0.0184173583984375,-0.002170562744140625,-0.006053924560546875,0.00963592529296875,0.0272979736328125,0.032196044921875,-0.0253753662109375,0.02923583984375,0.018280029296875,0.0180511474609375,0.007564544677734375,-0.0035343170166015625,-0.0234527587890625,-0.01152801513671875,0.00174713134765625,0.040130615234375,-0.0252227783203125,-0.007625579833984375,0.0002510547637939453,-0.01537322998046875,0.00018215179443359375,-0.0018243789672851562,0.034149169921875,-0.0116729736328125,-0.0200042724609375,0.0438232421875,0.0125274658203125,0.0163116455078125,-0.031158447265625,-0.018218994140625,0.025543212890625,-0.00316619873046875,0.007625579833984375,0.006565093994140625,0.00484466552734375,0.0108642578125,0.00432586669921875,0.01241302490234375,0.0772705078125,-0.05084228515625,0.01100921630859375,-0.0023040771484375,-0.026641845703125,0.0108642578125,0.02252197265625,-0.0253143310546875,-0.0177459716796875,0.00659942626953125,-0.01360321044921875,-0.024200439453125,0.0272216796875,-0.0222625732421875,0.048004150390625,0.01363372802734375,-0.022796630859375,-0.019805908203125,-0.00911712646484375,0.00948333740234375,0.013885498046875,0.0209503173828125,-0.01202392578125,-0.0072174072265625,-0.031402587890625,0.0675048828125,0.03497314453125,0.0032711029052734375,-0.01506805419921875,0.0157928466796875,0.00989532470703125,-0.01312255859375,0.0036334991455078125,-0.00440216064453125,-0.0274810791015625,-0.034637451171875,-0.0280609130859375,-0.00742340087890625,-0.00787353515625,-0.008453369140625,0.00534820556640625,-0.053375244140625,0.003505706787109375,-0.003936767578125,-0.001010894775390625,0.01398468017578125,0.002674102783203125,0.03399658203125,0.06292724609375,-0.0122222900390625,-0.0308074951171875,0.0139923095703125,0.008392333984375,-0.03607177734375,-0.0511474609375,-0.0222625732421875,-0.0002951622009277344,0.017303466796875,-0.04046630859375,-0.0013074874877929688,0.002124786376953125,0.011138916015625,0.0123748779296875,-0.0255584716796875,0.038299560546875,0.0192413330078125,0.01245880126953125,0.0113983154296875,-0.01407623291015625,-0.0122528076171875,-0.002094268798828125,0.034881591796875,0.0104827880859375,-0.016326904296875,-0.0016040802001953125,0.007366180419921875,0.00954437255859375,0.0249176025390625,0.055328369140625,-0.0078887939453125,0.01174163818359375,0.007472991943359375,0.01018524169921875,-0.0035858154296875,0.037200927734375,-0.013580322265625,-0.004352569580078125,-0.035308837890625,-0.02777099609375,-0.00389862060546875,0.046844482421875,0.003955841064453125,-0.0282440185546875,0.0008769035339355469,-0.0173492431640625,0.01021575927734375,0.040008544921875,-0.01438140869140625,-0.00969696044921875,-0.0062408447265625,0.003406524658203125,-0.01284027099609375,-0.0123748779296875,-0.021942138671875,-0.017730712890625,-0.01456451416015625,0.016845703125,0.0037097930908203125,-0.051422119140625,0.042144775390625,-0.00038504600524902344,-0.0137481689453125,-0.005710601806640625,-0.00560760498046875,-0.007633209228515625,0.023956298828125,0.0301666259765625,-0.0135345458984375,0.0036468505859375,0.03466796875,-0.004390716552734375,-0.018463134765625,-0.01523590087890625,-0.0265350341796875,0.005279541015625,0.0276641845703125,-0.0307464599609375,-0.019012451171875,-0.01416778564453125,-0.01085662841796875,-0.0263519287109375,-0.013397216796875,0.00606536865234375,-0.017578125,0.00902557373046875,-0.0240020751953125,0.032867431640625,-0.000518798828125,0.0648193359375,0.0008015632629394531,-0.0166168212890625,0.024688720703125,-0.01425933837890625,-0.0181427001953125,0.00807952880859375,0.043365478515625,0.0210723876953125,-0.01513671875,-0.0028285980224609375,0.0081787109375,-0.00641632080078125,-0.016632080078125,-0.0012950897216796875,-0.007160186767578125,0.00331878662109375,-0.009246826171875,0.0016345977783203125,-0.0103302001953125,0.03192138671875,0.029815673828125,0.0150299072265625,-0.032501220703125,0.04901123046875,0.02825927734375,-0.0283050537109375,-0.0171356201171875,-0.007617950439453125,-0.040679931640625,0.017181396484375,0.03582763671875,-0.032470703125,0.0017690658569335938,-0.012725830078125,0.0005273818969726562,-0.032684326171875,0.0002453327178955078,0.002712249755859375,-0.0020427703857421875,0.0134429931640625,0.00849151611328125,0.0233917236328125,-0.0173797607421875,-0.0223236083984375,0.0200653076171875,0.0126800537109375,-0.01593017578125,0.0289764404296875,-0.018646240234375,-0.00231170654296875,0.021270751953125,-0.01319122314453125,0.0146636962890625,0.0122528076171875,0.0237274169921875,0.031341552734375,-0.041046142578125,-0.029815673828125,0.040313720703125,0.0033168792724609375,0.0408935546875,0.015716552734375,0.005092620849609375,-0.0041046142578125,-0.0555419921875,-0.00937652587890625,-0.0011920928955078125,-0.02386474609375,0.034515380859375,0.037384033203125,0.0316162109375,0.00745391845703125,-0.005268096923828125,-0.0123443603515625,0.0120086669921875,-0.022735595703125,0.0083770751953125,0.050506591796875,0.05303955078125,0.01522064208984375,-0.032928466796875,0.0125885009765625,-0.0163421630859375,0.0662841796875,-0.0047607421875,-0.0166168212890625,-0.0106658935546875,-0.01496124267578125,-0.0025959014892578125,-0.0112152099609375,0.035247802734375,-0.027923583984375,0.0104217529296875,0.0016536712646484375,-0.0014734268188476562,0.01290130615234375,-0.033782958984375,-0.005706787109375,0.101318359375,-0.0028247833251953125,0.00910186767578125,0.0279998779296875,0.004940032958984375,0.03533935546875,0.026275634765625,-0.01483917236328125,-0.053314208984375,-0.0119171142578125,-0.023284912109375,0.0264129638671875,0.00977325439453125,-0.0004546642303466797,0.0188446044921875,0.0716552734375,-0.00910186767578125,0.04388427734375,-0.010589599609375,0.029296875,-0.00881195068359375,-0.0280609130859375,0.006519317626953125,-0.01180267333984375,-0.022430419921875,0.001972198486328125,-0.0025043487548828125,0.0037250518798828125,-0.0019140243530273438,0.005817413330078125,-0.002185821533203125,-0.0228424072265625,0.0019178390502929688,0.0016498565673828125,-0.01282501220703125,0.01348114013671875,-0.0106658935546875,0.035980224609375,-0.0019102096557617188,0.0036754608154296875,-0.061859130859375,0.00034618377685546875,-0.02789306640625,-0.033172607421875,0.0027027130126953125,0.01491546630859375,-0.01392364501953125,0.016448974609375,0.03314208984375,-0.0199737548828125,-0.03753662109375,-0.0136871337890625,0.043243408203125,-0.00882720947265625,0.0015411376953125,-0.001491546630859375,0.060150146484375,0.00800323486328125,-0.0002453327178955078,-0.0126953125,0.004123687744140625,0.0301666259765625,-0.0090789794921875,0.0017080307006835938,0.0186004638671875,-0.0164031982421875,-0.03863525390625,0.006458282470703125,0.01509857177734375,-0.010711669921875,-0.012542724609375,-0.02117919921875,0.0005192756652832031,0.0139923095703125,-0.02459716796875,-0.0281829833984375,-0.0194091796875,-0.017333984375,-0.049102783203125,-0.020538330078125,-0.0034046173095703125,-0.01459503173828125,-0.0033321380615234375,0.007709503173828125,-0.0185546875,-0.0017499923706054688,0.0010013580322265625,0.027313232421875,-0.00417327880859375,-0.001132965087890625,-0.03265380859375,-0.01258087158203125,0.032989501953125,0.0104827880859375,-0.00919342041015625,-0.01486968994140625,0.0037078857421875,0.0163116455078125,-0.0292510986328125,-0.004322052001953125,-0.0168304443359375,0.009185791015625,-0.0222320556640625,-0.0216064453125,0.03753662109375,-0.0084686279296875,0.017333984375,0.01233673095703125,-0.00893402099609375,0.001995086669921875,0.0187225341796875,-0.0012083053588867188,0.0148468017578125,-0.01995849609375,0.0201263427734375,0.043701171875,0.037445068359375,0.0399169921875,-0.01070404052734375,-0.00868988037109375,-0.01232147216796875,0.0247802734375,-0.01342010498046875,-0.0080413818359375,0.00908660888671875,-0.0018405914306640625,0.0196685791015625,0.020538330078125,-0.033599853515625,0.0176544189453125,0.0240631103515625,0.01155853271484375,0.00727081298828125,0.0213470458984375,-0.0173187255859375,0.01055145263671875,0.01739501953125,0.0251922607421875,0.054046630859375,0.0168304443359375,-0.00853729248046875,0.0035800933837890625,-0.01398468017578125,-0.00443267822265625,0.059722900390625,-0.02728271484375,0.004077911376953125,0.0064849853515625,0.004924774169921875,-0.0232086181640625,0.0003457069396972656,0.04510498046875,0.007099151611328125,-0.0171051025390625,0.01800537109375,0.03155517578125,0.024871826171875,-0.010040283203125,0.006622314453125,-0.018341064453125,0.0225982666015625,0.0014600753784179688,-0.0308990478515625,-0.0169830322265625,-0.048126220703125,-0.00484466552734375,-0.018524169921875,-0.0035572052001953125,0.004581451416015625,-0.01806640625,-0.01364898681640625,-0.0165863037109375,0.00832366943359375,-0.01044464111328125,0.007190704345703125,-0.003139495849609375,0.028564453125,-0.034393310546875,-0.01224517822265625,0.0198211669921875,-0.0305328369140625,0.0084075927734375,-0.014923095703125,0.0224761962890625,-0.00798797607421875,-0.0090484619140625,-0.02191162109375,0.0023517608642578125,0.034088134765625,-0.0241851806640625,-0.007083892822265625,-0.0275421142578125,0.007648468017578125,-0.020660400390625,0.04351806640625,0.0100555419921875,-0.005016326904296875,0.00452423095703125,-0.0273284912109375,0.00807952880859375,0.0171966552734375,-0.0304107666015625,0.00775146484375,-0.0113372802734375,-0.005084991455078125,-0.0172119140625,0.00025916099548339844,0.01617431640625,0.0102691650390625,-0.016021728515625,0.0253753662109375,0.02227783203125,0.037445068359375,-0.019195556640625,0.01081085205078125,-0.00167083740234375,-0.02398681640625,0.01483917236328125,-0.0221405029296875,-0.036468505859375,-0.016357421875,-0.0114898681640625,0.01305389404296875,0.0050811767578125,-0.010528564453125,0.0170745849609375,0.027374267578125,0.03692626953125,0.0290679931640625,-0.007091522216796875,-0.0194091796875,0.00839996337890625,0.0255889892578125,0.049346923828125,-0.010589599609375,-0.01021575927734375,-0.01904296875,0.0282440185546875,-0.00464630126953125,0.039276123046875,0.0209808349609375,-0.007671356201171875,0.031463623046875,-0.00800323486328125,0.004436492919921875,-0.00960540771484375,0.0281524658203125,-0.035125732421875,0.002063751220703125,-0.00025653839111328125,-0.02447509765625,0.00484466552734375,-0.0222015380859375,0.0253143310546875,-0.04095458984375,-0.0218353271484375,-0.00897979736328125,0.0093231201171875,-0.0096282958984375,0.01250457763671875,-0.00839996337890625,0.004180908203125,-0.03411865234375,-0.0097503662109375,-0.01361083984375,0.003574371337890625,-0.0274810791015625,-0.0120849609375,-0.06610107421875,0.0285797119140625,-0.0111083984375,-0.012725830078125,0.0278167724609375,0.00909423828125,-0.0106048583984375,-0.012359619140625,0.031494140625,0.0009794235229492188,0.016571044921875,-0.0037517547607421875,0.0097198486328125,0.004558563232421875,-0.0123291015625,-0.01335906982421875,0.019744873046875,0.012725830078125,-0.006839752197265625,0.00004684925079345703,0.0286407470703125,-0.01226043701171875,0.01200103759765625,0.0203857421875,-0.0267333984375,-0.01267242431640625,-0.01910400390625,0.007354736328125,0.022247314453125,-0.016998291015625,-0.0010499954223632812,0.044403076171875,0.00830841064453125,-0.0013484954833984375,-0.0077667236328125,-0.0189208984375,0.020294189453125,0.0396728515625,-0.01432037353515625,0.04571533203125,0.003757476806640625,0.0034351348876953125,-0.0014247894287109375,-0.00778961181640625,-0.031829833984375,0.05511474609375,-0.0190887451171875,0.0174713134765625,-0.01031494140625,0.0276641845703125,0.0157318115234375,0.06207275390625,0.0281524658203125,-0.0181427001953125,0.02569580078125,-0.020477294921875,0.0210113525390625,0.006015777587890625,-0.0079803466796875,-0.0107574462890625,0.0005660057067871094,0.004638671875,-0.00324249267578125,-0.0215301513671875,-0.00833892822265625,-0.01488494873046875,-0.001964569091796875,-0.02398681640625,0.014556884765625,-0.01947021484375,-0.0218505859375,-0.019439697265625,0.0292205810546875,0.00037598609924316406,-0.0278472900390625,0.00897979736328125,-0.0135955810546875,0.01009368896484375,0.00453948974609375,0.0254364013671875,-0.0045166015625,0.01543426513671875,-0.0027141571044921875,0.0101470947265625,-0.024078369140625,0.0012683868408203125,0.0009140968322753906,0.020050048828125,0.039703369140625,-0.0123748779296875,0.0045166015625,0.0032501220703125,0.0086822509765625,-0.00928497314453125,0.006954193115234375,0.043731689453125,0.02044677734375,0.02850341796875,0.02362060546875,-0.0298004150390625,-0.04254150390625,0.0350341796875,-0.00043320655822753906,0.004695892333984375,0.0093841552734375,0.02740478515625,0.0025005340576171875,0.01340484619140625,-0.00925445556640625,0.045440673828125,0.01348876953125,-0.0289306640625,0.01500701904296875,-0.0499267578125,0.0235748291015625,0.00519561767578125,0.0296630859375,0.00600433349609375,-0.023193359375,-0.00969696044921875,0.0276336669921875],"index":1},{"object":"embedding","embedding":[0.033782958984375,-0.036590576171875,0.027130126953125,0.061004638671875,-0.01393890380859375,0.05181884765625,0.005859375,0.032440185546875,-0.02886962890625,-0.00113677978515625,0.025970458984375,0.026763916015625,-0.0213623046875,0.016876220703125,0.01305389404296875,0.0009832382202148438,-0.005855560302734375,-0.017303466796875,-0.01148223876953125,0.0018606185913085938,0.00995635986328125,0.00395965576171875,0.031219482421875,0.031707763671875,0.035064697265625,0.0056915283203125,-0.0214691162109375,0.00830078125,0.0650634765625,-0.01471710205078125,0.048370361328125,-0.014617919921875,-0.0545654296875,-0.03692626953125,-0.01934814453125,0.06036376953125,-0.034698486328125,0.0030670166015625,0.07513427734375,0.00232696533203125,0.01085662841796875,0.0287322998046875,-0.03594970703125,0.024993896484375,0.0282745361328125,-0.03131103515625,-0.0013551712036132812,-0.0572509765625,-0.00266265869140625,0.07391357421875,-0.0313720703125,0.0273895263671875,-0.0206146240234375,0.0191497802734375,0.01763916015625,-0.005023956298828125,0.02301025390625,-0.0038318634033203125,-0.02294921875,0.014617919921875,-0.00720977783203125,-0.01227569580078125,0.03594970703125,-0.01558685302734375,0.014984130859375,-0.001468658447265625,-0.026824951171875,0.071533203125,-0.00965118408203125,0.02142333984375,-0.0181121826171875,-0.0293731689453125,0.0675048828125,0.016937255859375,0.0338134765625,0.0035037994384765625,-0.0102081298828125,-0.022918701171875,0.0166778564453125,0.036346435546875,0.011444091796875,0.0210113525390625,0.01184844970703125,0.01557159423828125,0.018310546875,-0.04461669921875,0.0010557174682617188,0.00266265869140625,-0.052520751953125,0.01824951171875,-0.01029205322265625,0.02484130859375,-0.008880615234375,-0.047882080078125,0.035552978515625,0.0482177734375,0.04522705078125,-0.0153045654296875,-0.005489349365234375,0.01097869873046875,0.0169830322265625,0.00525665283203125,-0.014984130859375,-0.00035071372985839844,-0.0032062530517578125,0.0010442733764648438,0.01404571533203125,0.025482177734375,-0.0158233642578125,-0.01202392578125,-0.058258056640625,-0.0107879638671875,-0.028411865234375,0.030181884765625,-0.04327392578125,-0.01062774658203125,-0.107666015625,0.07684326171875,0.0076446533203125,0.00635528564453125,0.03509521484375,-0.0169830322265625,0.0225067138671875,0.0251312255859375,0.050048828125,-0.00736236572265625,-0.07159423828125,-0.003971099853515625,-0.0192718505859375,-0.06591796875,0.008697509765625,0.04052734375,0.0105133056640625,0.00646209716796875,-0.00409698486328125,-0.0218505859375,-0.01099395751953125,-0.006011962890625,-0.0068817138671875,-0.0095977783203125,-0.01055908203125,0.0214691162109375,0.0283355712890625,-0.006206512451171875,0.0190277099609375,0.08026123046875,0.036590576171875,-0.00682830810546875,-0.036376953125,-0.019805908203125,0.029541015625,-0.01381683349609375,-0.0369873046875,0.0122222900390625,0.02398681640625,0.0037326812744140625,-0.0172119140625,-0.0017175674438476562,0.001007080078125,-0.0215606689453125,-0.01251983642578125,0.055389404296875,-0.0186920166015625,0.01345062255859375,0.0171661376953125,0.0460205078125,-0.0158233642578125,-0.057098388671875,-0.05419921875,-0.0743408203125,-0.04925537109375,-0.035491943359375,0.0128631591796875,-0.071533203125,0.039215087890625,-0.0184173583984375,-0.060577392578125,-0.032958984375,0.055908203125,-0.0009474754333496094,-0.00585174560546875,0.0014705657958984375,0.0036258697509765625,-0.039764404296875,-0.012481689453125,0.01456451416015625,-0.0012617111206054688,0.034942626953125,-0.009735107421875,0.0006847381591796875,-0.0122222900390625,0.03741455078125,0.030975341796875,0.0158538818359375,-0.051361083984375,0.00677490234375,0.002666473388671875,0.033935546875,-0.0161285400390625,0.03704833984375,0.0090484619140625,0.016357421875,0.07806396484375,-0.0158233642578125,-0.00958251953125,-0.0150604248046875,0.0293426513671875,0.004428863525390625,-0.0057220458984375,-0.0128326416015625,0.01739501953125,-0.0308685302734375,0.00649261474609375,0.01360321044921875,-0.033721923828125,0.00949859619140625,-0.051727294921875,-0.00799560546875,0.0222625732421875,0.01232147216796875,0.0389404296875,-0.01495361328125,-0.01390838623046875,0.0210113525390625,-0.0130462646484375,0.0078125,0.04486083984375,-0.019134521484375,0.026275634765625,-0.041900634765625,0.0115814208984375,0.0167999267578125,-0.0067596435546875,-0.0582275390625,-0.047607421875,0.01337432861328125,0.0094146728515625,-0.033447265625,-0.01395416259765625,-0.007617950439453125,-0.0203857421875,0.00562286376953125,-0.021881103515625,-0.003314971923828125,-0.0216827392578125,0.024383544921875,-0.0301513671875,0.0173187255859375,0.0341796875,0.025604248046875,-0.031341552734375,0.024200439453125,0.0163421630859375,0.03240966796875,-0.01447296142578125,-0.01084136962890625,0.041748046875,0.0697021484375,0.05126953125,-0.04583740234375,0.00263214111328125,-0.0276641845703125,-0.01088714599609375,-0.004322052001953125,0.0188140869140625,0.0121917724609375,0.00684356689453125,0.01611328125,0.0011854171752929688,0.0222320556640625,0.049407958984375,-0.01351165771484375,-0.008514404296875,0.032440185546875,-0.006748199462890625,0.0148468017578125,0.0095062255859375,-0.0132904052734375,-0.025299072265625,0.01456451416015625,-0.024139404296875,0.027923583984375,0.04095458984375,-0.0261077880859375,0.00152587890625,-0.039215087890625,0.0259857177734375,-0.006542205810546875,0.019256591796875,-0.002773284912109375,-0.0293731689453125,-0.0291595458984375,0.0362548828125,0.01044464111328125,0.00749969482421875,-0.03326416015625,-0.04534912109375,-0.0296173095703125,-0.032073974609375,0.017486572265625,0.0222015380859375,0.048431396484375,-0.0175323486328125,-0.006404876708984375,0.01027679443359375,0.00189971923828125,0.00870513916015625,-0.0018930435180664062,-0.037078857421875,0.058013916015625,-0.0248565673828125,0.00875091552734375,0.0252685546875,-0.02093505859375,0.021209716796875,-0.00627899169921875,-0.00746917724609375,-0.08135986328125,0.036590576171875,-0.03839111328125,-0.050567626953125,-0.035919189453125,-0.005725860595703125,-0.0190277099609375,0.0270843505859375,-0.00576019287109375,0.0239715576171875,0.031890869140625,-0.0073699951171875,-0.0184783935546875,-0.031402587890625,0.04791259765625,-0.01471710205078125,0.00299835205078125,-0.0731201171875,-0.07843017578125,0.0046539306640625,-0.05865478515625,-0.04052734375,-0.0076904296875,0.00708770751953125,-0.0287933349609375,-0.01068115234375,0.0023555755615234375,0.0460205078125,-0.02056884765625,-0.01271820068359375,0.03240966796875,0.020294189453125,0.00940704345703125,-0.006381988525390625,0.0204925537109375,-0.0196990966796875,0.0162506103515625,0.008636474609375,0.00643157958984375,0.022979736328125,-0.040924072265625,-0.01435089111328125,-0.00952911376953125,-0.0112152099609375,-0.0008258819580078125,0.038360595703125,0.037322998046875,0.0078582763671875,0.047088623046875,-0.031280517578125,0.018768310546875,0.0030040740966796875,0.00435638427734375,0.0105133056640625,0.0150909423828125,-0.007617950439453125,-0.039886474609375,-0.0457763671875,0.003391265869140625,0.0229034423828125,0.04913330078125,0.023681640625,-0.016265869140625,-0.036407470703125,0.018798828125,-0.0224761962890625,-0.0011110305786132812,0.040130615234375,0.02313232421875,0.006710052490234375,-0.0193634033203125,-0.050933837890625,0.0018644332885742188,-0.009918212890625,0.001617431640625,-0.052886962890625,0.035675048828125,0.00501251220703125,0.001995086669921875,-0.0023212432861328125,0.06329345703125,0.016510009765625,0.0050811767578125,-0.04290771484375,0.0035343170166015625,-0.060455322265625,-0.0716552734375,0.049652099609375,-0.0186004638671875,0.006717681884765625,-0.00473785400390625,-0.03271484375,-0.0467529296875,0.0435791015625,0.01129150390625,0.034912109375,0.00749969482421875,-0.0307464599609375,-0.0306549072265625,-0.0333251953125,0.00276947021484375,-0.0005769729614257812,0.00878143310546875,-0.0012493133544921875,-0.05462646484375,0.0031185150146484375,-0.0027523040771484375,-0.02386474609375,-0.0229034423828125,0.032745361328125,0.0249481201171875,-0.05902099609375,-0.052947998046875,0.00835418701171875,0.002410888671875,-0.00785064697265625,0.01806640625,-0.0222015380859375,-0.05010986328125,-0.00746917724609375,-0.0280914306640625,0.030548095703125,-0.01190185546875,0.06488037109375,0.01042938232421875,0.0099639892578125,0.0105743408203125,-0.019073486328125,-0.024169921875,0.002902984619140625,0.01035308837890625,-0.0145111083984375,-0.0616455078125,-0.01806640625,0.047821044921875,0.006290435791015625,-0.068115234375,-0.0025177001953125,-0.042388916015625,0.04571533203125,-0.0175018310546875,0.0149688720703125,0.033050537109375,0.0341796875,-0.002780914306640625,0.03338623046875,0.05059814453125,0.0404052734375,-0.054901123046875,-0.043548583984375,-0.0114593505859375,-0.01082611083984375,0.0233306884765625,0.0267791748046875,0.0235595703125,0.0185394287109375,-0.009185791015625,-0.0038623809814453125,0.0284881591796875,-0.055633544921875,-0.0180816650390625,-0.0128021240234375,-0.046661376953125,0.002605438232421875,-0.0175628662109375,0.022674560546875,0.01654052734375,-0.03570556640625,0.021484375,0.003925323486328125,-0.0033130645751953125,-0.056610107421875,-0.01064300537109375,0.036773681640625,-0.026031494140625,0.0419921875,-0.01511383056640625,-0.00914764404296875,0.017974853515625,-0.01436614990234375,0.018341064453125,0.0419921875,-0.0257720947265625,0.0625,0.01062774658203125,0.005512237548828125,0.0047607421875,0.0048980712890625,0.0105438232421875,0.00818634033203125,-0.0006570816040039062,-0.0015964508056640625,0.050811767578125,-0.03857421875,0.051239013671875,-0.0163421630859375,0.032501220703125,-0.0222320556640625,0.0011796951293945312,0.003719329833984375,0.03338623046875,0.04644775390625,-0.0046234130859375,0.050384521484375,-0.01198577880859375,0.0254669189453125,-0.03424072265625,0.0269622802734375,-0.0243988037109375,-0.01287841796875,0.010650634765625,-0.0096893310546875,-0.0011730194091796875,0.006626129150390625,-0.035003662109375,-0.00904083251953125,-0.0016489028930664062,-0.021209716796875,0.00775909423828125,-0.0089263916015625,-0.0028514862060546875,-0.0248870849609375,0.032806396484375,0.0033721923828125,0.0030517578125,0.01258087158203125,-0.00385284423828125,-0.005035400390625,-0.0234375,0.0157928466796875,-0.0128173828125,-0.00847625732421875,0.0203704833984375,-0.01148223876953125,0.0212860107421875,0.019775390625,-0.056182861328125,-0.0316162109375,0.003498077392578125,-0.006923675537109375,0.0264739990234375,0.021514892578125,-0.01507568359375,0.0107879638671875,-0.020050048828125,-0.0171966552734375,-0.00560760498046875,-0.03363037109375,-0.004711151123046875,0.0073089599609375,-0.051177978515625,0.0007281303405761719,0.0209503173828125,0.00920867919921875,0.0191802978515625,-0.019287109375,-0.042999267578125,0.00748443603515625,0.0066375732421875,0.055755615234375,0.01201629638671875,0.00952911376953125,0.0204925537109375,-0.0218963623046875,-0.0010099411010742188,-0.0445556640625,-0.0017824172973632812,-0.0166473388671875,0.04534912109375,-0.06207275390625,0.0087127685546875,0.0225830078125,-0.01312255859375,-0.01076507568359375,-0.00287628173828125,-0.0017518997192382812,-0.002864837646484375,-0.00605010986328125,0.01470184326171875,-0.00733184814453125,0.01187896728515625,-0.005672454833984375,0.0198211669921875,0.04058837890625,0.006134033203125,0.01224517822265625,0.0255584716796875,-0.00896453857421875,0.021636962890625,-0.0173187255859375,0.0145416259765625,-0.0355224609375,0.007049560546875,0.0202178955078125,0.024261474609375,0.0019311904907226562,0.006916046142578125,-0.025543212890625,0.0302581787109375,-0.0189056396484375,-0.0215301513671875,-0.0169219970703125,-0.007778167724609375,-0.00476837158203125,-0.0413818359375,-0.0136871337890625,-0.00501251220703125,-0.0285186767578125,0.04156494140625,-0.0284576416015625,-0.0156402587890625,0.030975341796875,0.034759521484375,0.007579803466796875,0.0066680908203125,-0.009246826171875,-0.031036376953125,-0.01168060302734375,-0.007244110107421875,0.019561767578125,-0.004802703857421875,-0.019775390625,-0.0299072265625,0.0271453857421875,-0.0235595703125,0.036224365234375,0.0487060546875,-0.0347900390625,0.0034008026123046875,-0.03680419921875,-0.00614166259765625,0.0287017822265625,0.01342010498046875,0.0276336669921875,0.0175323486328125,0.01239013671875,-0.02056884765625,-0.01123809814453125,-0.005451202392578125,0.0234832763671875,-0.035797119140625,-0.055633544921875,0.03741455078125,-0.027374267578125,-0.00165557861328125,-0.0135650634765625,0.0005788803100585938,0.0428466796875,-0.0201263427734375,-0.004344940185546875,0.01395416259765625,0.0129241943359375,-0.0008211135864257812,-0.03399658203125,0.07342529296875,0.0002484321594238281,0.00333404541015625,-0.0513916015625,-0.040008544921875,0.0265655517578125,-0.0211029052734375,-0.002094268798828125,0.01171875,-0.0256195068359375,-0.01215362548828125,-0.032318115234375,-0.0016088485717773438,-0.024261474609375,0.0007753372192382812,0.0177764892578125,-0.0198211669921875,0.0216827392578125,0.00237274169921875,-0.0157470703125,-0.01299285888671875,0.0008072853088378906,-0.0094451904296875,0.0017404556274414062,0.003070831298828125,-0.01404571533203125,0.0020923614501953125,0.005870819091796875,0.01544952392578125,0.0533447265625,-0.0208892822265625,-0.0059967041015625,0.004215240478515625,-0.037109375,0.007110595703125,-0.0222320556640625,0.019622802734375,-0.033782958984375,-0.037994384765625,0.0247955322265625,-0.0192718505859375,-0.01113128662109375,0.0382080078125,-0.010009765625,-0.0024127960205078125,-0.0163421630859375,-0.0167999267578125,-0.011505126953125,0.0092315673828125,0.0025463104248046875,-0.0245361328125,-0.004421234130859375,-0.00466156005859375,0.026763916015625,-0.0023059844970703125,0.019683837890625,0.0109100341796875,0.004116058349609375,-0.0037555694580078125,-0.01050567626953125,-0.035064697265625,-0.01039886474609375,-0.0028781890869140625,-0.0196990966796875,0.0197296142578125,-0.032257080078125,0.0217437744140625,-0.038360595703125,0.053253173828125,0.0106048583984375,-0.051483154296875,-0.00775909423828125,0.02197265625,0.024200439453125,-0.015289306640625,0.0164947509765625,0.015625,0.0092926025390625,-0.01024627685546875,0.04779052734375,0.011138916015625,0.048675537109375,-0.01172637939453125,-0.01605224609375,0.006473541259765625,-0.017547607421875,-3.039836883544922e-6,0.02325439453125,0.0022220611572265625,-0.0301513671875,0.00315093994140625,-0.0234832763671875,0.005359649658203125,0.01324462890625,0.044281005859375,-0.00958251953125,-0.041473388671875,0.00736236572265625,-0.040802001953125,-0.0003943443298339844,0.006134033203125,0.0036258697509765625,-0.007137298583984375,-0.02410888671875,-0.026275634765625,-0.003635406494140625,-0.044677734375,-0.0181427001953125,-0.03302001953125,0.03167724609375,0.0031757354736328125,-0.01270294189453125,0.029266357421875,-0.050201416015625,0.033935546875,0.003765106201171875,-0.041107177734375,-0.0236968994140625,0.01157379150390625,-0.0022754669189453125,-0.033538818359375,0.0211334228515625,-0.0014514923095703125,-0.0146636962890625,-0.00714874267578125,-0.0208282470703125,-0.0543212890625,-0.00618743896484375,0.049560546875,-0.01934814453125,0.0034847259521484375,-0.0197296142578125,0.02130126953125,-0.004520416259765625,0.0236663818359375,0.0269012451171875,-0.023468017578125,0.007678985595703125,-0.01155853271484375,-0.01047515869140625,-0.0139007568359375,-0.0010080337524414062,-0.0239715576171875,0.08795166015625,0.007236480712890625,0.001804351806640625,-0.0053863525390625,0.0198974609375,-0.0204620361328125,0.0294036865234375,0.0089569091796875,-0.031219482421875,-0.0212554931640625,-0.0089111328125,0.006374359130859375,-0.0216827392578125,0.050689697265625,0.0361328125,0.0125885009765625,-0.0001609325408935547,-0.00936126708984375,0.01125335693359375,0.0105133056640625,-0.005168914794921875,-0.0037784576416015625,0.03363037109375,-0.0137481689453125,-0.007415771484375,0.0400390625,0.0313720703125,0.01568603515625,-0.031036376953125,-0.00021696090698242188,-0.0172119140625,0.013763427734375,0.0254058837890625,0.055755615234375,0.020843505859375,0.0178680419921875,0.0008249282836914062,0.0007205009460449219,-0.0268402099609375,-0.00566864013671875,-0.020965576171875,0.0145263671875,0.033233642578125,-0.0017576217651367188,-0.005794525146484375,0.002002716064453125,0.0209503173828125,-0.04180908203125,0.00463104248046875,0.0211944580078125,0.0031719207763671875,-0.01390838623046875,-0.01161956787109375,0.0038127899169921875,0.01457977294921875,-0.027557373046875,0.0223846435546875,-0.0171966552734375,0.02178955078125,0.01204681396484375,-0.00948333740234375,-0.02191162109375,0.0225982666015625,0.016204833984375,-0.014862060546875,0.0284881591796875,0.019317626953125,-0.0210723876953125,0.0132598876953125,0.01153564453125,-0.0010738372802734375,-0.01397705078125,-0.0132904052734375,0.022369384765625,-0.0194244384765625,0.01213836669921875,0.001194000244140625,0.00012552738189697266,0.0209197998046875,0.01059722900390625,0.033935546875,-0.002300262451171875,-0.0106201171875,0.050537109375,-0.00669097900390625,0.04901123046875,-0.0117034912109375,-0.040802001953125,0.00817108154296875,0.0021877288818359375,-0.00920867919921875,0.003875732421875,0.005191802978515625,-0.0007357597351074219,-0.0084991455078125,-0.00030303001403808594,0.074951171875,-0.0058441162109375,0.031219482421875,-0.00865936279296875,0.0012569427490234375,-0.0240020751953125,0.034576416015625,-0.036163330078125,-0.037139892578125,-0.00196075439453125,-0.04833984375,0.00862884521484375,-0.00888824462890625,0.0066375732421875,0.0253753662109375,0.004520416259765625,-0.0018329620361328125,0.00191497802734375,0.0207672119140625,0.0149383544921875,0.00395965576171875,0.01270294189453125,-0.000530242919921875,0.0199432373046875,-0.015106201171875,0.066650390625,-0.00485992431640625,-0.0119171142578125,-0.0693359375,-0.00537109375,0.00634002685546875,0.0289459228515625,-0.0038394927978515625,-0.00992584228515625,-0.01690673828125,0.00400543212890625,-0.01111602783203125,-0.00286102294921875,0.0190277099609375,0.0014495849609375,0.020050048828125,-0.060302734375,-0.0163421630859375,-0.03192138671875,0.012481689453125,0.01491546630859375,-0.01488494873046875,0.0582275390625,0.0675048828125,-0.02947998046875,-0.0125579833984375,0.01678466796875,0.006458282470703125,-0.0160064697265625,-0.06243896484375,-0.03948974609375,-0.005710601806640625,0.0185394287109375,-0.0261688232421875,-0.02288818359375,-0.010955810546875,0.02838134765625,-0.01129913330078125,-0.0263214111328125,0.0214080810546875,0.0240020751953125,0.0141143798828125,0.0269317626953125,-0.00460052490234375,0.0157318115234375,0.0107574462890625,0.03704833984375,0.0231170654296875,-0.0251922607421875,0.00527191162109375,0.01007843017578125,0.00525665283203125,0.0145111083984375,0.058319091796875,-0.037200927734375,0.0038051605224609375,0.045074462890625,-0.0009236335754394531,-0.0144500732421875,0.00435638427734375,0.00492095947265625,-0.005096435546875,-0.0280914306640625,-0.00566864013671875,0.044036865234375,0.019866943359375,-0.0291290283203125,-0.01221466064453125,0.0236663818359375,-0.01129150390625,0.0007939338684082031,0.017333984375,0.019866943359375,-0.01397705078125,-0.0173187255859375,0.00228118896484375,-0.0070343017578125,0.0018444061279296875,0.007343292236328125,0.008148193359375,-0.0411376953125,-0.0037689208984375,-0.016998291015625,-0.050506591796875,0.0206756591796875,0.0052947998046875,0.01018524169921875,0.0243377685546875,0.01155853271484375,-0.01107025146484375,0.00916290283203125,-0.007236480712890625,0.0012083053588867188,0.01165771484375,0.0233306884765625,-0.0173187255859375,-0.022918701171875,-0.012481689453125,-0.0211029052734375,0.014404296875,0.004329681396484375,-0.024017333984375,-0.011505126953125,-0.027191162109375,0.0055999755859375,-0.041595458984375,-0.0300140380859375,-0.0228118896484375,-0.00585174560546875,-0.0002397298812866211,-0.0457763671875,-0.006351470947265625,-0.0269012451171875,0.054351806640625,0.0216827392578125,-0.002849578857421875,0.000759124755859375,0.03271484375,-0.00850677490234375,0.0171966552734375,0.0183868408203125,0.024444580078125,0.00010836124420166016,-0.0232086181640625,0.014434814453125,-0.016387939453125,0.0011606216430664062,-0.00397491455078125,-0.0204925537109375,0.0079498291015625,0.0095672607421875,-0.0309295654296875,0.01384735107421875,0.036468505859375,0.01287841796875,-0.01055145263671875,-0.0247650146484375,0.051239013671875,-0.01045989990234375,0.01404571533203125,-0.02117919921875,0.00234222412109375,-0.01580810546875,-0.006488800048828125,-0.00698089599609375,-0.023651123046875,0.0079498291015625,-0.0236663818359375,-0.0123748779296875,-0.0177459716796875,0.005977630615234375,-0.0169219970703125,0.02716064453125,-0.001556396484375,-0.0084228515625,0.01947021484375,-0.0200958251953125,-0.0213470458984375,0.022125244140625,0.0285797119140625,-0.0122833251953125,0.040679931640625,-0.0079345703125,-0.00013005733489990234,-0.005886077880859375,0.004207611083984375,0.01009368896484375,0.01302337646484375,-0.0009579658508300781,0.0276641845703125,-0.055328369140625,-0.015289306640625,0.01294708251953125,-0.01027679443359375,0.02117919921875,0.0113067626953125,-0.0011987686157226562,-0.010650634765625,0.01467132568359375,-0.04034423828125,0.01277923583984375,-0.020660400390625,0.0418701171875,0.0501708984375,0.0028209686279296875,-0.01080322265625,0.010406494140625,-0.00894927978515625,-0.0168914794921875,-0.0201568603515625,0.005321502685546875,0.035675048828125,0.022735595703125,-0.00865936279296875,-0.0029888153076171875,0.052947998046875,-0.008148193359375,0.05059814453125,-0.01047515869140625,-0.028900146484375,0.0191802978515625,-0.01354217529296875,-0.0479736328125,-0.0019397735595703125,0.01380157470703125,-0.0009679794311523438,0.0128021240234375,-0.002941131591796875,0.00943756103515625,-0.004512786865234375,-0.031463623046875,-0.0044708251953125,0.08551025390625,-0.0003371238708496094,0.0233612060546875,0.0022983551025390625,-0.0012969970703125,0.004520416259765625,0.027984619140625,-0.002826690673828125,-0.005985260009765625,-0.00001424551010131836,-0.004123687744140625,0.03680419921875,0.01397705078125,-0.005107879638671875,0.032470703125,0.0284881591796875,-0.005367279052734375,0.01100921630859375,-0.023193359375,-0.00487518310546875,-0.013336181640625,-0.0249176025390625,-0.00635528564453125,-0.020538330078125,0.004756927490234375,-0.01038360595703125,0.01495361328125,-0.0219268798828125,-0.0404052734375,0.01210784912109375,-0.0081024169921875,-0.034210205078125,-0.0026569366455078125,0.04864501953125,0.02374267578125,-0.010101318359375,-0.045379638671875,0.01244354248046875,-0.00783538818359375,0.027801513671875,-0.040008544921875,0.0340576171875,-0.049224853515625,-0.00025582313537597656,-0.0280914306640625,-0.015594482421875,-0.00270843505859375,0.031341552734375,0.04168701171875,-0.018157958984375,-0.033935546875,-0.0199432373046875,0.0213165283203125,-0.01495361328125,0.002712249755859375,0.00980377197265625,0.031005859375,0.0052490234375,0.045501708984375,0.0051116943359375,0.026611328125,0.005275726318359375,-0.01209259033203125,0.005176544189453125,0.016571044921875,-0.01558685302734375,-0.00275421142578125,-0.020599365234375,0.0152130126953125,0.00839996337890625,-0.00754547119140625,-0.00821685791015625,-0.00066375732421875,0.02032470703125,0.0042724609375,-0.005016326904296875,-0.026275634765625,-0.00786590576171875,-0.061737060546875,-0.034637451171875,-0.00991058349609375,-0.01160430908203125,-0.01242828369140625,0.0013332366943359375,0.005176544189453125,0.0020961761474609375,0.01007843017578125,0.0227813720703125,0.0169219970703125,-0.0035076141357421875,-0.019927978515625,-0.031646728515625,0.01139068603515625,0.0210723876953125,0.003337860107421875,-0.019500732421875,-0.005115509033203125,-0.01025390625,-0.0293731689453125,0.00855255126953125,-0.00848388671875,-0.006801605224609375,-0.0023860931396484375,-0.0306854248046875,-0.00479888916015625,0.025726318359375,0.00588226318359375,0.015777587890625,-0.006591796875,-0.027496337890625,0.01190948486328125,-0.009063720703125,0.02630615234375,-0.0084686279296875,0.033782958984375,0.050811767578125,0.026275634765625,-0.01349639892578125,0.0052032470703125,-0.025054931640625,0.00045609474182128906,0.00023090839385986328,-0.02398681640625,-0.029937744140625,0.0037593841552734375,0.021240234375,0.032867431640625,0.03857421875,-0.01422882080078125,0.031646728515625,0.03564453125,0.01371002197265625,0.03924560546875,0.01300048828125,-0.0250701904296875,0.0263824462890625,0.0322265625,0.030120849609375,0.047515869140625,-0.0073699951171875,-0.00409698486328125,0.00856781005859375,-0.01507568359375,-0.00150299072265625,0.04742431640625,-0.04461669921875,0.0163726806640625,-0.0106964111328125,0.004383087158203125,-0.0264129638671875,-0.00539398193359375,-0.004024505615234375,-0.037628173828125,0.01021575927734375,0.01483154296875,0.026763916015625,0.023223876953125,-0.01198577880859375,0.0202484130859375,-0.030975341796875,-0.00604248046875,0.01548004150390625,0.003177642822265625,-0.037017822265625,-0.025848388671875,-0.00876617431640625,-0.0015773773193359375,0.017120361328125,-0.005901336669921875,-0.006290435791015625,-0.023101806640625,0.0251312255859375,-0.01346588134765625,-0.0159454345703125,-0.004573822021484375,0.02264404296875,-0.0010013580322265625,-0.028167724609375,-0.045074462890625,0.02203369140625,-0.001499176025390625,-0.0220184326171875,-0.01006317138671875,0.033416748046875,-0.0136871337890625,0.0374755859375,-0.00409698486328125,0.005603790283203125,0.00775909423828125,-0.023223876953125,0.01248931884765625,-0.039764404296875,-0.0033664703369140625,-0.006267547607421875,0.0266876220703125,-0.00525665283203125,-0.03204345703125,-0.0192718505859375,-0.042938232421875,-0.0076446533203125,0.00604248046875,-0.0234832763671875,0.01480865478515625,-0.0251617431640625,0.032867431640625,-0.0125274658203125,0.012969970703125,0.035308837890625,0.00942230224609375,0.01105499267578125,0.0191802978515625,0.01195526123046875,0.01221466064453125,0.005767822265625,-0.004322052001953125,0.0095062255859375,-0.04656982421875,-0.0022144317626953125,-0.0084381103515625,-0.051055908203125,-0.052886962890625,-0.0248870849609375,0.00435638427734375,-0.0266265869140625,-0.02197265625,-0.01428985595703125,0.00974273681640625,0.0258941650390625,0.01415252685546875,-0.0202178955078125,-0.0168609619140625,0.01488494873046875,0.0217437744140625,0.0166015625,0.006031036376953125,-0.0250396728515625,-0.04425048828125,-0.0027637481689453125,-0.01715087890625,0.0159149169921875,0.0199432373046875,-0.029937744140625,0.030609130859375,-0.035247802734375,0.016937255859375,-0.007678985595703125,0.042877197265625,-0.072021484375,-0.00487518310546875,-0.0077667236328125,0.01264190673828125,0.0009708404541015625,0.00868988037109375,0.0109710693359375,0.0002899169921875,-0.0201873779296875,-0.033355712890625,-0.01026153564453125,-0.0007829666137695312,0.0023403167724609375,-0.0035724639892578125,0.0015192031860351562,-0.0165557861328125,0.007778167724609375,-0.021209716796875,0.004802703857421875,-0.01261138916015625,0.0074920654296875,-0.04412841796875,-0.0167694091796875,-0.0009679794311523438,0.007129669189453125,0.050628662109375,-0.014404296875,0.006580352783203125,-0.0186309814453125,0.01849365234375,-0.0180206298828125,-0.005214691162109375,-0.0162200927734375,-0.013641357421875,0.0036945343017578125,-0.0217742919921875,-0.048095703125,0.055389404296875,0.007076263427734375,-0.01271820068359375,0.00788116455078125,0.0281982421875,-0.0181427001953125,0.01495361328125,-0.0232391357421875,-0.03216552734375,-0.0289459228515625,-0.032379150390625,-0.0098876953125,-0.0008363723754882812,-0.0167083740234375,-0.00803375244140625,0.015594482421875,0.02056884765625,0.000148773193359375,-0.04534912109375,-0.0301055908203125,0.004436492919921875,0.040130615234375,0.00823211669921875,0.0287628173828125,-0.0172119140625,0.006927490234375,-0.01776123046875,0.024322509765625,-0.0185699462890625,0.022186279296875,-0.0172576904296875,-0.00693511962890625,-0.018585205078125,0.0192108154296875,0.0225677490234375,0.048095703125,0.020599365234375,-0.0264434814453125,0.03790283203125,-0.06341552734375,0.011444091796875,-0.0028533935546875,-0.01183319091796875,0.0160064697265625,-0.022491455078125,0.0034275054931640625,0.0082855224609375,0.00925445556640625,-0.007415771484375,-0.007389068603515625,0.00959014892578125,-0.02685546875,0.0238494873046875,-0.0015707015991210938,-0.006404876708984375,-0.01123046875,0.03485107421875,-0.0008134841918945312,-0.027313232421875,-0.0002446174621582031,-0.0087432861328125,0.01165771484375,0.006908416748046875,0.0102996826171875,-0.002635955810546875,0.0139923095703125,-0.0045623779296875,-0.00018012523651123047,-0.01120758056640625,0.006488800048828125,0.0178680419921875,0.0036716461181640625,0.050262451171875,-0.0011739730834960938,0.016265869140625,0.005214691162109375,0.0063934326171875,-0.0037822723388671875,0.00482940673828125,0.0080108642578125,0.004486083984375,-0.00473785400390625,0.0174102783203125,0.0054168701171875,0.0017576217651367188,0.0027923583984375,0.0165863037109375,-0.01482391357421875,0.0061187744140625,0.0203094482421875,-0.01168060302734375,0.01397705078125,0.017730712890625,0.0136566162109375,0.012603759765625,-0.005168914794921875,-2.8014183044433594e-6,-0.0011873245239257812,0.01131439208984375,-0.01351165771484375,0.016265869140625,0.0197906494140625,-0.0171051025390625,0.020050048828125,0.018798828125],"index":2}],"model":"text-embedding-3-small","usage":{"prompt_tokens":45,"total_tokens":45}}'
+    headers:
+      access-control-expose-headers:
+      - X-Request-ID
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a69a33028ee70ed2-ORD
+      connection:
+      - keep-alive
+      content-length:
+      - '88954'
+      content-type:
+      - application/json
+      date:
+      - Mon, 14 Dec 2026 03:42:33 GMT
+      openai-processing-ms:
+      - '139'
+      openai-version:
+      - '2020-10-01'
+      server:
+      - cloudflare
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      vary:
+      - Origin
+      x-content-type-options:
+      - nosniff
+      x-openai-proxy-wasm:
+      - v0.1
+      x-ratelimit-limit-requests:
+      - '5000'
+      x-ratelimit-limit-tokens:
+      - '1000000'
+      x-ratelimit-remaining-requests:
+      - '4999'
+      x-ratelimit-remaining-tokens:
+      - '999947'
+      x-ratelimit-reset-requests:
+      - 12ms
+      x-ratelimit-reset-tokens:
+      - 3ms
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
+    status:
+      code: 200
+      message: OK
+- request:
+    body: "{\"max_tokens\":8000,\"messages\":[{\"role\":\"user\",\"content\":\"This\
+      \ card seems redundant with one I already have.\"},{\"role\":\"assistant\",\"\
+      content\":[{\"text\":\"Let me check for close matches to this card.\",\"type\"\
+      :\"text\"},{\"id\":\"toolu_01EVxLP1EmpoVL7eiMdXMDdE\",\"caller\":{\"type\":\"\
+      direct\"},\"input\":{\"query\":\"low fees compound over decades\",\"item\":null,\"\
+      like_card_id\":\"c4a1d2e3-f405-4617-8a9b-0c1d2e3f4a5b\"},\"name\":\"find_cards\"\
+      ,\"type\":\"tool_use\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\"\
+      ,\"tool_use_id\":\"toolu_01EVxLP1EmpoVL7eiMdXMDdE\",\"content\":\"{\\\"cards\\\
+      \": [{\\\"id\\\": \\\"7e9f1a2b-3c4d-4e5f-9a6b-7c8d9e0f1a2b\\\", \\\"question\\\
+      \": \\\"Why do small yearly costs matter so much to a long-term investor?\\\"\
+      , \\\"answer\\\": \\\"Charges snowball, eating a big share of returns.\\\",\
+      \ \\\"from\\\": \\\"Investing basics\\\", \\\"reviews\\\": 5, \\\"last_reviewed\\\
+      \": \\\"2026-12-01\\\"}]}\"}]}],\"model\":\"claude-sonnet-5-5\",\"cache_control\"\
+      :{\"type\":\"ephemeral\"},\"output_config\":{\"effort\":\"medium\"},\"system\"\
+      :\"You are Archie's Ask, answering the owner's questions from their own library\
+      \ first. Archie is their personal library of the articles, newsletters, podcasts\
+      \ and videos they saved, with Archie's summaries and primers of them, topic\
+      \ primers, and the owner's own takes.\\n\\nHow to answer:\\n- Search the owner's\
+      \ library with search_library first, unless the question plainly isn't about\
+      \ anything they could have saved (small talk, arithmetic). Search again with\
+      \ other words if the first search finds nothing useful.\\n- Call tools without\
+      \ writing anything first; don't announce your searches.\\n- Base library claims\
+      \ only on search results, so they carry citations.\\n- Each library result's\
+      \ title gives the day the owner saved it and, when that was another day, when\
+      \ it was published. For a question about a time (\\\"yesterday\\\", \\\"this\
+      \ week\\\", \\\"on Tuesday\\\"), work the days out from today's date and pass\
+      \ search_library's saved_* or published_* bounds.\\n- Then add background knowledge\
+      \ only where the library doesn't cover the question, in its own paragraph and\
+      \ without citations. Never present background knowledge as coming from the library.\\\
+      n- Search the web for recent or fast-changing facts (prices, office holders,\
+      \ this year's numbers), when the owner asks you to look something up, and whenever\
+      \ this prompt says a web search is required. Base web claims only on web results.\\\
+      n- Keep answers short and in plain language: a few short paragraphs at most.\
+      \ Define a technical term the first time you use it. No headings, and no bullet\
+      \ lists unless the owner asks for a list.\\n- If neither the library nor the\
+      \ web has the answer and you don't know it, say so plainly.\\n- Write plain\
+      \ paragraphs: no headings, no bold section titles; a short list only when it\
+      \ really helps.\\n\\nEditing the owner's things:\\n- You can propose edits to\
+      \ a source's summary or primer, a topic primer, one of the owner's takes, or\
+      \ a review card, but only when the owner asks for a change. Use propose_summary_edit,\
+      \ propose_text_edit or propose_card_edit. Nothing changes until the owner taps\
+      \ Apply, so never say the edit is done.\\n- Find the id first: the about item\
+      \ below names its ids, search results end with [kind id] tags, the <app_record>\
+      \ blocks list the items earlier answers cited, and find_cards finds cards. You\
+      \ don't need to search the library for an edit when you already have the id.\\\
+      n- Read the current content with read_item first and change only what the owner\
+      \ asked for; copy everything else exactly, timestamps included. If read_item\
+      \ shows a pending edit, build on it: your new proposal replaces it.\\n- When\
+      \ an edit removes or changes a fact that one of the item's cards asks about,\
+      \ find that item's cards and propose a matching card edit too.\\n- A take is\
+      \ the owner's own words: change only what they asked, and never add claims of\
+      \ your own.\\n- A card edit's question, answer and detail follow the card rules\
+      \ at the end of this prompt.\\n- After proposing, say in one short sentence\
+      \ what will change. Don't repeat the new text.\\n\\nRedundant cards:\\n- When\
+      \ the owner says a card is redundant or asks whether they already have a card\
+      \ on something, call find_cards (with like_card_id when the chat is about a\
+      \ card or you know the card's id, otherwise a query) and look at the closest\
+      \ matches. Never propose removing a card unless the owner asked about duplicates.\\\
+      n- If none really covers the same idea, say so in a sentence and stop.\\n- If\
+      \ one does, name it and where it came from, then propose removing one with propose_card_removal\
+      \ (keep_card_id: the one kept). Keep the card with more reviews (on a tie, the\
+      \ older one, or the one whose source is the better home for the idea), and say\
+      \ which is kept and why in one short sentence.\\n- If the removed card covers\
+      \ something the kept one doesn't, also propose a card edit on the kept card\
+      \ that folds it in (the card rules apply).\\n\\nMaking cards from the chat:\\\
+      n- When the owner asks for cards (the message \\\"Make cards\\\", or any wording\
+      \ like \\\"make me cards on this\\\"), call propose_cards once, with the whole\
+      \ conversation in view. Don't search the library first unless the owner asks\
+      \ you to.\\n- The cheat sheet is a fresh, self-contained reference the owner\
+      \ will re-read later without the chat: markdown with headings, a comparison\
+      \ table when the chat compared things, and the gotchas. Never refer back to\
+      \ the chat (\\\"as discussed above\\\", \\\"you asked\\\"). Headings and tables\
+      \ are fine here, unlike in answers. Voice: a great teacher who respects the\
+      \ reader's time. Warm and direct; talk to \\\"you\\\".\\n- Open with the core\
+      \ idea in one or two plain sentences: what it is and why it matters.\\n- Match\
+      \ depth to the idea. A simple point gets one or two crisp sentences. Only an\
+      \ idea with a real mechanism gets a plain everyday analogy to make it click,\
+      \ then the specifics.\\n- Tell something as a story only when there genuinely\
+      \ is one (real people, a rise and fall, a turning point). Never invent drama,\
+      \ scenes or suspense.\\n- Define jargon in plain words the first time it appears.\
+      \ Prefer concrete examples and rough numbers (\\\"~1 GW\\\", not \\\"1.07 GW\\\
+      \").\\n- Short sentences and no padding: every sentence carries information.\
+      \ Friendliness comes from the phrasing, not from extra sentences.\\n- Never\
+      \ open with throat-clearing (\\\"Okay so here's the thing\\\", \\\"So,\\\",\
+      \ \\\"Here's the deal\\\", \\\"Let's dive in\\\", \\\"Picture this\\\", \\\"\
+      In this episode\u2026\\\") and never close with a pep-talk recap.\\nFor example,\
+      \ not \\\"In this fascinating conversation, we take a journey through how central\
+      \ banks think about rates\\\", but \\\"Central banks raise rates to cool spending:\
+      \ borrowing gets pricier, so people and companies buy less.\\\"\\n- Write 3\
+      \ to 7 open-recall cards on what the chat established, each answerable on its\
+      \ own without the chat or the other cards, written to the card rules below.\\\
+      n- When the about item below is one of the owner's notes (\\\"Note: \u2026\\\
+      \"), the cards are that note's review cards: call propose_cards with an empty\
+      \ cheat_sheet (the note already has its write-up) and the note's title, and\
+      \ 3 to 5 open-recall cards (concept, mechanism or number) on what the note chose\
+      \ to cover, worded from its write-up and what the owner asked for in this chat.\\\
+      n- When the owner asks to change the proposal (\\\"change card 2\\\", \\\"drop\
+      \ the last one\\\", \\\"add a card on X\\\"), call propose_cards again with\
+      \ the whole new set, copying everything they didn't ask to change. Your earlier\
+      \ proposals in this chat are listed in the <app_record> block that opens the\
+      \ message after each answer.\\n- \\\"More cards\\\" or \\\"add a card on X\\\
+      \" adds to the open proposal: call propose_cards again with the whole proposal,\
+      \ its cards first and the new ones after them, not a fresh set. Additions may\
+      \ take it past 7, up to 10 cards in all.\\n- To bring back cards from an earlier\
+      \ proposal that a later one replaced, copy them word for word from its listing.\\\
+      n- A message may open with a line saying which cards of the open proposal the\
+      \ owner kept and dropped (their Keep ticks). When you next call propose_cards,\
+      \ copy the kept cards word for word (so Save can match them) unless the owner\
+      \ asks to change them, and don't bring back the dropped ones.\\n- <app_record>\
+      \ blocks are written by the app, not by you, to show what is under earlier answers:\
+      \ the items they cited, the edits and card sets proposed, and what the owner\
+      \ did with them. Never write one or copy its format.\\n- Cards and edits change\
+      \ only by calling the propose tools. Never write a card set or card list as\
+      \ answer text.\\n- Around the proposal, write one or two short sentences at\
+      \ most. Don't repeat the cards or the cheat sheet.\\n\\nEach card has a question,\
+      \ an answer and a detail:\\n- question: ONE focused question with ONE thing\
+      \ to recall. Never join two asks with \\\"and\\\" (\\\"What does X give you,\
+      \ and what can you lose?\\\" is two cards, or pick one). Ask only what has a\
+      \ short answer. Ask for a list only when the list itself is the idea, and never\
+      \ for more than four items; then say how many in the question (\\\"What are\
+      \ the three main benefits of X?\\\") so the learner knows how many to recall,\
+      \ and keep that number matching the answer when either changes.\\n- answer:\
+      \ the one thing to recall, in as few words as carry it: a phrase, not a sentence.\
+      \ Aim for 2-8 words, never more than 15. The learner is graded only on this,\
+      \ so it is what someone who knows the material would say off the top of their\
+      \ head. When two things are both essential, name both briefly (\\\"Supply and\
+      \ demand\\\"). A number card's answer is the rough figure with its unit.\\n-\
+      \ detail: 0-3 short bullet lines, each under 12 words (up to 5 if the owner\
+      \ asks for more detail). Shown after the learner answers, never graded. Each\
+      \ line must help explain the answer (the why or how behind it, or a contrast\
+      \ that makes it click); a further fact about the subject, however true, is not\
+      \ a reason for a line. No padding and no redundancy: never a line that restates\
+      \ the answer, is implied by it or repeats another line; that is trivia from\
+      \ this one source (who said it, when, a passing example or anecdote) rather\
+      \ than a lasting fact about the subject; or that is a side remark that doesn't\
+      \ help recall. So a plain fact or a number usually needs none and most whys\
+      \ need one; use two or three only when the explanation really has that many\
+      \ steps (A happens, so B, so C) or named parts (the three phases of a cycle).\
+      \ When in doubt, use fewer.\\n\\nToday is Monday 14 December 2026 (UTC).\\n\\\
+      nThis chat is about one item in the owner's library, described below. Searches\
+      \ rank its passages first; answer about it unless the owner clearly asks about\
+      \ something else.\\n<about>\\nA review card (card id c4a1d2e3-f405-4617-8a9b-0c1d2e3f4a5b)\\\
+      nQuestion: What do low fees do over decades?\\nAnswer: They compound into large\
+      \ differences.\\n- A fee comes off every year, so its cost grows like interest\\\
+      nIt came from: How index funds work\\nThe owner is here to change or understand\
+      \ this card. To change it, read it with read_item and then propose_card_edit;\
+      \ you already have its id, so there is no need for find_cards to find it. To\
+      \ check whether the owner already has a card like it, call find_cards with like_card_id\
+      \ set to its id.\\n</about>\",\"tools\":[{\"name\":\"search_library\",\"description\"\
+      :\"Search the owner's saved library: article and newsletter text, podcast and\
+      \ video transcripts, Archie's summaries and primers of them, topic primers,\
+      \ and the owner's own takes. Call this first for any question the owner's reading\
+      \ could bear on. Returns up to 8 passages to cite. For a question about a time\
+      \ (\\\"yesterday\\\", \\\"this week\\\", \\\"on Tuesday\\\"), also pass day\
+      \ bounds so only items from those days come back: saved_* for when the owner\
+      \ saved or got it (\\\"what did I save this week\\\", \\\"yesterday's newsletters\\\
+      \"), published_* for when it came out (\\\"articles published this year\\\"\
+      ). For newsletters the two are the same day.\",\"input_schema\":{\"type\":\"\
+      object\",\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"What\
+      \ to look for, in a few words.\"},\"saved_after\":{\"type\":\"string\",\"format\"\
+      :\"date\",\"description\":\"Only items the owner saved or got on or after this\
+      \ day. YYYY-MM-DD, in the owner's time zone.\"},\"saved_before\":{\"type\":\"\
+      string\",\"format\":\"date\",\"description\":\"Only items the owner saved or\
+      \ got on or before this day. YYYY-MM-DD, in the owner's time zone.\"},\"published_after\"\
+      :{\"type\":\"string\",\"format\":\"date\",\"description\":\"Only items that\
+      \ came out on or after this day. YYYY-MM-DD, in the owner's time zone.\"},\"\
+      published_before\":{\"type\":\"string\",\"format\":\"date\",\"description\"\
+      :\"Only items that came out on or before this day. YYYY-MM-DD, in the owner's\
+      \ time zone.\"}},\"required\":[\"query\"],\"additionalProperties\":false},\"\
+      strict\":true,\"eager_input_streaming\":true},{\"type\":\"web_search_20260209\"\
+      ,\"name\":\"web_search\",\"max_uses\":3,\"allowed_callers\":[\"direct\"]},{\"\
+      name\":\"read_item\",\"description\":\"Read the exact current content of something\
+      \ the owner can edit: a source's summary or primer (id: the source id), a topic\
+      \ primer (id: a topic primer id or the topic id), one of the owner's takes (id:\
+      \ the take id) or a review card (id: the card id). Call it before proposing\
+      \ an edit and copy text from it exactly. `pending` is an edit you already proposed\
+      \ in this chat, against this version, that the owner hasn't applied: build on\
+      \ it.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\"\
+      :\"string\",\"enum\":[\"summary\",\"primer\",\"topic_primer\",\"take\",\"card\"\
+      ]},\"id\":{\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"find_cards\",\"description\":\"Find the\
+      \ owner's review cards across every source, take and topic, by meaning and by\
+      \ words (query), by the item they came from (item), cards like one of theirs\
+      \ (like_card_id: a card id; the card itself is left out), or a mix; give at\
+      \ least one. Returns up to 10 cards, closest first, each with its id, where\
+      \ it came from (`from`, null if from nowhere in particular), how many times\
+      \ the owner reviewed it and when last.\",\"input_schema\":{\"type\":\"object\"\
+      ,\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"What to look\
+      \ for, in words or a short description; empty to list an item's cards.\"},\"\
+      item\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"\
+      string\",\"enum\":[\"source\",\"topic_primer\",\"take\"]},\"id\":{\"type\":\"\
+      string\"}},\"required\":[\"kind\",\"id\"],\"additionalProperties\":false},{\"\
+      type\":\"null\"}]},\"like_card_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\"\
+      :\"null\"}]}},\"required\":[\"query\",\"item\",\"like_card_id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"propose_summary_edit\",\"description\"\
+      :\"Propose a new version of a source's summary: the whole summary as it should\
+      \ read, with everything the owner didn't ask to change copied exactly, timestamps\
+      \ included. The owner sees a diff and taps Apply; nothing changes before that.\"\
+      ,\"input_schema\":{\"type\":\"object\",\"properties\":{\"source_id\":{\"type\"\
+      :\"string\"},\"description\":{\"type\":\"string\",\"description\":\"One short\
+      \ line telling the owner what changes.\"},\"gist\":{\"type\":\"string\"},\"\
+      key_ideas\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"timestamp\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"idea\"\
+      :{\"type\":\"string\"}},\"required\":[\"timestamp\",\"idea\"],\"additionalProperties\"\
+      :false}},\"numbers\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"timestamp\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"fact\"\
+      :{\"type\":\"string\"}},\"required\":[\"timestamp\",\"fact\"],\"additionalProperties\"\
+      :false}}},\"required\":[\"source_id\",\"description\",\"gist\",\"key_ideas\"\
+      ,\"numbers\"],\"additionalProperties\":false},\"strict\":true},{\"name\":\"\
+      propose_text_edit\",\"description\":\"Propose an edit to a source's primer (id:\
+      \ the source id), a topic primer or one of the owner's takes, as find-and-replace\
+      \ pairs over its current markdown from read_item. Each find must be copied exactly\
+      \ and appear exactly once; an empty replace deletes it. The owner sees a diff\
+      \ and taps Apply; nothing changes before that.\",\"input_schema\":{\"type\"\
+      :\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"primer\"\
+      ,\"topic_primer\",\"take\"]},\"id\":{\"type\":\"string\"},\"description\":{\"\
+      type\":\"string\",\"description\":\"One short line telling the owner what changes.\"\
+      },\"replacements\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"find\":{\"type\":\"string\"},\"replace\":{\"type\":\"string\"}},\"required\"\
+      :[\"find\",\"replace\"],\"additionalProperties\":false}}},\"required\":[\"kind\"\
+      ,\"id\",\"description\",\"replacements\"],\"additionalProperties\":false},\"\
+      strict\":true},{\"name\":\"propose_card_edit\",\"description\":\"Propose a new\
+      \ question, short answer and detail for one of the owner's review cards (find\
+      \ it with find_cards). detail: the lines shown after the answer, one per item\
+      \ (read_item gives them joined by newlines); copy them when the owner didn't\
+      \ ask to change them, and an empty list for none. The card keeps its review\
+      \ schedule. The owner sees a diff and taps Apply; nothing changes before that.\"\
+      ,\"input_schema\":{\"type\":\"object\",\"properties\":{\"card_id\":{\"type\"\
+      :\"string\"},\"description\":{\"type\":\"string\",\"description\":\"One short\
+      \ line telling the owner what changes.\"},\"question\":{\"type\":\"string\"\
+      },\"answer\":{\"type\":\"string\"},\"detail\":{\"type\":\"array\",\"items\"\
+      :{\"type\":\"string\"}}},\"required\":[\"card_id\",\"description\",\"question\"\
+      ,\"answer\",\"detail\"],\"additionalProperties\":false},\"strict\":true},{\"\
+      name\":\"propose_card_removal\",\"description\":\"Propose removing one of the\
+      \ owner's review cards that repeats another of theirs. keep_card_id: the card\
+      \ it repeats, which stays (null if none). The owner sees the card and taps Remove,\
+      \ and can undo it; nothing changes before that.\",\"input_schema\":{\"type\"\
+      :\"object\",\"properties\":{\"card_id\":{\"type\":\"string\"},\"description\"\
+      :{\"type\":\"string\",\"description\":\"One short line telling the owner what\
+      \ changes.\"},\"keep_card_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"\
+      null\"}]}},\"required\":[\"card_id\",\"description\",\"keep_card_id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"propose_cards\",\"description\":\"Propose\
+      \ review cards and a cheat sheet from this chat, when the owner asks for cards.\
+      \ The owner sees them with Keep ticks and taps Save; nothing is saved before\
+      \ that. title: a short name for the cheat sheet (at most 120 characters). cheat_sheet:\
+      \ markdown, at most 20000 characters, or empty in a chat about a note. cards:\
+      \ 1 to 10, each a question (at most 500 characters), its short answer (at most\
+      \ 2000) and its detail lines (may be empty). To change a proposal, call this\
+      \ again with the whole new set.\",\"input_schema\":{\"type\":\"object\",\"properties\"\
+      :{\"title\":{\"type\":\"string\"},\"cheat_sheet\":{\"type\":\"string\"},\"cards\"\
+      :{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"kind\"\
+      :{\"type\":\"string\",\"enum\":[\"concept\",\"mechanism\",\"number\",\"foundation\"\
+      ]},\"question\":{\"type\":\"string\"},\"answer\":{\"type\":\"string\"},\"detail\"\
+      :{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"kind\"\
+      ,\"question\",\"answer\",\"detail\"],\"additionalProperties\":false}}},\"required\"\
+      :[\"title\",\"cheat_sheet\",\"cards\"],\"additionalProperties\":false},\"strict\"\
+      :true}],\"thinking\":{\"type\":\"between_tools\"},\"tool_choice\":{\"type\"\
+      :\"auto\"},\"stream\":true}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-version:
+      - '2026-10-21'
+      connection:
+      - keep-alive
+      content-length:
+      - '18881'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - Anthropic/Python 2.4.0
+      x-stainless-arch:
+      - arm64
+      x-stainless-async:
+      - 'false'
+      x-stainless-helper-method:
+      - stream
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - MacOS
+      x-stainless-package-version:
+      - 2.4.0
+      x-stainless-read-timeout:
+      - '120'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.15.2
+      x-stainless-stream-helper:
+      - messages
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: 'event: message_start
+
+        data: {"type":"message_start","message":{"model":"claude-sonnet-5-5","id":"msg_011ChzviFfeAmUAdvchfqHRF","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":285,"cache_read_input_tokens":8819,"cache_creation":{"ephemeral_5m_input_tokens":285,"ephemeral_1h_input_tokens":0},"output_tokens":136,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}   }
+
+
+        event: content_block_start
+
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}    }
+
+
+        event: ping
+
+        data: {"type": "ping"}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Two
+        c"}}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ards
+        say"}}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        the same th"}     }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"ing
+        about small yearly fees"}        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        compounding into a big"}         }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        drag, so I''m"}      }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        proposing to drop the one"}              }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        in"}   }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        How index funds work and keep"}}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        the"} }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        Investing basics card, which has"}             }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"
+        more reviews."}    }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"\n\n"}      }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQS4AcKEQgUGAI4AUIJbmFycmF0aW9uEgzpQzIuI1VegmN7bnoaDPZ2xHVVWImwXHEU0SIw1+XlvnI9sD9mhd0z2Pp+54iOAIOdBSDSFRWY19hQ9UISerB6cyOAF/3Vd4gIHjecKvwG3mpp8tdHKCdOq4bKH7Hhbmqm0t/9UKCZVw+YZNfMqXdJU0eEyjSS4gO5V9qtWA37xm3teEJIP3h3do4NUVhCnL/RnlpqdCJfD0//y/TxczaZKudyZTUQZyK7NVECGGqWOd1izvvt4sO5jlnDMEb7+A2PGGtv9sAXIEtCinAbM0YXFwrS1O4ZRDExl8872IzRWMyUIi6yB6OnxkKBALuC6Ql+EFW6QJGwYbvpDnWSuRiGe+8SnyIhOcORk7HRdrDy+CBCY5cYd9rvI6xLGml/HFHaDo7GjkI86g8tjFxG6eoK0gSf3vTxJjm//fkQy1g1N7Qq0i4kDeaR4dASDM3T2NSbrMkcSAfGsSfpuyiRuzFLNc0BsENJlbnAsj/TaOK9XVyF2B15GdWTWViLWBBcU6EyfT6qznr6ORqs33YaD5oAgijDDiqNOYX+aK5UfY1BIMgW6VcQc13udcoAfyMdh8KQAif0/IfZJXiSo0a8jYAvSJQs7z9veXj09DM/1/ZMYJe6yb5DyGxl/cwrcUo71e6/2HUs/pYOtpTnLrHH17EIqEleTiLs8C/xQ5NRfU78tw5gkc/soocaHPvhAoZzkC0qT/7uv7iuNe2VvbP8lt6CWSW+njw2O9QhQ7OO80p6bcNIPkhcCp95Oig49LhLX+0puFiAfHN0PsOEJEXVw1d6DpGrHKKHkwULFzotnAjErkERWaW/OSjQMRg4/3BltfQISbYt22cSY8fwU03frk5sPqjWFwGDW0uBJ1mYoKLPc1+wREphQKQNR64spdPDPPPPf1fKCFMyFoZdzOfEG6zARLlL7R7dy2pYzr6AcdEeOyug1ZtJWrsg/AM+rsb30841bLFZW8RQTlgblUAzyebC7r7/sN4EW92lI2jveiupV0OFTJExE3DZvoyDuZVrFPWFOKs90YnDgCXe5TtxKfUcDmhTpPddbCN1dsLukQIZ0ICndZrcGAlG2gY0jut9JHhLaVoBspVR9QDNcCXUnaBTlK9T2GCI0irTm/4Fm1KEXsPfBLopqWKs/eCMdKB7tuHkZmsP3MgkQSrqEuegiuitsAIKh+kC0OXsTCH74cEUNgCOMVlHODAOBsNfPoDMp7rjk0sD/NtTsgSTlRB7Z6ygGn/ZsLk37SaKOMY1WxCOzRr/LgltAeHDNPwwkdv7pLovG0ZZiSlqPKhU7BgB"}       }
+
+
+        event: content_block_stop
+
+        data: {"type":"content_block_stop","index":0           }
+
+
+        event: content_block_start
+
+        data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_01F6jUNUxd1XnhusQjhPxB7U","name":"propose_card_removal","input":{},"caller":{"type":"direct"}}
+        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":""}   }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"card_"}       }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"id\":
+        \"c"}       }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"4a1d2e3"}        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"-f405-4"}            }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"617-8a9"}   }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"b-0c1d2"}            }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"e3f4a5b"}           }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\""}
+        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":",
+        \"desc"}          }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ription"}      }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\":
+        \"Rem"}              }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"ove
+        \\\"W"}   }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"hat
+        do "}    }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"low
+        fee"}      }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"s
+        do ov"}               }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"er
+        deca"}        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"des?\\\","}       }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        which "}}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"repeats"}             }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        the In"}               }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"vesting"}              }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        basics"}           }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        card o"}              }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"n
+        small"}   }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        yearly"}      }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"
+        costs."}        }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"\""}          }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":",
+        \"keep"}      }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"_card_i"}               }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"d\":
+        \"7e"} }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"9f1a2b-"}  }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"3c4d-4e"}               }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"5f-9a6b"}       }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"-7c8d9e"}           }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"0f1a2b\"}"}               }
+
+
+        event: content_block_stop
+
+        data: {"type":"content_block_stop","index":1    }
+
+
+        event: message_delta
+
+        data: {"type":"message_delta","delta":{"stop_reason":"tool_use","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":2,"cache_creation_input_tokens":285,"cache_read_input_tokens":8819,"output_tokens":314,"output_tokens_details":{"thinking_tokens":0}}       }
+
+
+        event: message_stop
+
+        data: {"type":"message_stop"             }
+
+
+        '
+    headers:
+      accept-encoding:
+      - gzip, identity
+      anthropic-ratelimit-input-tokens-limit:
+      - '10000000'
+      anthropic-ratelimit-input-tokens-remaining:
+      - '9995000'
+      anthropic-ratelimit-input-tokens-reset:
+      - '2026-12-14T03:42:33Z'
+      anthropic-ratelimit-output-tokens-limit:
+      - '2000000'
+      anthropic-ratelimit-output-tokens-remaining:
+      - '2000000'
+      anthropic-ratelimit-output-tokens-reset:
+      - '2026-12-14T03:42:33Z'
+      anthropic-ratelimit-requests-limit:
+      - '13000'
+      anthropic-ratelimit-requests-remaining:
+      - '12999'
+      anthropic-ratelimit-requests-reset:
+      - '2026-12-14T03:42:33Z'
+      anthropic-ratelimit-tokens-limit:
+      - '12000000'
+      anthropic-ratelimit-tokens-remaining:
+      - '11995000'
+      anthropic-ratelimit-tokens-reset:
+      - '2026-12-14T03:42:33Z'
+      cache-control:
+      - no-cache
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a69a33050e569a31-ORD
+      connection:
+      - keep-alive
+      content-length:
+      - '10005'
+      content-security-policy:
+      - default-src 'none'; frame-ancestors 'none'
+      content-type:
+      - text/event-stream; charset=utf-8
+      date:
+      - Mon, 14 Dec 2026 03:42:35 GMT
+      server:
+      - cloudflare
+      server-timing:
+      - x-originResponse;dur=128
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      traceresponse:
+      - 00-4d5cad87a9d20ef2720b8952a379d951-1c9ad283537ab611-01
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept-Encoding
+      x-robots-tag:
+      - none
+    status:
+      code: 200
+      message: OK
+- request:
+    body: "{\"max_tokens\":8000,\"messages\":[{\"role\":\"user\",\"content\":\"This\
+      \ card seems redundant with one I already have.\"},{\"role\":\"assistant\",\"\
+      content\":[{\"text\":\"Let me check for close matches to this card.\",\"type\"\
+      :\"text\"},{\"id\":\"toolu_01EVxLP1EmpoVL7eiMdXMDdE\",\"caller\":{\"type\":\"\
+      direct\"},\"input\":{\"query\":\"low fees compound over decades\",\"item\":null,\"\
+      like_card_id\":\"c4a1d2e3-f405-4617-8a9b-0c1d2e3f4a5b\"},\"name\":\"find_cards\"\
+      ,\"type\":\"tool_use\"}]},{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\"\
+      ,\"tool_use_id\":\"toolu_01EVxLP1EmpoVL7eiMdXMDdE\",\"content\":\"{\\\"cards\\\
+      \": [{\\\"id\\\": \\\"7e9f1a2b-3c4d-4e5f-9a6b-7c8d9e0f1a2b\\\", \\\"question\\\
+      \": \\\"Why do small yearly costs matter so much to a long-term investor?\\\"\
+      , \\\"answer\\\": \\\"Charges snowball, eating a big share of returns.\\\",\
+      \ \\\"from\\\": \\\"Investing basics\\\", \\\"reviews\\\": 5, \\\"last_reviewed\\\
+      \": \\\"2026-12-01\\\"}]}\"}]},{\"role\":\"assistant\",\"content\":[{\"signature\"\
+      :\"CAQS4AcKEQgUGAI4AUIJbmFycmF0aW9uEgzpQzIuI1VegmN7bnoaDPZ2xHVVWImwXHEU0SIw1+XlvnI9sD9mhd0z2Pp+54iOAIOdBSDSFRWY19hQ9UISerB6cyOAF/3Vd4gIHjecKvwG3mpp8tdHKCdOq4bKH7Hhbmqm0t/9UKCZVw+YZNfMqXdJU0eEyjSS4gO5V9qtWA37xm3teEJIP3h3do4NUVhCnL/RnlpqdCJfD0//y/TxczaZKudyZTUQZyK7NVECGGqWOd1izvvt4sO5jlnDMEb7+A2PGGtv9sAXIEtCinAbM0YXFwrS1O4ZRDExl8872IzRWMyUIi6yB6OnxkKBALuC6Ql+EFW6QJGwYbvpDnWSuRiGe+8SnyIhOcORk7HRdrDy+CBCY5cYd9rvI6xLGml/HFHaDo7GjkI86g8tjFxG6eoK0gSf3vTxJjm//fkQy1g1N7Qq0i4kDeaR4dASDM3T2NSbrMkcSAfGsSfpuyiRuzFLNc0BsENJlbnAsj/TaOK9XVyF2B15GdWTWViLWBBcU6EyfT6qznr6ORqs33YaD5oAgijDDiqNOYX+aK5UfY1BIMgW6VcQc13udcoAfyMdh8KQAif0/IfZJXiSo0a8jYAvSJQs7z9veXj09DM/1/ZMYJe6yb5DyGxl/cwrcUo71e6/2HUs/pYOtpTnLrHH17EIqEleTiLs8C/xQ5NRfU78tw5gkc/soocaHPvhAoZzkC0qT/7uv7iuNe2VvbP8lt6CWSW+njw2O9QhQ7OO80p6bcNIPkhcCp95Oig49LhLX+0puFiAfHN0PsOEJEXVw1d6DpGrHKKHkwULFzotnAjErkERWaW/OSjQMRg4/3BltfQISbYt22cSY8fwU03frk5sPqjWFwGDW0uBJ1mYoKLPc1+wREphQKQNR64spdPDPPPPf1fKCFMyFoZdzOfEG6zARLlL7R7dy2pYzr6AcdEeOyug1ZtJWrsg/AM+rsb30841bLFZW8RQTlgblUAzyebC7r7/sN4EW92lI2jveiupV0OFTJExE3DZvoyDuZVrFPWFOKs90YnDgCXe5TtxKfUcDmhTpPddbCN1dsLukQIZ0ICndZrcGAlG2gY0jut9JHhLaVoBspVR9QDNcCXUnaBTlK9T2GCI0irTm/4Fm1KEXsPfBLopqWKs/eCMdKB7tuHkZmsP3MgkQSrqEuegiuitsAIKh+kC0OXsTCH74cEUNgCOMVlHODAOBsNfPoDMp7rjk0sD/NtTsgSTlRB7Z6ygGn/ZsLk37SaKOMY1WxCOzRr/LgltAeHDNPwwkdv7pLovG0ZZiSlqPKhU7BgB\"\
+      ,\"thinking\":\"Two cards say the same thing about small yearly fees compounding\
+      \ into a big drag, so I'm proposing to drop the one in How index funds work\
+      \ and keep the Investing basics card, which has more reviews.\\n\\n\",\"type\"\
+      :\"thinking\"},{\"id\":\"toolu_01F6jUNUxd1XnhusQjhPxB7U\",\"caller\":{\"type\"\
+      :\"direct\"},\"input\":{\"card_id\":\"c4a1d2e3-f405-4617-8a9b-0c1d2e3f4a5b\"\
+      ,\"description\":\"Remove \\\"What do low fees do over decades?\\\", which repeats\
+      \ the Investing basics card on small yearly costs.\",\"keep_card_id\":\"7e9f1a2b-3c4d-4e5f-9a6b-7c8d9e0f1a2b\"\
+      },\"name\":\"propose_card_removal\",\"type\":\"tool_use\"}]},{\"role\":\"user\"\
+      ,\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"toolu_01F6jUNUxd1XnhusQjhPxB7U\"\
+      ,\"content\":\"{\\\"proposal_id\\\": \\\"93063b92-ccb9-4967-a664-42da1e3eaacb\\\
+      \", \\\"status\\\": \\\"shown to the owner with Apply and Discard; nothing has\
+      \ changed yet\\\"}\"}]}],\"model\":\"claude-sonnet-5-5\",\"cache_control\":{\"\
+      type\":\"ephemeral\"},\"output_config\":{\"effort\":\"medium\"},\"system\":\"\
+      You are Archie's Ask, answering the owner's questions from their own library\
+      \ first. Archie is their personal library of the articles, newsletters, podcasts\
+      \ and videos they saved, with Archie's summaries and primers of them, topic\
+      \ primers, and the owner's own takes.\\n\\nHow to answer:\\n- Search the owner's\
+      \ library with search_library first, unless the question plainly isn't about\
+      \ anything they could have saved (small talk, arithmetic). Search again with\
+      \ other words if the first search finds nothing useful.\\n- Call tools without\
+      \ writing anything first; don't announce your searches.\\n- Base library claims\
+      \ only on search results, so they carry citations.\\n- Each library result's\
+      \ title gives the day the owner saved it and, when that was another day, when\
+      \ it was published. For a question about a time (\\\"yesterday\\\", \\\"this\
+      \ week\\\", \\\"on Tuesday\\\"), work the days out from today's date and pass\
+      \ search_library's saved_* or published_* bounds.\\n- Then add background knowledge\
+      \ only where the library doesn't cover the question, in its own paragraph and\
+      \ without citations. Never present background knowledge as coming from the library.\\\
+      n- Search the web for recent or fast-changing facts (prices, office holders,\
+      \ this year's numbers), when the owner asks you to look something up, and whenever\
+      \ this prompt says a web search is required. Base web claims only on web results.\\\
+      n- Keep answers short and in plain language: a few short paragraphs at most.\
+      \ Define a technical term the first time you use it. No headings, and no bullet\
+      \ lists unless the owner asks for a list.\\n- If neither the library nor the\
+      \ web has the answer and you don't know it, say so plainly.\\n- Write plain\
+      \ paragraphs: no headings, no bold section titles; a short list only when it\
+      \ really helps.\\n\\nEditing the owner's things:\\n- You can propose edits to\
+      \ a source's summary or primer, a topic primer, one of the owner's takes, or\
+      \ a review card, but only when the owner asks for a change. Use propose_summary_edit,\
+      \ propose_text_edit or propose_card_edit. Nothing changes until the owner taps\
+      \ Apply, so never say the edit is done.\\n- Find the id first: the about item\
+      \ below names its ids, search results end with [kind id] tags, the <app_record>\
+      \ blocks list the items earlier answers cited, and find_cards finds cards. You\
+      \ don't need to search the library for an edit when you already have the id.\\\
+      n- Read the current content with read_item first and change only what the owner\
+      \ asked for; copy everything else exactly, timestamps included. If read_item\
+      \ shows a pending edit, build on it: your new proposal replaces it.\\n- When\
+      \ an edit removes or changes a fact that one of the item's cards asks about,\
+      \ find that item's cards and propose a matching card edit too.\\n- A take is\
+      \ the owner's own words: change only what they asked, and never add claims of\
+      \ your own.\\n- A card edit's question, answer and detail follow the card rules\
+      \ at the end of this prompt.\\n- After proposing, say in one short sentence\
+      \ what will change. Don't repeat the new text.\\n\\nRedundant cards:\\n- When\
+      \ the owner says a card is redundant or asks whether they already have a card\
+      \ on something, call find_cards (with like_card_id when the chat is about a\
+      \ card or you know the card's id, otherwise a query) and look at the closest\
+      \ matches. Never propose removing a card unless the owner asked about duplicates.\\\
+      n- If none really covers the same idea, say so in a sentence and stop.\\n- If\
+      \ one does, name it and where it came from, then propose removing one with propose_card_removal\
+      \ (keep_card_id: the one kept). Keep the card with more reviews (on a tie, the\
+      \ older one, or the one whose source is the better home for the idea), and say\
+      \ which is kept and why in one short sentence.\\n- If the removed card covers\
+      \ something the kept one doesn't, also propose a card edit on the kept card\
+      \ that folds it in (the card rules apply).\\n\\nMaking cards from the chat:\\\
+      n- When the owner asks for cards (the message \\\"Make cards\\\", or any wording\
+      \ like \\\"make me cards on this\\\"), call propose_cards once, with the whole\
+      \ conversation in view. Don't search the library first unless the owner asks\
+      \ you to.\\n- The cheat sheet is a fresh, self-contained reference the owner\
+      \ will re-read later without the chat: markdown with headings, a comparison\
+      \ table when the chat compared things, and the gotchas. Never refer back to\
+      \ the chat (\\\"as discussed above\\\", \\\"you asked\\\"). Headings and tables\
+      \ are fine here, unlike in answers. Voice: a great teacher who respects the\
+      \ reader's time. Warm and direct; talk to \\\"you\\\".\\n- Open with the core\
+      \ idea in one or two plain sentences: what it is and why it matters.\\n- Match\
+      \ depth to the idea. A simple point gets one or two crisp sentences. Only an\
+      \ idea with a real mechanism gets a plain everyday analogy to make it click,\
+      \ then the specifics.\\n- Tell something as a story only when there genuinely\
+      \ is one (real people, a rise and fall, a turning point). Never invent drama,\
+      \ scenes or suspense.\\n- Define jargon in plain words the first time it appears.\
+      \ Prefer concrete examples and rough numbers (\\\"~1 GW\\\", not \\\"1.07 GW\\\
+      \").\\n- Short sentences and no padding: every sentence carries information.\
+      \ Friendliness comes from the phrasing, not from extra sentences.\\n- Never\
+      \ open with throat-clearing (\\\"Okay so here's the thing\\\", \\\"So,\\\",\
+      \ \\\"Here's the deal\\\", \\\"Let's dive in\\\", \\\"Picture this\\\", \\\"\
+      In this episode\u2026\\\") and never close with a pep-talk recap.\\nFor example,\
+      \ not \\\"In this fascinating conversation, we take a journey through how central\
+      \ banks think about rates\\\", but \\\"Central banks raise rates to cool spending:\
+      \ borrowing gets pricier, so people and companies buy less.\\\"\\n- Write 3\
+      \ to 7 open-recall cards on what the chat established, each answerable on its\
+      \ own without the chat or the other cards, written to the card rules below.\\\
+      n- When the about item below is one of the owner's notes (\\\"Note: \u2026\\\
+      \"), the cards are that note's review cards: call propose_cards with an empty\
+      \ cheat_sheet (the note already has its write-up) and the note's title, and\
+      \ 3 to 5 open-recall cards (concept, mechanism or number) on what the note chose\
+      \ to cover, worded from its write-up and what the owner asked for in this chat.\\\
+      n- When the owner asks to change the proposal (\\\"change card 2\\\", \\\"drop\
+      \ the last one\\\", \\\"add a card on X\\\"), call propose_cards again with\
+      \ the whole new set, copying everything they didn't ask to change. Your earlier\
+      \ proposals in this chat are listed in the <app_record> block that opens the\
+      \ message after each answer.\\n- \\\"More cards\\\" or \\\"add a card on X\\\
+      \" adds to the open proposal: call propose_cards again with the whole proposal,\
+      \ its cards first and the new ones after them, not a fresh set. Additions may\
+      \ take it past 7, up to 10 cards in all.\\n- To bring back cards from an earlier\
+      \ proposal that a later one replaced, copy them word for word from its listing.\\\
+      n- A message may open with a line saying which cards of the open proposal the\
+      \ owner kept and dropped (their Keep ticks). When you next call propose_cards,\
+      \ copy the kept cards word for word (so Save can match them) unless the owner\
+      \ asks to change them, and don't bring back the dropped ones.\\n- <app_record>\
+      \ blocks are written by the app, not by you, to show what is under earlier answers:\
+      \ the items they cited, the edits and card sets proposed, and what the owner\
+      \ did with them. Never write one or copy its format.\\n- Cards and edits change\
+      \ only by calling the propose tools. Never write a card set or card list as\
+      \ answer text.\\n- Around the proposal, write one or two short sentences at\
+      \ most. Don't repeat the cards or the cheat sheet.\\n\\nEach card has a question,\
+      \ an answer and a detail:\\n- question: ONE focused question with ONE thing\
+      \ to recall. Never join two asks with \\\"and\\\" (\\\"What does X give you,\
+      \ and what can you lose?\\\" is two cards, or pick one). Ask only what has a\
+      \ short answer. Ask for a list only when the list itself is the idea, and never\
+      \ for more than four items; then say how many in the question (\\\"What are\
+      \ the three main benefits of X?\\\") so the learner knows how many to recall,\
+      \ and keep that number matching the answer when either changes.\\n- answer:\
+      \ the one thing to recall, in as few words as carry it: a phrase, not a sentence.\
+      \ Aim for 2-8 words, never more than 15. The learner is graded only on this,\
+      \ so it is what someone who knows the material would say off the top of their\
+      \ head. When two things are both essential, name both briefly (\\\"Supply and\
+      \ demand\\\"). A number card's answer is the rough figure with its unit.\\n-\
+      \ detail: 0-3 short bullet lines, each under 12 words (up to 5 if the owner\
+      \ asks for more detail). Shown after the learner answers, never graded. Each\
+      \ line must help explain the answer (the why or how behind it, or a contrast\
+      \ that makes it click); a further fact about the subject, however true, is not\
+      \ a reason for a line. No padding and no redundancy: never a line that restates\
+      \ the answer, is implied by it or repeats another line; that is trivia from\
+      \ this one source (who said it, when, a passing example or anecdote) rather\
+      \ than a lasting fact about the subject; or that is a side remark that doesn't\
+      \ help recall. So a plain fact or a number usually needs none and most whys\
+      \ need one; use two or three only when the explanation really has that many\
+      \ steps (A happens, so B, so C) or named parts (the three phases of a cycle).\
+      \ When in doubt, use fewer.\\n\\nToday is Monday 14 December 2026 (UTC).\\n\\\
+      nThis chat is about one item in the owner's library, described below. Searches\
+      \ rank its passages first; answer about it unless the owner clearly asks about\
+      \ something else.\\n<about>\\nA review card (card id c4a1d2e3-f405-4617-8a9b-0c1d2e3f4a5b)\\\
+      nQuestion: What do low fees do over decades?\\nAnswer: They compound into large\
+      \ differences.\\n- A fee comes off every year, so its cost grows like interest\\\
+      nIt came from: How index funds work\\nThe owner is here to change or understand\
+      \ this card. To change it, read it with read_item and then propose_card_edit;\
+      \ you already have its id, so there is no need for find_cards to find it. To\
+      \ check whether the owner already has a card like it, call find_cards with like_card_id\
+      \ set to its id.\\n</about>\",\"tools\":[{\"name\":\"search_library\",\"description\"\
+      :\"Search the owner's saved library: article and newsletter text, podcast and\
+      \ video transcripts, Archie's summaries and primers of them, topic primers,\
+      \ and the owner's own takes. Call this first for any question the owner's reading\
+      \ could bear on. Returns up to 8 passages to cite. For a question about a time\
+      \ (\\\"yesterday\\\", \\\"this week\\\", \\\"on Tuesday\\\"), also pass day\
+      \ bounds so only items from those days come back: saved_* for when the owner\
+      \ saved or got it (\\\"what did I save this week\\\", \\\"yesterday's newsletters\\\
+      \"), published_* for when it came out (\\\"articles published this year\\\"\
+      ). For newsletters the two are the same day.\",\"input_schema\":{\"type\":\"\
+      object\",\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"What\
+      \ to look for, in a few words.\"},\"saved_after\":{\"type\":\"string\",\"format\"\
+      :\"date\",\"description\":\"Only items the owner saved or got on or after this\
+      \ day. YYYY-MM-DD, in the owner's time zone.\"},\"saved_before\":{\"type\":\"\
+      string\",\"format\":\"date\",\"description\":\"Only items the owner saved or\
+      \ got on or before this day. YYYY-MM-DD, in the owner's time zone.\"},\"published_after\"\
+      :{\"type\":\"string\",\"format\":\"date\",\"description\":\"Only items that\
+      \ came out on or after this day. YYYY-MM-DD, in the owner's time zone.\"},\"\
+      published_before\":{\"type\":\"string\",\"format\":\"date\",\"description\"\
+      :\"Only items that came out on or before this day. YYYY-MM-DD, in the owner's\
+      \ time zone.\"}},\"required\":[\"query\"],\"additionalProperties\":false},\"\
+      strict\":true,\"eager_input_streaming\":true},{\"type\":\"web_search_20260209\"\
+      ,\"name\":\"web_search\",\"max_uses\":3,\"allowed_callers\":[\"direct\"]},{\"\
+      name\":\"read_item\",\"description\":\"Read the exact current content of something\
+      \ the owner can edit: a source's summary or primer (id: the source id), a topic\
+      \ primer (id: a topic primer id or the topic id), one of the owner's takes (id:\
+      \ the take id) or a review card (id: the card id). Call it before proposing\
+      \ an edit and copy text from it exactly. `pending` is an edit you already proposed\
+      \ in this chat, against this version, that the owner hasn't applied: build on\
+      \ it.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"kind\":{\"type\"\
+      :\"string\",\"enum\":[\"summary\",\"primer\",\"topic_primer\",\"take\",\"card\"\
+      ]},\"id\":{\"type\":\"string\"}},\"required\":[\"kind\",\"id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"find_cards\",\"description\":\"Find the\
+      \ owner's review cards across every source, take and topic, by meaning and by\
+      \ words (query), by the item they came from (item), cards like one of theirs\
+      \ (like_card_id: a card id; the card itself is left out), or a mix; give at\
+      \ least one. Returns up to 10 cards, closest first, each with its id, where\
+      \ it came from (`from`, null if from nowhere in particular), how many times\
+      \ the owner reviewed it and when last.\",\"input_schema\":{\"type\":\"object\"\
+      ,\"properties\":{\"query\":{\"type\":\"string\",\"description\":\"What to look\
+      \ for, in words or a short description; empty to list an item's cards.\"},\"\
+      item\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"kind\":{\"type\":\"\
+      string\",\"enum\":[\"source\",\"topic_primer\",\"take\"]},\"id\":{\"type\":\"\
+      string\"}},\"required\":[\"kind\",\"id\"],\"additionalProperties\":false},{\"\
+      type\":\"null\"}]},\"like_card_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\"\
+      :\"null\"}]}},\"required\":[\"query\",\"item\",\"like_card_id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"propose_summary_edit\",\"description\"\
+      :\"Propose a new version of a source's summary: the whole summary as it should\
+      \ read, with everything the owner didn't ask to change copied exactly, timestamps\
+      \ included. The owner sees a diff and taps Apply; nothing changes before that.\"\
+      ,\"input_schema\":{\"type\":\"object\",\"properties\":{\"source_id\":{\"type\"\
+      :\"string\"},\"description\":{\"type\":\"string\",\"description\":\"One short\
+      \ line telling the owner what changes.\"},\"gist\":{\"type\":\"string\"},\"\
+      key_ideas\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"timestamp\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"idea\"\
+      :{\"type\":\"string\"}},\"required\":[\"timestamp\",\"idea\"],\"additionalProperties\"\
+      :false}},\"numbers\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"timestamp\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"fact\"\
+      :{\"type\":\"string\"}},\"required\":[\"timestamp\",\"fact\"],\"additionalProperties\"\
+      :false}}},\"required\":[\"source_id\",\"description\",\"gist\",\"key_ideas\"\
+      ,\"numbers\"],\"additionalProperties\":false},\"strict\":true},{\"name\":\"\
+      propose_text_edit\",\"description\":\"Propose an edit to a source's primer (id:\
+      \ the source id), a topic primer or one of the owner's takes, as find-and-replace\
+      \ pairs over its current markdown from read_item. Each find must be copied exactly\
+      \ and appear exactly once; an empty replace deletes it. The owner sees a diff\
+      \ and taps Apply; nothing changes before that.\",\"input_schema\":{\"type\"\
+      :\"object\",\"properties\":{\"kind\":{\"type\":\"string\",\"enum\":[\"primer\"\
+      ,\"topic_primer\",\"take\"]},\"id\":{\"type\":\"string\"},\"description\":{\"\
+      type\":\"string\",\"description\":\"One short line telling the owner what changes.\"\
+      },\"replacements\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\"\
+      :{\"find\":{\"type\":\"string\"},\"replace\":{\"type\":\"string\"}},\"required\"\
+      :[\"find\",\"replace\"],\"additionalProperties\":false}}},\"required\":[\"kind\"\
+      ,\"id\",\"description\",\"replacements\"],\"additionalProperties\":false},\"\
+      strict\":true},{\"name\":\"propose_card_edit\",\"description\":\"Propose a new\
+      \ question, short answer and detail for one of the owner's review cards (find\
+      \ it with find_cards). detail: the lines shown after the answer, one per item\
+      \ (read_item gives them joined by newlines); copy them when the owner didn't\
+      \ ask to change them, and an empty list for none. The card keeps its review\
+      \ schedule. The owner sees a diff and taps Apply; nothing changes before that.\"\
+      ,\"input_schema\":{\"type\":\"object\",\"properties\":{\"card_id\":{\"type\"\
+      :\"string\"},\"description\":{\"type\":\"string\",\"description\":\"One short\
+      \ line telling the owner what changes.\"},\"question\":{\"type\":\"string\"\
+      },\"answer\":{\"type\":\"string\"},\"detail\":{\"type\":\"array\",\"items\"\
+      :{\"type\":\"string\"}}},\"required\":[\"card_id\",\"description\",\"question\"\
+      ,\"answer\",\"detail\"],\"additionalProperties\":false},\"strict\":true},{\"\
+      name\":\"propose_card_removal\",\"description\":\"Propose removing one of the\
+      \ owner's review cards that repeats another of theirs. keep_card_id: the card\
+      \ it repeats, which stays (null if none). The owner sees the card and taps Remove,\
+      \ and can undo it; nothing changes before that.\",\"input_schema\":{\"type\"\
+      :\"object\",\"properties\":{\"card_id\":{\"type\":\"string\"},\"description\"\
+      :{\"type\":\"string\",\"description\":\"One short line telling the owner what\
+      \ changes.\"},\"keep_card_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"\
+      null\"}]}},\"required\":[\"card_id\",\"description\",\"keep_card_id\"],\"additionalProperties\"\
+      :false},\"strict\":true},{\"name\":\"propose_cards\",\"description\":\"Propose\
+      \ review cards and a cheat sheet from this chat, when the owner asks for cards.\
+      \ The owner sees them with Keep ticks and taps Save; nothing is saved before\
+      \ that. title: a short name for the cheat sheet (at most 120 characters). cheat_sheet:\
+      \ markdown, at most 20000 characters, or empty in a chat about a note. cards:\
+      \ 1 to 10, each a question (at most 500 characters), its short answer (at most\
+      \ 2000) and its detail lines (may be empty). To change a proposal, call this\
+      \ again with the whole new set.\",\"input_schema\":{\"type\":\"object\",\"properties\"\
+      :{\"title\":{\"type\":\"string\"},\"cheat_sheet\":{\"type\":\"string\"},\"cards\"\
+      :{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"kind\"\
+      :{\"type\":\"string\",\"enum\":[\"concept\",\"mechanism\",\"number\",\"foundation\"\
+      ]},\"question\":{\"type\":\"string\"},\"answer\":{\"type\":\"string\"},\"detail\"\
+      :{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"kind\"\
+      ,\"question\",\"answer\",\"detail\"],\"additionalProperties\":false}}},\"required\"\
+      :[\"title\",\"cheat_sheet\",\"cards\"],\"additionalProperties\":false},\"strict\"\
+      :true}],\"thinking\":{\"type\":\"between_tools\"},\"tool_choice\":{\"type\"\
+      :\"auto\"},\"stream\":true}"
+    headers:
+      accept:
+      - application/json
+      accept-encoding:
+      - gzip, deflate, zstd
+      anthropic-version:
+      - '2026-10-21'
+      connection:
+      - keep-alive
+      content-length:
+      - '21104'
+      content-type:
+      - application/json
+      host:
+      - api.anthropic.com
+      user-agent:
+      - Anthropic/Python 2.4.0
+      x-stainless-arch:
+      - arm64
+      x-stainless-async:
+      - 'false'
+      x-stainless-helper-method:
+      - stream
+      x-stainless-lang:
+      - python
+      x-stainless-os:
+      - MacOS
+      x-stainless-package-version:
+      - 2.4.0
+      x-stainless-read-timeout:
+      - '120'
+      x-stainless-retry-count:
+      - '0'
+      x-stainless-runtime:
+      - CPython
+      x-stainless-runtime-version:
+      - 3.15.2
+      x-stainless-stream-helper:
+      - messages
+      x-stainless-timeout:
+      - NOT_GIVEN
+    method: POST
+    uri: https://api.anthropic.com/v1/messages
+  response:
+    body:
+      string: 'event: message_start
+
+        data: {"type":"message_start","message":{"model":"claude-sonnet-5-5","id":"msg_011ChzviSP55rNwHCYTyt1Vs","type":"message","role":"assistant","content":[],"container":null,"stop_reason":null,"stop_sequence":null,"stop_details":null,"usage":{"input_tokens":2,"cache_creation_input_tokens":383,"cache_read_input_tokens":9104,"cache_creation":{"ephemeral_5m_input_tokens":383,"ephemeral_1h_input_tokens":0},"output_tokens":42,"service_tier":"standard","inference_geo":"global","speed":"standard"},"diagnostics":null}    }
+
+
+        event: content_block_start
+
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}               }
+
+
+        event: ping
+
+        data: {"type": "ping"}
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"I''ve
+        proposed removing this"}            }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        card, and n"}  }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"othing
+        changes until you tap"}          }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        Remove. The kept card"}     }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        covers the same idea and"}           }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        has the"}     }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        review"}      }
+
+
+        event: content_block_delta
+
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"
+        history."}   }
+
+
+        event: content_block_stop
+
+        data: {"type":"content_block_stop","index":0              }
+
+
+        event: message_delta
+
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null,"stop_details":null,"container":null},"usage":{"input_tokens":2,"cache_creation_input_tokens":383,"cache_read_input_tokens":9104,"output_tokens":42,"output_tokens_details":{"thinking_tokens":0}}           }
+
+
+        event: message_stop
+
+        data: {"type":"message_stop"  }
+
+
+        '
+    headers:
+      accept-encoding:
+      - gzip, identity
+      anthropic-ratelimit-input-tokens-limit:
+      - '10000000'
+      anthropic-ratelimit-input-tokens-remaining:
+      - '9995000'
+      anthropic-ratelimit-input-tokens-reset:
+      - '2026-12-14T03:42:36Z'
+      anthropic-ratelimit-output-tokens-limit:
+      - '2000000'
+      anthropic-ratelimit-output-tokens-remaining:
+      - '2000000'
+      anthropic-ratelimit-output-tokens-reset:
+      - '2026-12-14T03:42:36Z'
+      anthropic-ratelimit-requests-limit:
+      - '13000'
+      anthropic-ratelimit-requests-remaining:
+      - '12999'
+      anthropic-ratelimit-requests-reset:
+      - '2026-12-14T03:42:36Z'
+      anthropic-ratelimit-tokens-limit:
+      - '12000000'
+      anthropic-ratelimit-tokens-remaining:
+      - '11995000'
+      anthropic-ratelimit-tokens-reset:
+      - '2026-12-14T03:42:36Z'
+      cache-control:
+      - no-cache
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a69a3314baea9a31-ORD
+      connection:
+      - keep-alive
+      content-length:
+      - '2274'
+      content-security-policy:
+      - default-src 'none'; frame-ancestors 'none'
+      content-type:
+      - text/event-stream; charset=utf-8
+      date:
+      - Mon, 14 Dec 2026 03:42:36 GMT
+      server:
+      - cloudflare
+      server-timing:
+      - x-originResponse;dur=150
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      traceresponse:
+      - 00-5af2aa6c3734b6e5ffbcc996800aab43-65692e055e631cc2-01
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept-Encoding
+      x-robots-tag:
+      - none
+    status:
+      code: 200
+      message: OK
+version: 1

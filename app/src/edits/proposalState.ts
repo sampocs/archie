@@ -6,6 +6,7 @@ export const KICKERS: Record<EditTargetKind, string> = {
   topic_primer: "Edit · Topic primer",
   take: "Edit · Take",
   card: "Edit · Card",
+  card_removal: "Remove card",
 };
 
 export const STATUS_LINES: Record<Exclude<EditStatus, "proposed">, string> = {
@@ -16,8 +17,22 @@ export const STATUS_LINES: Record<Exclude<EditStatus, "proposed">, string> = {
   superseded: "Replaced by a newer suggestion",
 };
 
+/** A removal reads differently from an edit: it was removed, not applied, and "stale" means the card is already gone. */
+export const REMOVAL_STATUS_LINES: Record<Exclude<EditStatus, "proposed">, string> = {
+  ...STATUS_LINES,
+  applied: "Removed",
+  stale: "Already removed",
+};
+
 export const NETWORK_FAILED = "Couldn't reach Archie. Try again.";
-export const UNDO_CONFLICT = "This was changed since. Use Earlier versions to go back.";
+const UNDO_CONFLICT = "This was changed since. Use Earlier versions to go back.";
+// A removal has no earlier versions; its Undo is refused when the card is already back or where it came from changed.
+const REMOVAL_UNDO_CONFLICT = "This card can't come back: it's already back, or where it came from changed.";
+
+/** What to tell the owner when Undo is refused with a conflict. */
+export function undoConflictMessage(targetKind: EditTargetKind): string {
+  return targetKind === "card_removal" ? REMOVAL_UNDO_CONFLICT : UNDO_CONFLICT;
+}
 
 /**
  * The status the card shows. A proposal whose target this phone already holds at a newer version can't apply, so it
@@ -37,8 +52,13 @@ export function shownStatus(
   return currentVersion > proposal.baseVersion ? "stale" : "proposed";
 }
 
-/** Where tapping a proposal's title goes: the item's own page, or the card in Review. */
-export function targetHref(kind: EditTargetKind, id: string): string {
+/** The line shown for a proposal that is no longer open. */
+export function statusLine(kind: EditTargetKind, status: Exclude<EditStatus, "proposed">): string {
+  return (kind === "card_removal" ? REMOVAL_STATUS_LINES : STATUS_LINES)[status];
+}
+
+/** Where tapping a proposal's title goes: the item's own page, or the card in Review; null for a removal (nothing to open). */
+export function targetHref(kind: EditTargetKind, id: string): string | null {
   switch (kind) {
     case "summary":
       return `/source/${id}`;
@@ -50,5 +70,7 @@ export function targetHref(kind: EditTargetKind, id: string): string {
       return `/take/${id}`;
     case "card":
       return `/review/session?mode=card&id=${id}`;
+    case "card_removal":
+      return null;
   }
 }

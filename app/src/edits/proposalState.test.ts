@@ -1,4 +1,4 @@
-import { shownStatus, targetHref } from "./proposalState";
+import { KICKERS, shownStatus, statusLine, targetHref, undoConflictMessage } from "./proposalState";
 
 describe("shownStatus", () => {
   it("shows a proposal as stale once this phone's copy of the target moved past its base version", () => {
@@ -29,4 +29,28 @@ it("opens each kind's own page", () => {
     "/take/x",
     "/review/session?mode=card&id=x",
   ]);
+});
+
+it("has no page to open for a card removal", () => {
+  expect(targetHref("card_removal", "c1")).toBeNull();
+});
+
+it("words a removal's ending as removed, not applied, and a stale one as already removed", () => {
+  expect(statusLine("card_removal", "applied")).toBe("Removed");
+  expect(statusLine("card_removal", "stale")).toBe("Already removed");
+  expect(statusLine("card_removal", "undone")).toBe("Undone");
+  expect(statusLine("card", "applied")).toBe("Applied");
+  expect(statusLine("card", "stale")).toBe("Changed since you asked. Ask again to redo it.");
+});
+
+it("titles a removal 'Remove card', apart from a card edit's kicker", () => {
+  expect(KICKERS.card_removal).toBe("Remove card");
+  expect(KICKERS.card).toBe("Edit · Card");
+});
+
+it("words a refused Undo of a removal without pointing at Earlier versions, which removals don't have", () => {
+  expect(undoConflictMessage("card_removal")).toBe(
+    "This card can't come back: it's already back, or where it came from changed.",
+  );
+  expect(undoConflictMessage("card")).toContain("Earlier versions");
 });

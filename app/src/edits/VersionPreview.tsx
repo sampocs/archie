@@ -6,10 +6,10 @@ import { useTheme } from "@/theme/useTheme";
 import { Markdown } from "@/ui/Markdown";
 
 import { summaryAsMarkdown, type CardShape, type EditContent, type MarkdownShape, type SummaryShape } from "./content";
-import type { EditTargetKind } from "./types";
+import type { VersionTargetKind } from "./types";
 
 /** One version's content, read-only: a summary as its sections, markdown rendered, a card's question, answer and detail. */
-export function VersionPreview({ kind, content }: { kind: EditTargetKind; content: EditContent | null }) {
+export function VersionPreview({ kind, content }: { kind: VersionTargetKind; content: EditContent | null }) {
   const theme = useTheme();
   if (content === null) return <Text tone="ink3">This version can't be shown.</Text>;
   if (kind === "card") {

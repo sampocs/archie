@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import type { PulledEditProposal } from "@/sync/engine";
 
-import { proposalValues, type EditTargetKind } from "./types";
+import { proposalValues, type VersionTargetKind } from "./types";
 
 export type EditAction = "apply" | "undo" | "discard";
 
@@ -27,7 +27,7 @@ export async function sendEditAction(input: {
 
 /** Saves an earlier version again as the newest; returns the new current version number. */
 export async function restoreVersion(input: {
-  targetKind: EditTargetKind;
+  targetKind: VersionTargetKind;
   targetId: string;
   version: number;
   sessionKey: string;

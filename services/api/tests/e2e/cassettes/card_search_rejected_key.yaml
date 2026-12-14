@@ -1,0 +1,67 @@
+interactions:
+- request:
+    body: '{"model":"text-embedding-3-small","input":["fees","What do low fees do
+      over decades?\nThey compound into large differences.","What rate does the Fed
+      set for overnight loans between banks?\nThe federal funds rate.","Which enzyme
+      in saliva starts breaking down starch?\nAmylase.","Why do small yearly costs
+      matter so much to a long-term investor?\nCharges snowball, eating a big share
+      of returns."]}'
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      content-length:
+      - '397'
+      content-type:
+      - application/json
+      host:
+      - api.openai.com
+      user-agent:
+      - python-httpx/0.28.1
+    method: POST
+    uri: https://api.openai.com/v1/embeddings
+  response:
+    body:
+      string: "{\n  \"error\": {\n    \"message\": \"Incorrect API key provided: sk-not-a*****-key.\
+        \ You can find your API key at https://platform.openai.com/account/api-keys.\"\
+        ,\n    \"type\": \"invalid_request_error\",\n    \"code\": \"invalid_api_key\"\
+        ,\n    \"param\": null\n  },\n  \"status\": 401\n}"
+    headers:
+      access-control-expose-headers:
+      - CF-Ray
+      - CF-Ray
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-cache-status:
+      - DYNAMIC
+      cf-ray:
+      - a69a3009c8b3eae4-ORD
+      connection:
+      - keep-alive
+      content-length:
+      - '263'
+      content-type:
+      - text/plain
+      date:
+      - Mon, 14 Dec 2026 03:40:31 GMT
+      server:
+      - cloudflare
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      x-content-type-options:
+      - nosniff
+      x-error-json:
+      - ewogICJlcnJvciI6IHsKICAgICJtZXNzYWdlIjogIkluY29ycmVjdCBBUEkga2V5IHByb3ZpZGVkOiBzay1ub3QtYSoqKioqLWtleS4gWW91IGNhbiBmaW5kIHlvdXIgQVBJIGtleSBhdCBodHRwczovL3BsYXRmb3JtLm9wZW5haS5jb20vYWNjb3VudC9hcGkta2V5cy4iLAogICAgInR5cGUiOiAiaW52YWxpZF9yZXF1ZXN0X2Vycm9yIiwKICAgICJjb2RlIjogImludmFsaWRfYXBpX2tleSIsCiAgICAicGFyYW0iOiBudWxsCiAgfSwKICAic3RhdHVzIjogNDAxCn0=
+      x-openai-authorization-error:
+      - '401'
+      x-openai-ide-error-code:
+      - invalid_api_key
+      x-openai-internal-caller:
+      - unknown_through_ide
+    status:
+      code: 401
+      message: Unauthorized
+version: 1

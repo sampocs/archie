@@ -207,15 +207,19 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
             failed={pending.live.failed}
             onRetry={() => send(pending.text, pending.webSearch)}
           >
-            {pending.live.proposals.map((wire) => (
-              <EditProposalCard
-                key={wire.id}
-                proposal={viewOfWire(wire)}
-                ready={pending.live.messageId !== null}
-                online={online}
-                onToast={onToast}
-              />
-            ))}
+            {pending.live.proposals.map((wire) => {
+              const view = viewOfWire(wire);
+              if (view === null) return null;
+              return (
+                <EditProposalCard
+                  key={wire.id}
+                  proposal={view}
+                  ready={pending.live.messageId !== null}
+                  online={online}
+                  onToast={onToast}
+                />
+              );
+            })}
             {pending.live.cardSets.map((wire) => {
               const view = viewOfCardSetWire(wire);
               return (

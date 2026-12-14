@@ -1,7 +1,9 @@
 import type * as schema from "@/db/schema";
 import type { PulledCardVersion, PulledEditProposal } from "@/sync/engine";
 
-export type EditTargetKind = "summary" | "primer" | "topic_primer" | "take" | "card";
+export type EditTargetKind = "summary" | "primer" | "topic_primer" | "take" | "card" | "card_removal";
+/** The kinds that keep versions (a removal proposal retires a card, it has no history of its own). */
+export type VersionTargetKind = Exclude<EditTargetKind, "card_removal">;
 export type EditStatus = "proposed" | "applied" | "undone" | "discarded" | "stale" | "superseded";
 export type VersionOrigin = "archie" | "owner" | "chat_edit" | "care" | "restore";
 
@@ -35,7 +37,7 @@ export type ProposalView = {
   appliedVersion: number | null;
 };
 
-const TARGET_KINDS = new Set<string>(["summary", "primer", "topic_primer", "take", "card"]);
+const TARGET_KINDS = new Set<string>(["summary", "primer", "topic_primer", "take", "card", "card_removal"]);
 const STATUSES = new Set<string>(["proposed", "applied", "undone", "discarded", "stale", "superseded"]);
 
 export function isTargetKind(value: string): value is EditTargetKind {
@@ -59,7 +61,9 @@ export function viewOfRow(row: EditProposalRow): ProposalView | null {
   };
 }
 
-export function viewOfWire(wire: EditProposalWire): ProposalView {
+/** A just-streamed proposal; a wire of an unknown kind (a newer server) reads as null. */
+export function viewOfWire(wire: EditProposalWire): ProposalView | null {
+  if (!isTargetKind(wire.target_kind)) return null;
   return {
     id: wire.id,
     targetKind: wire.target_kind,

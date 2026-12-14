@@ -1,14 +1,17 @@
-"""Ask's editing tools end to end: recorded answers that propose a summary edit and a card edit, plus the tools'
-validation and supersede rules on seeded rows (no model).
+"""Ask's editing tools end to end: recorded answers that propose a summary edit, a card edit and a redundant card's
+removal, plus the tools' validation and supersede rules on seeded rows (no model).
 
 Anthropic is replayed from recorded real responses, round by round (`allow_playback_repeats=False`). Re-record a
 cassette by deleting it and running `uv run pytest services/api/tests/e2e/test_ask_edit_e2e.py --record-mode=once -m
-postgres` with TEST_DATABASE_URL set (a few cents of Sonnet 5.5; needs ANTHROPIC_API_KEY).
+postgres` with TEST_DATABASE_URL set (a few cents of Sonnet 5.5; needs ANTHROPIC_API_KEY, and OPENAI_API_KEY for the
+removal's card search).
 """
 
 from __future__ import annotations
 
+import datetime
 import json
+import os
 import pathlib
 import uuid
 from typing import Any
@@ -19,6 +22,7 @@ import sqlalchemy
 import sqlalchemy.orm
 from archie_api.ask import edit_tools
 from archie_db import changes, models, pipeline, session, versions
+from archie_shared import config
 from archie_testing import recording
 from archie_testing.harness import LiveStack
 
@@ -41,6 +45,12 @@ FEES_DETAIL = "A fee comes off every year, so its cost grows like interest"
 # Fixed ids: the recorded tool calls name them, so a replay must seed the same ones (every test empties the tables).
 SOURCE_ID = uuid.UUID("5f0c2a4e-1d3b-4c6a-9e8f-0a1b2c3d4e5f")
 CARD_ID = uuid.UUID("c4a1d2e3-f405-4617-8a9b-0c1d2e3f4a5b")
+BASICS_ID = uuid.UUID("0b7d3c1e-2a4f-4e6b-8c9d-1e2f3a4b5c6d")
+TWIN_ID = uuid.UUID("7e9f1a2b-3c4d-4e5f-9a6b-7c8d9e0f1a2b")
+# The fees card's twin from another source, in other words, reviewed more often: the one to keep.
+TWIN_QUESTION = "Why do small yearly costs matter so much to a long-term investor?"
+TWIN_ANSWER = "Charges snowball, eating a big share of returns."
+TWIN_REVIEWS = 5
 
 
 @pytest.fixture(autouse=True)
@@ -111,6 +121,32 @@ def _seed_source(live_stack: LiveStack, *, user_id: int) -> tuple[uuid.UUID, uui
         ids = (source.id, card.id)
     engine.dispose()
     return ids
+
+
+def _seed_twin(live_stack: LiveStack, *, user_id: int) -> None:
+    """The fees card's reworded twin, from an "Investing basics" article, reviewed `TWIN_REVIEWS` times."""
+    engine = session.engine_for(live_stack.database_url)
+    with sqlalchemy.orm.Session(engine) as db:
+        changes.lock_user_writes(db, user_id)
+        url = "https://example.com/investing-basics"
+        db.add(
+            models.Source(
+                id=BASICS_ID, user_id=user_id, url=url, normalized_url=url, title="Investing basics",
+                kind=models.SourceKind.ARTICLE.value, state=models.SourceState.CONSUMED.value,
+                intent=models.SourceIntent.FINISHED.value, change_seq=changes.next_change_seq(),
+            )
+        )  # fmt: skip
+        db.flush()
+        db.add(
+            models.Card(
+                id=TWIN_ID, user_id=user_id, source_id=BASICS_ID, kind=models.CardKind.MECHANISM.value,
+                question=TWIN_QUESTION, answer=TWIN_ANSWER, fsrs_state=models.FsrsState.REVIEW.value,
+                reps=TWIN_REVIEWS, last_review_at=datetime.datetime(2026, 12, 1, tzinfo=datetime.UTC),
+                change_seq=changes.next_change_seq(),
+            )
+        )  # fmt: skip
+        db.commit()
+    engine.dispose()
 
 
 def _seed_chat(live_stack: LiveStack, *, user_id: int) -> tuple[uuid.UUID, uuid.UUID]:
@@ -416,3 +452,111 @@ def test_a_chat_about_a_card_proposes_an_edit_to_that_card_and_applying_it_rewri
         "card",
         str(card_id),
     )
+
+
+def test_a_card_removal_names_a_live_owned_card_and_another_to_keep_and_supersedes_only_removals(
+    live_stack: LiveStack,
+) -> None:
+    """propose_card_removal refuses an unknown or someone else's card, the card itself as the one to keep, and an
+    unknown card to keep; a valid one carries the card as `before` and `{}` as `after`. Stored with an edit of the same
+    card, neither supersedes the other; a second removal supersedes the first. read_item can't read a removal."""
+    authed = live_stack.authed(live_stack.sign_in(is_whitelisted=True))
+    user_id = _user_id(authed)
+    _, card_id = _seed_source(live_stack, user_id=user_id)
+    _seed_twin(live_stack, user_id=user_id)
+    conversation_id, message_id = _seed_chat(live_stack, user_id=user_id)
+    engine = session.engine_for(live_stack.database_url)
+    context = edit_tools.ToolContext(user_id=user_id, conversation_id=conversation_id)
+
+    def remove(card: uuid.UUID, keep: uuid.UUID | None, *, as_user: edit_tools.ToolContext = context) -> Any:
+        return edit_tools.run(
+            engine, context=as_user, tool_use_id="t", name=edit_tools.PROPOSE_CARD_REMOVAL,
+            tool_input={
+                "card_id": str(card), "description": "Repeats the costs card", "keep_card_id": keep and str(keep)
+            },
+        )  # fmt: skip
+
+    stranger = edit_tools.ToolContext(user_id=user_id + 1000, conversation_id=uuid.uuid4())
+    refusals = {
+        "that the owner can remove": [remove(uuid.uuid4(), None), remove(card_id, TWIN_ID, as_user=stranger)],
+        "keep_card_id is the card being removed": [remove(card_id, card_id)],
+        "among the owner's cards to keep": [remove(card_id, uuid.uuid4())],
+    }
+    for message, outcomes in refusals.items():
+        assert all(outcome.result["is_error"] and message in outcome.result["content"] for outcome in outcomes)
+
+    valid = remove(card_id, TWIN_ID)
+    assert json.loads(valid.result["content"])["status"] == edit_tools.REMOVAL_PROPOSED
+    assert "Remove and Discard" in edit_tools.REMOVAL_PROPOSED
+    first = valid.proposal
+    assert first is not None
+    assert first.to_event() | {"id": None} == {
+        "id": None, "target_kind": "card_removal", "target_id": str(card_id), "title": FEES_QUESTION,
+        "description": "Repeats the costs card", "base_version": 1,
+        "before": {"question": FEES_QUESTION, "answer": FEES_ANSWER, "detail": FEES_DETAIL}, "after": {},
+        "status": "proposed",
+    }  # fmt: skip
+    edit = edit_tools.run(
+        engine, context=context, tool_use_id="e", name=edit_tools.PROPOSE_CARD_EDIT,
+        tool_input={
+            "card_id": str(card_id), "description": "Longer", "question": FEES_QUESTION, "answer": "They compound.",
+            "detail": [],
+        },
+    ).proposal  # fmt: skip
+    second = remove(card_id, None).proposal
+    assert edit is not None and second is not None
+    with sqlalchemy.orm.Session(engine) as db:
+        changes.lock_user_writes(db, user_id)
+        edit_tools.save_proposals(
+            db, user_id=user_id, conversation_id=conversation_id, message_id=message_id, proposals=[first, edit]
+        )
+        edit_tools.save_proposals(
+            db, user_id=user_id, conversation_id=conversation_id, message_id=message_id, proposals=[second]
+        )
+        db.commit()
+
+    statuses = {row["id"]: row["status"] for row in _rows(authed)["edit_proposals"]}
+    assert statuses == {str(first.id): "superseded", str(edit.id): "proposed", str(second.id): "proposed"}
+    read = edit_tools.run(
+        engine, context=context, tool_use_id="r", name=edit_tools.READ_ITEM,
+        tool_input={"kind": "card_removal", "id": str(card_id)},
+    )  # fmt: skip
+    assert read.result["is_error"] and read.result["content"].startswith("Invalid input: kind:")
+    engine.dispose()
+
+
+def test_asking_whether_a_card_is_redundant_finds_its_twin_and_proposes_removing_the_less_reviewed_one(
+    live_stack: LiveStack, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """In a chat about the fees card: find_cards (its embeddings made on the way) then propose_card_removal of the fees
+    card, keeping its more-reviewed twin; Apply retires it."""
+    recording.use_recording_api_key(
+        request, monkeypatch, env_names=(config.ANTHROPIC_API_KEY_ENV, config.OPENAI_API_KEY_ENV)
+    )
+    assert os.environ[config.OPENAI_API_KEY_ENV]
+    authed = live_stack.authed(live_stack.sign_in(is_whitelisted=True))
+    user_id = _user_id(authed)
+    _, card_id = _seed_source(live_stack, user_id=user_id)
+    _seed_twin(live_stack, user_id=user_id)
+
+    with _replay(request, "ask_redundant_card"):
+        events = _ask(
+            authed,
+            str(uuid.uuid4()),
+            "This card seems redundant with one I already have.",
+            about={"kind": "card", "id": str(card_id)},
+        )
+
+    assert events[-1][0] == "done"
+    [removal] = [data for name, data in events if name == "edit"]
+    assert (removal["target_kind"], removal["target_id"], removal["after"]) == ("card_removal", str(card_id), {})
+    assert removal["before"] == {"question": FEES_QUESTION, "answer": FEES_ANSWER, "detail": FEES_DETAIL}
+    engine = session.engine_for(live_stack.database_url)
+    with sqlalchemy.orm.Session(engine) as db:
+        embedded = set(db.scalars(sqlalchemy.select(models.CardEmbedding.card_id)))
+    engine.dispose()
+    assert embedded == {card_id, TWIN_ID}
+
+    assert authed.post(f"/ask/edits/{removal['id']}/apply").json()["status"] == "applied"
+    cards = {row["id"]: row["deleted_at"] for row in _rows(authed)["cards"]}
+    assert cards[str(card_id)] is not None and cards[str(TWIN_ID)] is None

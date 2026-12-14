@@ -13,13 +13,13 @@ import { haptic } from "@/ui/haptics";
 import { useNow } from "@/ui/useNow";
 
 import { isConflict, restoreVersion } from "./api";
-import type { EditTargetKind } from "./types";
+import type { VersionTargetKind } from "./types";
 import { useTargetVersions } from "./useTargetVersions";
 import { VersionPreview } from "./VersionPreview";
 import { sheetTitle, versionRowDetail, versionRowTitle } from "./versionRows";
 
 type VersionsSheetProps = {
-  target: { kind: EditTargetKind; id: string } | null;
+  target: { kind: VersionTargetKind; id: string } | null;
   visible: boolean;
   onClose: () => void;
   // Called with the version that was copied; the page shows "Restored version N".

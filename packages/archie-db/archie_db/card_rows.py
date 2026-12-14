@@ -1,5 +1,5 @@
-"""Card rows shared by the API and the worker: ownership, a card's stored detail, retiring cards, the user's card
-preferences.
+"""Card rows shared by the API and the worker: ownership, where a card came from, a card's stored detail, retiring
+and restoring cards, the user's card preferences.
 
 Every function that writes expects the caller to hold `changes.lock_user_writes` for the user.
 """
@@ -38,6 +38,54 @@ def owned_live_card(db: sqlalchemy.orm.Session, *, user_id: int, card_id: uuid.U
     return card
 
 
+def origin_title(db: sqlalchemy.orm.Session, *, card: models.Card) -> str | None:
+    """The title of the source, take or topic a card came from; None when it has no such origin (a chat's)."""
+    if card.source_id is not None:
+        source = db.get_one(models.Source, card.source_id)
+        return source.title or source.url
+    if card.take_id is not None:
+        return db.get_one(models.Take, card.take_id).title
+    if card.topic_primer_id is not None:
+        primer = db.get_one(models.TopicPrimer, card.topic_primer_id)
+        return db.get_one(models.Topic, primer.topic_id).name
+    return None
+
+
+def origin_is_live(db: sqlalchemy.orm.Session, *, card: models.Card) -> bool:
+    """Whether the card's origin still stands, so bringing it back would not resurrect an orphan or a duplicate.
+
+    A source card needs a live source with cards on, and (when it names an artifact) that artifact to still be current
+    (the summary, or the primer for foundation cards), as a re-analysis or a primer rewrite retires the older ones. A
+    card with no artifact (saved from a chat, or an imported book's) stands with its source.
+    A take card needs a live take and to be from its current version (or none); a topic-primer card, its topic's
+    current primer. A card with no origin (a chat's) always stands.
+    """
+    if card.source_id is not None:
+        return _source_card_is_live(db, card=card)
+    if card.take_id is not None:
+        take = db.get_one(models.Take, card.take_id)
+        if take.deleted_at is not None:
+            return False
+        if card.take_version_id is None:
+            return True
+        version = db.get_one(models.TakeVersion, card.take_version_id)
+        return version.version == take.current_version
+    if card.topic_primer_id is not None:
+        return db.get_one(models.TopicPrimer, card.topic_primer_id).is_current
+    return True
+
+
+def _source_card_is_live(db: sqlalchemy.orm.Session, *, card: models.Card) -> bool:
+    source = db.get_one(models.Source, card.source_id)
+    if source.deleted_at is not None or source.cards_off:
+        return False
+    if card.artifact_id is None:
+        return True
+
+    # Whichever artifact wrote the card (the summary, or the primer for foundation cards), a newer version retires it.
+    return db.get_one(models.SourceArtifact, card.artifact_id).is_current
+
+
 def detail_lines(lines: Sequence[str]) -> list[str]:
     """A card's detail lines cleaned as a writer gave them: a newline inside a line becomes a space, blank lines go,
     and only the first `MAX_DETAIL_LINES` are kept."""
@@ -60,6 +108,16 @@ def retire_cards(db: sqlalchemy.orm.Session, *criteria: sqlalchemy.ColumnElement
             updated_at=sqlalchemy.func.now(),
             change_seq=changes.next_change_seq(),
         )
+    )
+
+
+def restore_card(db: sqlalchemy.orm.Session, *, card_id: uuid.UUID) -> None:
+    """Bring a retired card back as it was (FSRS state and reviews kept), with a fresh change position so phones see
+    it again; a live card is left alone."""
+    db.execute(
+        sqlalchemy.update(models.Card)
+        .where(models.Card.id == card_id, models.Card.deleted_at.is_not(None))
+        .values(deleted_at=None, updated_at=sqlalchemy.func.now(), change_seq=changes.next_change_seq())
     )
 
 

@@ -72,15 +72,6 @@ describe("applyGrade", () => {
     expect(Date.parse(after.dueAt!)).toBeLessThan(Date.parse(notDue.dueAt!));
     expect(after.lapses).toBe(notDue.lapses + 1);
   });
-
-  it("only marks a quiz card answered", () => {
-    const quiz = fsrsFieldsOf(cardRow({ kind: "quiz" }));
-
-    expect(applyGrade({ ...quiz, kind: "quiz" }, "missed", NOW, true, new Map())).toEqual({
-      ...quiz,
-      lastReviewAt: NOW.toISOString(),
-    });
-  });
 });
 
 describe("knewItState", () => {

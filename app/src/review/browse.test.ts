@@ -225,7 +225,6 @@ describe("shufflePick and shuffle sessions", () => {
       ...live,
       cardRow({ id: "deleted", deletedAt: dayAt(-1) }),
       cardRow({ id: "unfinished", sourceId: "s9" }),
-      cardRow({ id: "quiz", sourceId: null, briefId: "b1", kind: "quiz", expiresAt: dayAt(3) }),
     ]);
 
     const session = buildSession(data, "shuffle", null, NOW, null, () => 0.999);

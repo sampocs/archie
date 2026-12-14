@@ -35,7 +35,7 @@ import { Toast } from "@/ui/Toast";
 const PROGRESS_BAR_HEIGHT = 3;
 
 /**
- * A review session. `mode`: due | more | ahead | topic | source | take | card | quiz | shuffle | missed (unknown → due);
+ * A review session. `mode`: due | more | ahead | topic | source | take | card | shuffle | missed (unknown → due);
  * `id`: the topic, source, take or card.
  */
 export default function ReviewSessionScreen() {

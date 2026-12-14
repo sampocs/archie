@@ -14,8 +14,6 @@ export const DEFAULT_DAILY_LIMIT = 20;
 export const NEW_CARD_SLOTS = 5;
 export const DAILY_LIMIT_STEPS = [10, 15, 20, 25, 30, 35, 40, 45, 50] as const;
 
-const QUIZ_KIND = "quiz";
-
 // `budget` is what today still has room for; null when there is no cap.
 export type DailyPlan = { today: CardRow[]; waiting: CardRow[]; budget: number | null };
 
@@ -47,13 +45,12 @@ export function moreCards(data: ReviewData, limit: number | null, now: Date): Ca
 }
 
 /**
- * Distinct non-quiz cards reviewed today that were due when reviewed, so a re-graded answer ("I actually knew it") or
- * a missed card seen twice counts once; quiz answers belong to the quiz.
+ * Distinct cards reviewed today that were due when reviewed, so a re-graded answer ("I actually knew it") or
+ * a missed card seen twice counts once.
  */
 export function reviewedDueToday(reviewData: ReviewData, reviews: ReviewLogRow[], now: Date): number {
-  const quizCards = new Set(reviewData.cards.filter((card) => card.kind === QUIZ_KIND).map((card) => card.id));
   const cardIds = reviews
-    .filter((review) => review.wasDue === 1 && sameLocalDay(review.reviewedAt, now) && !quizCards.has(review.cardId))
+    .filter((review) => review.wasDue === 1 && sameLocalDay(review.reviewedAt, now))
     .map((review) => review.cardId);
   return new Set(cardIds).size;
 }

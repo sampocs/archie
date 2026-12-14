@@ -169,6 +169,13 @@
       "when": 1795464647491,
       "tag": "0023_waiting_note_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797217617341,
+      "tag": "0024_worthless_victor_mancha",
+      "breakpoints": true
     }
   ]
 }

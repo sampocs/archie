@@ -54,19 +54,17 @@ describe("dailyPlan", () => {
     expect(plan.waiting).toHaveLength(13);
   });
 
-  it("shrinks the budget by distinct due cards reviewed today, not counting quiz answers or re-grades", () => {
+  it("shrinks the budget by distinct due cards reviewed today, not counting re-grades", () => {
     const due = range("d", 10, (id) => overdue(id, -1));
     const done = ["x1", "x2"].map((id) => reviewCard({ id, dueAt: dayAt(3) }));
-    const quiz = cardRow({ id: "q1", sourceId: null, briefId: "b1", kind: "quiz", expiresAt: dayAt(2) });
     const reviews = [
       reviewRow({ id: "a", cardId: "x1", reviewedAt: dayAt(0, 9) }),
       reviewRow({ id: "b", cardId: "x1", reviewedAt: dayAt(0, 9, 5), replacesReviewId: "a" }),
       reviewRow({ id: "c", cardId: "x2", reviewedAt: dayAt(0, 10) }),
-      reviewRow({ id: "d", cardId: "q1", reviewedAt: dayAt(0, 10) }),
       reviewRow({ id: "e", cardId: "x2", reviewedAt: dayAt(-1, 10) }),
       reviewRow({ id: "f", cardId: "d00", reviewedAt: dayAt(0, 8), wasDue: 0 }),
     ];
-    const data = reviewData([...due, ...done, quiz], { reviews });
+    const data = reviewData([...due, ...done], { reviews });
 
     expect(reviewedDueToday(data, reviews, NOW)).toBe(2);
     const plan = dailyPlan(data, 10, NOW);

@@ -1345,16 +1345,16 @@ describe("database SyncStore: cards and review actions", () => {
     more: false,
   });
 
-  it("stores a pulled card's FSRS state and origins, with no source", async () => {
+  it("stores a pulled card's FSRS state, with no source", async () => {
     const { db, store } = makeDbStore();
 
     await store.applyPage(
       cardPage([
         pulledCard({
-          id: "quiz",
+          id: "scheduled",
           source_id: null,
-          brief_id: "b1",
-          kind: "quiz",
+          take_id: "k1",
+          kind: "take",
           fsrs_state: "review",
           stability: 4.5,
           difficulty: 5.2,
@@ -1362,17 +1362,16 @@ describe("database SyncStore: cards and review actions", () => {
           last_review_at: "2026-11-05T00:00:00Z",
           reps: 3,
           lapses: 1,
-          expires_at: "2026-11-12T00:00:00Z",
         }),
         pulledCard({ id: "legacy" }),
       ]),
     );
 
     const card = (id: string) => db.select().from(schema.cards).where(eq(schema.cards.id, id)).get();
-    expect(card("quiz")).toMatchObject({
+    expect(card("scheduled")).toMatchObject({
       sourceId: null,
       topicPrimerId: null,
-      briefId: "b1",
+      takeId: "k1",
       fsrsState: "review",
       stability: 4.5,
       difficulty: 5.2,
@@ -1380,10 +1379,9 @@ describe("database SyncStore: cards and review actions", () => {
       lastReviewAt: "2026-11-05T00:00:00Z",
       reps: 3,
       lapses: 1,
-      expiresAt: "2026-11-12T00:00:00Z",
     });
     // A server older than M6 sends no FSRS fields: the card is new.
-    expect(card("legacy")).toMatchObject({ sourceId: "s1", briefId: null, fsrsState: "new", stability: null, reps: 0, lapses: 0 });
+    expect(card("legacy")).toMatchObject({ sourceId: "s1", fsrsState: "new", stability: null, reps: 0, lapses: 0 });
   });
 
   it("stores a pulled card's available_at, and a missing one as null", async () => {

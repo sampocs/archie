@@ -44,7 +44,6 @@ export type ActionType =
   | "review_card"
   | "drop_card"
   | "set_cards_off"
-  | "request_news_quiz"
   | "set_favorite"
   | "refresh_note"
   | "skip_note"
@@ -808,11 +807,6 @@ export function removeCollectionItem(db: AppDb, itemId: string): void {
     updateCollectionItem(tx, itemId, { deletedAt: new Date().toISOString() });
     enqueue(tx, "update_collection_item", { id: itemId, deleted: true });
   });
-}
-
-/** Sent when Today opens on a Sunday online; the server makes the week's quiz once, if a brief was Done. */
-export function requestNewsQuiz(db: AppDb, weekStart: string): void {
-  db.transaction((tx) => enqueue(tx, "request_news_quiz", { week_start: weekStart }));
 }
 
 export { MAX_TAKE_BODY_LENGTH, MAX_TAKE_TITLE_LENGTH };

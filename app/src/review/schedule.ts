@@ -26,8 +26,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * The card's state after a grade. Extra practice (a card that wasn't due) can only bring a card sooner: got_it leaves
- * it as it was, and partly/missed never move it later than it already was. Quiz cards are never scheduled; the
- * review only marks them answered. A got_it or partly result in `review` state is spread onto the least-loaded day near
+ * it as it was, and partly/missed never move it later than it already was. A got_it or partly result in `review` state is spread onto the least-loaded day near
  * FSRS's own; a missed one keeps FSRS's due date.
  */
 export function applyGrade(
@@ -38,7 +37,6 @@ export function applyGrade(
   load: DueLoad,
 ): FsrsFields {
   const before = pickFields(card);
-  if (card.kind === "quiz") return { ...before, lastReviewAt: now.toISOString() };
   if (!wasDue && grade === "got_it") return before;
 
   const scheduled = fromFsrsCard(scheduler.next(toFsrsCard(before, now), now, RATING_BY_GRADE[grade]).card);

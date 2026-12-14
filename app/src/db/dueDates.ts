@@ -16,7 +16,6 @@ export function getOtherDueDates(db: AppDb, cardId: string): string[] {
       and(
         isNull(cards.deletedAt),
         ne(cards.fsrsState, "new"),
-        ne(cards.kind, "quiz"),
         isNotNull(cards.dueAt),
         ne(cards.id, cardId),
       ),

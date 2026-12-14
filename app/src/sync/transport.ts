@@ -328,7 +328,6 @@ export function createDbSyncStore(
           const values = {
             sourceId: card.source_id,
             topicPrimerId: card.topic_primer_id ?? null,
-            briefId: card.brief_id ?? null,
             kind: card.kind,
             question: card.question,
             answer: card.answer,
@@ -342,7 +341,6 @@ export function createDbSyncStore(
             lastReviewAt: card.last_review_at ?? null,
             reps: card.reps ?? 0,
             lapses: card.lapses ?? 0,
-            expiresAt: card.expires_at ?? null,
             takeId: card.take_id ?? null,
             takeVersionId: card.take_version_id ?? null,
             conversationId: card.conversation_id ?? null,

@@ -54,9 +54,9 @@ def origin_title(db: sqlalchemy.orm.Session, *, card: models.Card) -> str | None
 def origin_is_live(db: sqlalchemy.orm.Session, *, card: models.Card) -> bool:
     """Whether the card's origin still stands, so bringing it back would not resurrect an orphan or a duplicate.
 
-    A source card needs a live source with cards on, and (when it names an artifact) to be from the source's current
-    artifact: the summary for a concept card, the primer for a foundation card, as a re-analysis or a primer rewrite
-    retires the older ones. A card with no artifact (saved from a chat, or an imported book's) stands with its source.
+    A source card needs a live source with cards on, and (when it names an artifact) that artifact to still be current
+    (the summary, or the primer for foundation cards), as a re-analysis or a primer rewrite retires the older ones. A
+    card with no artifact (saved from a chat, or an imported book's) stands with its source.
     A take card needs a live take and to be from its current version (or none); a topic-primer card, its topic's
     current primer. A card with no origin (a chat's) always stands.
     """
@@ -82,17 +82,8 @@ def _source_card_is_live(db: sqlalchemy.orm.Session, *, card: models.Card) -> bo
     if card.artifact_id is None:
         return True
 
-    artifact_kind = (
-        models.ArtifactKind.PRIMER if card.kind == models.CardKind.FOUNDATION.value else models.ArtifactKind.SUMMARY
-    )
-    current_artifact_id = db.scalar(
-        sqlalchemy.select(models.SourceArtifact.id).where(
-            models.SourceArtifact.source_id == card.source_id,
-            models.SourceArtifact.kind == artifact_kind.value,
-            models.SourceArtifact.is_current,
-        )
-    )
-    return card.artifact_id == current_artifact_id
+    # Whichever artifact wrote the card (the summary, or the primer for foundation cards), a newer version retires it.
+    return db.get_one(models.SourceArtifact, card.artifact_id).is_current
 
 
 def detail_lines(lines: Sequence[str]) -> list[str]:

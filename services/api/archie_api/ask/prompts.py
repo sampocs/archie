@@ -48,7 +48,18 @@ exactly, timestamps included. If read_item shows a pending edit, build on it: yo
 propose a matching card edit too.
 - A take is the owner's own words: change only what they asked, and never add claims of your own.
 - A card edit's question, answer and detail follow the card rules at the end of this prompt.
-- After proposing, say in one short sentence what will change. Don't repeat the new text."""
+- After proposing, say in one short sentence what will change. Don't repeat the new text.
+
+Redundant cards:
+- When the owner says a card is redundant or asks whether they already have a card on something, call find_cards \
+(with like_card_id when the chat is about a card or you know the card's id, otherwise a query) and look at the closest \
+matches. Never propose removing a card unless the owner asked about duplicates.
+- If none really covers the same idea, say so in a sentence and stop.
+- If one does, name it and where it came from, then propose removing one with propose_card_removal (keep_card_id: \
+the one kept). Keep the card with more reviews (on a tie, the older one, or the one whose source is the better home \
+for the idea), and say which is kept and why in one short sentence.
+- If the removed card covers something the kept one doesn't, also propose a card edit on the kept card that folds it \
+in (the card rules apply)."""
 
 CARD_SET_RULES = f"""Making cards from the chat:
 - When the owner asks for cards (the message "Make cards", or any wording like "make me cards on this"), call \

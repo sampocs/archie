@@ -317,6 +317,20 @@ class EditTarget(StrEnum):
     CARD = "card"
 
 
+class ProposalKind(StrEnum):
+    """What an Ask proposal does: edit one of the `EditTarget` kinds (same values), or remove a card.
+
+    A card removal isn't an `EditTarget`: it has no versions to read, write or restore.
+    """
+
+    SUMMARY = EditTarget.SUMMARY.value
+    PRIMER = EditTarget.PRIMER.value
+    TOPIC_PRIMER = EditTarget.TOPIC_PRIMER.value
+    TAKE = EditTarget.TAKE.value
+    CARD = EditTarget.CARD.value
+    CARD_REMOVAL = "card_removal"
+
+
 class EditStatus(StrEnum):
     """Where an Ask edit stands: waiting for the owner, applied (then maybe undone), or set aside."""
 
@@ -989,6 +1003,25 @@ class Card(Base):
     change_seq: Mapped[int] = mapped_column(sqlalchemy.BigInteger)
 
 
+class CardEmbedding(Base):
+    """The embedding of a card's question and answer, for finding similar cards. Server only: never synced.
+
+    Made lazily when Ask searches cards; `content_hash` is the hash of the text embedded, so a card whose text changed
+    since is embedded again.
+    """
+
+    __tablename__ = "card_embeddings"
+    __table_args__ = (sqlalchemy.Index("ix_card_embeddings_user_id", "user_id"),)
+
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("cards.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(sqlalchemy.BigInteger, sqlalchemy.ForeignKey("users.id", ondelete="CASCADE"))
+    embedding: Mapped[list[float]] = mapped_column(vector.Vector(EMBEDDING_DIMENSIONS))
+    content_hash: Mapped[str] = mapped_column(sqlalchemy.String(64))
+    updated_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
+
+
 class Review(Base):
     """One graded answer, append-only. The id is made on the phone, so a re-sent review is recognized."""
 
@@ -1043,9 +1076,10 @@ class CardVersion(Base):
 class EditProposal(Base):
     """An edit Ask proposed in a chat; nothing changes until the owner applies it.
 
-    `target_id` names the source (summary, primer), the topic (topic primer), the take or the card; it has no foreign
-    key because those are soft-deleted, and Apply checks the target is still live. `before` and `after` hold the
-    content in its edit shape (see `archie_db.versions`), `base_version` the version it was proposed against.
+    `target_kind` is a `ProposalKind`. `target_id` names the source (summary, primer), the topic (topic primer), the
+    take or the card; it has no foreign key because those are soft-deleted, and Apply checks the target is still live.
+    `before` and `after` hold the content in its edit shape (see `archie_db.versions`), `base_version` the version it
+    was proposed against. A card removal's `before` is the card's edit shape and its `after` is `{}`.
     """
 
     __tablename__ = "edit_proposals"

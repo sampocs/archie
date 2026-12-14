@@ -4,8 +4,9 @@ The server runs up to `MAX_ROUNDS` model requests: `search_library` (run here, r
 `search_result` blocks), Anthropic's web search tool (run by Anthropic), the editing tools of `edit_tools` and
 `propose_cards` of `card_set_tools` (both run here). Text streams as `delta` events; each finished text block becomes a
 `block` carrying its paragraph's label, sent when the paragraph closes; a search shows as `searching`; an editing tool
-call shows as `editing` when it starts, and each proposed edit as an `edit` event; a `propose_cards` call shows as
-`drafting_cards` when it starts, and each proposed card set as a `cards` event. Proposals are stored with the answer.
+call shows as `editing` when it starts, and each proposed edit or card removal as an `edit` event; a `propose_cards`
+call shows as `drafting_cards` when it starts, and each proposed card set as a `cards` event. Proposals are stored with
+the answer.
 Uncited paragraphs the model writes before a tool call (announcing its search) are streamed but not saved.
 The answer is stored when the tool loop ends — complete only if the model finished its turn (`end_turn` or a stop
 sequence), else failed with whatever text arrived: a refusal, a cut-off (`max_tokens`), no answer within `MAX_ROUNDS`,
@@ -110,7 +111,7 @@ class AnswerRequest:
     # The owner's zone: what day an item belongs to, for the date bounds and the result titles.
     day_zone: datetime.tzinfo
     anthropic_key: str
-    # None: the chat's library search is keyword only.
+    # None: the chat's library and card searches are keyword only.
     openai_key: str | None
 
 
@@ -359,7 +360,10 @@ def _run_tool(
         return _search_library(engine, request=request, tool_use=tool_use, passages=passages)
 
     context = edit_tools.ToolContext(
-        user_id=request.user_id, conversation_id=request.conversation_id, pending=tuple(progress.proposals)
+        user_id=request.user_id,
+        conversation_id=request.conversation_id,
+        pending=tuple(progress.proposals),
+        openai_key=request.openai_key,
     )
     outcome = edit_tools.run(
         engine, context=context, tool_use_id=tool_use.id, name=tool_use.name, tool_input=tool_use.input

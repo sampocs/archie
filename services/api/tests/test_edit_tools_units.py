@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from archie_api.ask import context, edit_tools
 from archie_db import models
@@ -70,3 +72,27 @@ def test_history_adds_the_cited_items_and_the_edits_after_an_answer() -> None:
     history = context.history_messages(rows)
     assert history.turns[-1] == {"role": "assistant", "content": "Here's the edit."}
     assert history.trailing_notes == rows[-1].notes
+
+
+def test_a_card_removal_reads_in_history_as_a_removal_of_its_card_with_what_the_owner_did() -> None:
+    """A removal's note quotes the card's question and says in removal words what became of it; an edit's note keeps
+    the edit wording."""
+    card_id = uuid.uuid4()
+
+    def note(kind: models.ProposalKind, status: models.EditStatus) -> str:
+        proposal = models.EditProposal(
+            target_kind=kind.value, target_id=card_id, description="Repeats the costs card", status=status.value,
+            before={"question": "What do low fees do?", "answer": "Compound.", "detail": ""}, after={},
+        )  # fmt: skip
+        return context.proposal_note(proposal)
+
+    assert note(models.ProposalKind.CARD_REMOVAL, models.EditStatus.APPLIED) == (
+        f"[card removal proposed: Repeats the costs card — card {card_id} (“What do low fees do?”) — "
+        "the owner removed it]"
+    )
+    assert note(models.ProposalKind.CARD_REMOVAL, models.EditStatus.STALE).endswith(
+        "— it went stale: the card was already gone]"
+    )
+    assert note(models.ProposalKind.CARD, models.EditStatus.APPLIED) == (
+        f"[edit proposed: Repeats the costs card — card {card_id} — the owner applied it]"
+    )

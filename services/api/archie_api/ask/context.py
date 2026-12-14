@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import sqlalchemy
-from archie_db import models, pipeline, search, takes
+from archie_db import card_rows, models, pipeline, search, takes, versions
 from sqlalchemy import orm
 
 from archie_api.ask import card_set_tools
@@ -23,6 +23,14 @@ _EDIT_STATUS_NOTES: dict[models.EditStatus, str] = {
     models.EditStatus.UNDONE: "the owner applied it, then undid it",
     models.EditStatus.DISCARDED: "the owner discarded it",
     models.EditStatus.STALE: "it went stale: the item changed before it was applied",
+    models.EditStatus.SUPERSEDED: "replaced by a later proposal",
+}
+_REMOVAL_STATUS_NOTES: dict[models.EditStatus, str] = {
+    models.EditStatus.PROPOSED: "waiting for the owner to remove it",
+    models.EditStatus.APPLIED: "the owner removed it",
+    models.EditStatus.UNDONE: "the owner removed it, then undid that",
+    models.EditStatus.DISCARDED: "the owner discarded the proposal and kept the card",
+    models.EditStatus.STALE: "it went stale: the card was already gone",
     models.EditStatus.SUPERSEDED: "replaced by a later proposal",
 }
 _CARD_SET_STATUS_NOTES: dict[models.CardSetStatus, str] = {
@@ -145,9 +153,17 @@ def citation_notes(segments: list[dict[str, Any]] | None) -> list[str]:
 
 
 def proposal_note(proposal: models.EditProposal) -> str:
-    """A `[edit proposed: …]` line: what the edit does, its target, and what the owner did with it."""
-    status = _EDIT_STATUS_NOTES[models.EditStatus(proposal.status)]
-    return f"[edit proposed: {proposal.description} — {proposal.target_kind} {proposal.target_id} — {status}]"
+    """A `[edit proposed: …]` line: what the edit does, its target, and what the owner did with it; a card removal's
+    `[card removal proposed: …]` line also quotes the card's question."""
+    status = models.EditStatus(proposal.status)
+    if proposal.target_kind == models.ProposalKind.CARD_REMOVAL:
+        question = proposal.before[versions.QUESTION_KEY]
+        return (
+            f"[card removal proposed: {proposal.description} — card {proposal.target_id} (“{question}”) — "
+            f"{_REMOVAL_STATUS_NOTES[status]}]"
+        )
+    note = _EDIT_STATUS_NOTES[status]
+    return f"[edit proposed: {proposal.description} — {proposal.target_kind} {proposal.target_id} — {note}]"
 
 
 def card_set_note(card_set: models.CardSetProposal) -> str:
@@ -306,27 +322,15 @@ def _card_text(db: orm.Session, *, card_id: uuid.UUID) -> str | None:
         return f"A review card (card id {card.id}) that the owner has since removed. Its question was: {card.question}"
     lines = [f"A review card (card id {card.id})", f"Question: {card.question}", f"Answer: {card.answer}"]
     lines += [f"- {line}" for line in card.detail.splitlines() if line.strip()]
-    origin = _card_origin_title(db, card=card)
+    origin = card_rows.origin_title(db, card=card)
     if origin is not None:
         lines.append(f"It came from: {origin}")
     lines.append(
         "The owner is here to change or understand this card. To change it, read it with read_item and then "
-        "propose_card_edit; you already have its id, so there is no need for find_cards."
+        "propose_card_edit; you already have its id, so there is no need for find_cards to find it. To check whether "
+        "the owner already has a card like it, call find_cards with like_card_id set to its id."
     )
     return "\n".join(lines)
-
-
-def _card_origin_title(db: orm.Session, *, card: models.Card) -> str | None:
-    """The title of the source, take or topic a card came from; None when it has no such origin."""
-    if card.source_id is not None:
-        source = db.get_one(models.Source, card.source_id)
-        return source.title or source.url
-    if card.take_id is not None:
-        return db.get_one(models.Take, card.take_id).title
-    if card.topic_primer_id is not None:
-        primer = db.get_one(models.TopicPrimer, card.topic_primer_id)
-        return db.get_one(models.Topic, primer.topic_id).name
-    return None
 
 
 def _current_primer(db: orm.Session, *, primer_id: uuid.UUID) -> models.TopicPrimer | None:

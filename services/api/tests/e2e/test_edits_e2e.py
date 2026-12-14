@@ -108,7 +108,7 @@ def _propose(
     live_stack: LiveStack,
     seeded: Seeded,
     *,
-    kind: models.EditTarget,
+    kind: models.EditTarget | models.ProposalKind,
     target_id: uuid.UUID,
     before: dict[str, Any],
     after: dict[str, Any],
@@ -355,3 +355,86 @@ def test_another_users_proposal_and_a_deleted_chats_are_not_found(live_stack: Li
         db.commit()
     for action in ("apply", "undo", "discard"):
         assert authed.post(f"/ask/edits/{proposal_id}/{action}").status_code == 404
+
+
+CARD_SHAPE = {"question": "What do fees do?", "answer": "They compound.", "detail": FEES_DETAIL}
+
+
+def _propose_removal(live_stack: LiveStack, seeded: Seeded) -> str:
+    return _propose(
+        live_stack, seeded, kind=models.ProposalKind.CARD_REMOVAL, target_id=seeded.card_id, before=CARD_SHAPE,
+        after={},
+    )  # fmt: skip
+
+
+def test_a_card_removal_retires_the_card_without_a_preference_and_undo_brings_it_back_as_it_was(
+    live_stack: LiveStack, authed: httpx.Client
+) -> None:
+    """Apply retires the card (pulled with deleted_at, applied_version its version, no Drop preference); Undo brings it
+    back at a fresh position with its review state; repeating either changes nothing."""
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        card = db.get_one(models.Card, seeded.card_id)
+        card.fsrs_state, card.reps, card.stability, card.version = models.FsrsState.REVIEW.value, 3, 12.5, 2
+        db.commit()
+    removal = _propose_removal(live_stack, seeded)
+
+    applied = authed.post(f"/ask/edits/{removal}/apply")
+    again = authed.post(f"/ask/edits/{removal}/apply")
+
+    assert (applied.json()["status"], applied.json()["applied_version"]) == ("applied", 2)
+    assert again.json()["change_seq"] == applied.json()["change_seq"]
+    [retired] = _rows(authed)["cards"]
+    assert retired["deleted_at"] is not None
+    with _db(live_stack) as db:
+        assert db.scalars(sqlalchemy.select(models.CardPreference)).all() == []
+
+    undone = authed.post(f"/ask/edits/{removal}/undo")
+
+    assert undone.status_code == 200 and undone.json()["status"] == "undone"
+    assert authed.post(f"/ask/edits/{removal}/undo").status_code == 200
+    [restored] = _rows(authed)["cards"]
+    assert restored["deleted_at"] is None and restored["change_seq"] > retired["change_seq"]
+    assert (restored["fsrs_state"], restored["reps"], restored["stability"], restored["version"]) == (
+        "review",
+        3,
+        12.5,
+        2,
+    )
+
+
+def test_a_card_removal_goes_stale_when_the_card_is_gone_and_undo_is_refused_once_it_is_back(
+    live_stack: LiveStack, authed: httpx.Client
+) -> None:
+    """Apply on an already removed card is stale and writes nothing; Undo after the card came back some other way is
+    409 "changed since"; /versions/restore rejects card_removal as a target kind."""
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    removal = _propose_removal(live_stack, seeded)
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        db.get_one(models.Card, seeded.card_id).deleted_at = sqlalchemy.func.now()
+        db.commit()
+    retired_seq = _rows(authed)["cards"][0]["change_seq"]
+
+    assert authed.post(f"/ask/edits/{removal}/apply").json()["status"] == "stale"
+    assert _rows(authed)["cards"][0]["change_seq"] == retired_seq
+
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        db.get_one(models.Card, seeded.card_id).deleted_at = None
+        db.commit()
+    second = _propose_removal(live_stack, seeded)
+    authed.post(f"/ask/edits/{second}/apply")
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        db.get_one(models.Card, seeded.card_id).deleted_at = None
+        db.commit()
+
+    refused = authed.post(f"/ask/edits/{second}/undo")
+
+    assert (refused.status_code, refused.json()["detail"]) == (409, "changed since")
+    restore = authed.post(
+        "/versions/restore", json={"target_kind": "card_removal", "target_id": str(seeded.card_id), "version": 1}
+    )
+    assert restore.status_code == 422

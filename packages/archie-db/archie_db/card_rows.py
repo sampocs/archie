@@ -1,5 +1,5 @@
-"""Card rows shared by the API and the worker: ownership, a card's stored detail, retiring cards, the user's card
-preferences.
+"""Card rows shared by the API and the worker: ownership, where a card came from, a card's stored detail, retiring
+and restoring cards, the user's card preferences.
 
 Every function that writes expects the caller to hold `changes.lock_user_writes` for the user.
 """
@@ -38,6 +38,19 @@ def owned_live_card(db: sqlalchemy.orm.Session, *, user_id: int, card_id: uuid.U
     return card
 
 
+def origin_title(db: sqlalchemy.orm.Session, *, card: models.Card) -> str | None:
+    """The title of the source, take or topic a card came from; None when it has no such origin (a brief or chat)."""
+    if card.source_id is not None:
+        source = db.get_one(models.Source, card.source_id)
+        return source.title or source.url
+    if card.take_id is not None:
+        return db.get_one(models.Take, card.take_id).title
+    if card.topic_primer_id is not None:
+        primer = db.get_one(models.TopicPrimer, card.topic_primer_id)
+        return db.get_one(models.Topic, primer.topic_id).name
+    return None
+
+
 def detail_lines(lines: Sequence[str]) -> list[str]:
     """A card's detail lines cleaned as a writer gave them: a newline inside a line becomes a space, blank lines go,
     and only the first `MAX_DETAIL_LINES` are kept."""
@@ -60,6 +73,16 @@ def retire_cards(db: sqlalchemy.orm.Session, *criteria: sqlalchemy.ColumnElement
             updated_at=sqlalchemy.func.now(),
             change_seq=changes.next_change_seq(),
         )
+    )
+
+
+def restore_card(db: sqlalchemy.orm.Session, *, card_id: uuid.UUID) -> None:
+    """Bring a retired card back as it was (FSRS state and reviews kept), with a fresh change position so phones see
+    it again; a live card is left alone."""
+    db.execute(
+        sqlalchemy.update(models.Card)
+        .where(models.Card.id == card_id, models.Card.deleted_at.is_not(None))
+        .values(deleted_at=None, updated_at=sqlalchemy.func.now(), change_seq=changes.next_change_seq())
     )
 
 

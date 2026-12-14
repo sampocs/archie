@@ -1,9 +1,11 @@
-"""Apply, undo and discard an edit Ask proposed, and restore an earlier version of anything editable.
+"""Apply, undo and discard an edit or card removal Ask proposed, and restore an earlier version of anything editable.
 
 None of these calls a model, so each runs in one transaction under the user's write lock: read, check, write. Apply
 writes the proposal's `after` as the target's next version only while the target is still at the version the edit
 was proposed against; otherwise the proposal goes stale and nothing is written. Undo restores that version only while
-the edit's own version is still current. Repeating a finished action returns the proposal unchanged.
+the edit's own version is still current. A card removal retires the card whatever its text is now (stale only once the
+card is gone), and its Undo brings the card back while it is still retired. Repeating a finished action returns the
+proposal unchanged.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from typing import Annotated
 import fastapi
 import pydantic
 import sqlalchemy
-from archie_db import changes, models, versions
+from archie_db import card_rows, changes, models, versions
 from sqlalchemy import orm
 
 from archie_api import deps
@@ -49,12 +51,15 @@ def apply(
     db: Annotated[orm.Session, fastapi.Depends(deps.get_db)],
     user: Annotated[models.User, fastapi.Depends(deps.current_user)],
 ) -> schemas.EditProposalOut:
-    """Write the edit as the target's next version, or mark it stale when the target moved on or is gone."""
+    """Write the edit as the target's next version, or mark it stale when the target moved on or is gone; a card
+    removal retires the card."""
     changes.lock_user_writes(db, user.id)
     proposal = _owned_proposal(db, user=user, proposal_id=proposal_id)
     if proposal.status == models.EditStatus.APPLIED:
         return schemas.EditProposalOut.model_validate(proposal)
     _require_status(proposal, models.EditStatus.PROPOSED)
+    if proposal.target_kind == models.ProposalKind.CARD_REMOVAL:
+        return _apply_removal(db, user=user, proposal=proposal)
 
     target = _live_target(db, user=user, proposal=proposal)
     if target is None or versions.current(db, target=target).version != proposal.base_version:
@@ -79,12 +84,15 @@ def undo(
     db: Annotated[orm.Session, fastapi.Depends(deps.get_db)],
     user: Annotated[models.User, fastapi.Depends(deps.current_user)],
 ) -> schemas.EditProposalOut:
-    """Restore the version the edit was made against, while the edit's own version is still current."""
+    """Restore the version the edit was made against, while the edit's own version is still current; bring a removed
+    card back while it is still retired."""
     changes.lock_user_writes(db, user.id)
     proposal = _owned_proposal(db, user=user, proposal_id=proposal_id)
     if proposal.status == models.EditStatus.UNDONE:
         return schemas.EditProposalOut.model_validate(proposal)
     _require_status(proposal, models.EditStatus.APPLIED)
+    if proposal.target_kind == models.ProposalKind.CARD_REMOVAL:
+        return _undo_removal(db, user=user, proposal=proposal)
 
     target = _live_target(db, user=user, proposal=proposal)
     if target is None or versions.current(db, target=target).version != proposal.applied_version:
@@ -133,6 +141,33 @@ def restore(
         raise fastapi.HTTPException(status_code=404, detail=NO_VERSION)
     db.commit()
     return RestoreResponse(version=new_version)
+
+
+def _apply_removal(db: orm.Session, *, user: models.User, proposal: models.EditProposal) -> schemas.EditProposalOut:
+    """Retire the card (a fresh change position, so phones drop it), or go stale when it is already gone.
+
+    No card preference is written: unlike Review's Remove, a duplicate says nothing about what cards to make.
+    """
+    card = card_rows.owned_live_card(db, user_id=user.id, card_id=proposal.target_id)
+    if card is None:
+        _set_status(proposal, models.EditStatus.STALE)
+        return _committed(db, proposal)
+
+    card_rows.retire_cards(db, models.Card.id == card.id)
+    proposal.applied_version = card.version
+    _set_status(proposal, models.EditStatus.APPLIED)
+    return _committed(db, proposal)
+
+
+def _undo_removal(db: orm.Session, *, user: models.User, proposal: models.EditProposal) -> schemas.EditProposalOut:
+    """Bring the card back with its review state, while it is still retired; once it is live again, 409."""
+    card = db.get(models.Card, proposal.target_id)
+    if card is None or card.user_id != user.id or card.deleted_at is None:
+        raise fastapi.HTTPException(status_code=409, detail=CHANGED_SINCE)
+
+    card_rows.restore_card(db, card_id=card.id)
+    _set_status(proposal, models.EditStatus.UNDONE)
+    return _committed(db, proposal)
 
 
 def _owned_proposal(db: orm.Session, *, user: models.User, proposal_id: uuid.UUID) -> models.EditProposal:

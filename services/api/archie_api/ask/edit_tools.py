@@ -1,10 +1,11 @@
 """Ask's editing tools: read what can be edited, find cards, and propose edits the owner applies from the chat.
 
-The model reads a target's exact current content with `read_item`, finds cards with `find_cards`, and proposes a
-change with one of the three `propose_*` tools. A proposal changes nothing: it is validated here, shown to the owner
+The model reads a target's exact current content with `read_item`, finds cards (by meaning, words, item or a card to
+start from) with `find_cards` (see `card_search`), and proposes a change with one of the three `propose_*_edit` tools,
+or a card's removal with `propose_card_removal`. A proposal changes nothing: it is validated here, shown to the owner
 as an `edit` event, and stored with the answer by `save_proposals`; the owner's Apply goes through
-`archie_api.edits.routes`. Each tool reads in its own short session between model rounds, so no transaction spans a
-model call. A bad input goes back to the model as an error result it can fix.
+`archie_api.edits.routes`. Each tool reads in its own short sessions between model rounds, so no transaction spans a
+model call or `find_cards`' embeddings call. A bad input goes back to the model as an error result it can fix.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import sqlalchemy.orm
 from archie_db import card_rows, changes, models, search, versions
 from archie_llm import cards
 
+from archie_api.ask import card_search
 from archie_api.sync import take_actions
 
 READ_ITEM = "read_item"
@@ -28,7 +30,10 @@ FIND_CARDS = "find_cards"
 PROPOSE_SUMMARY_EDIT = "propose_summary_edit"
 PROPOSE_TEXT_EDIT = "propose_text_edit"
 PROPOSE_CARD_EDIT = "propose_card_edit"
-TOOL_NAMES = frozenset({READ_ITEM, FIND_CARDS, PROPOSE_SUMMARY_EDIT, PROPOSE_TEXT_EDIT, PROPOSE_CARD_EDIT})
+PROPOSE_CARD_REMOVAL = "propose_card_removal"
+TOOL_NAMES = frozenset(
+    {READ_ITEM, FIND_CARDS, PROPOSE_SUMMARY_EDIT, PROPOSE_TEXT_EDIT, PROPOSE_CARD_EDIT, PROPOSE_CARD_REMOVAL}
+)
 
 MAX_FOUND_CARDS = 10
 MAX_GIST_CHARACTERS = 2000
@@ -69,12 +74,17 @@ READ_ITEM_TOOL: dict[str, Any] = {
 FIND_CARDS_TOOL: dict[str, Any] = {
     "name": FIND_CARDS,
     "description": (
-        "Find the owner's review cards by words in their question or answer, by the item they came from, or both. "
-        "Returns up to 10 cards with their ids."
+        "Find the owner's review cards across every source, take and topic, by meaning and by words (query), by "
+        "the item they came from (item), cards like one of theirs (like_card_id: a card id; the card itself is left "
+        "out), or a mix; give at least one. Returns up to 10 cards, closest first, each with its id, where it came "
+        "from (`from`, null if from nowhere in particular), how many times the owner reviewed it and when last."
     ),
     "input_schema": _object(
         {
-            "query": {"type": "string", "description": "Words to look for; empty to list an item's cards."},
+            "query": {
+                "type": "string",
+                "description": "What to look for, in words or a short description; empty to list an item's cards.",
+            },
             "item": {
                 "anyOf": [
                     _object(
@@ -86,6 +96,7 @@ FIND_CARDS_TOOL: dict[str, Any] = {
                     {"type": "null"},
                 ]
             },
+            "like_card_id": _NULLABLE_STRING,
         }
     ),
     "strict": True,
@@ -151,12 +162,25 @@ PROPOSE_CARD_EDIT_TOOL: dict[str, Any] = {
     ),
     "strict": True,
 }
+PROPOSE_CARD_REMOVAL_TOOL: dict[str, Any] = {
+    "name": PROPOSE_CARD_REMOVAL,
+    "description": (
+        "Propose removing one of the owner's review cards that repeats another of theirs. keep_card_id: the card it "
+        "repeats, which stays (null if none). The owner sees the card and taps Remove, and can undo it; nothing "
+        "changes before that."
+    ),
+    "input_schema": _object(
+        {"card_id": {"type": "string"}, "description": _DESCRIPTION, "keep_card_id": _NULLABLE_STRING}
+    ),
+    "strict": True,
+}
 TOOLS: list[dict[str, Any]] = [
     READ_ITEM_TOOL,
     FIND_CARDS_TOOL,
     PROPOSE_SUMMARY_EDIT_TOOL,
     PROPOSE_TEXT_EDIT_TOOL,
     PROPOSE_CARD_EDIT_TOOL,
+    PROPOSE_CARD_REMOVAL_TOOL,
 ]
 
 
@@ -166,10 +190,12 @@ class ToolInputError(Exception):
 
 @dataclass(frozen=True)
 class Proposal:
-    """A validated edit, kept until the answer is stored and shown to the owner at once as an `edit` event."""
+    """A validated edit or card removal, kept until the answer is stored and shown to the owner at once as an `edit`
+    event."""
 
     id: uuid.UUID
-    target: versions.Target
+    kind: models.ProposalKind
+    target_id: uuid.UUID
     title: str
     description: str
     base_version: int
@@ -180,8 +206,8 @@ class Proposal:
         """The `edit` event's data."""
         return {
             "id": str(self.id),
-            "target_kind": self.target.kind.value,
-            "target_id": str(self.target.id),
+            "target_kind": self.kind.value,
+            "target_id": str(self.target_id),
             "title": self.title,
             "description": self.description,
             "base_version": self.base_version,
@@ -193,11 +219,13 @@ class Proposal:
 
 @dataclass(frozen=True)
 class ToolContext:
-    """Who is asking, in which chat, and the proposals this answer already made (newest last)."""
+    """Who is asking, in which chat, the proposals this answer already made (newest last), and the OpenAI key that
+    pays for `find_cards`' embeddings (None: it searches by keyword only)."""
 
     user_id: int
     conversation_id: uuid.UUID
     pending: tuple[Proposal, ...] = field(default_factory=tuple)
+    openai_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -221,6 +249,7 @@ class _CardOriginIn(pydantic.BaseModel):
 class _FindCardsIn(pydantic.BaseModel):
     query: str
     item: _CardOriginIn | None
+    like_card_id: uuid.UUID | None
 
 
 class _KeyIdeaIn(pydantic.BaseModel):
@@ -261,6 +290,12 @@ class _CardEditIn(pydantic.BaseModel):
     detail: list[str]
 
 
+class _CardRemovalIn(pydantic.BaseModel):
+    card_id: uuid.UUID
+    description: str = pydantic.Field(min_length=1, max_length=MAX_DESCRIPTION_CHARACTERS)
+    keep_card_id: uuid.UUID | None
+
+
 _Handled = tuple[dict[str, Any], Proposal | None]
 _Handler = Callable[[sqlalchemy.orm.Session, ToolContext, object], _Handled]
 
@@ -268,20 +303,14 @@ _Handler = Callable[[sqlalchemy.orm.Session, ToolContext, object], _Handled]
 def run(
     engine: sqlalchemy.Engine, *, context: ToolContext, tool_use_id: str, name: str, tool_input: object
 ) -> ToolOutcome:
-    """Run one editing tool in its own read-only session; a bad input is an error result the model can act on."""
-    handler = _HANDLERS[name]
-    with sqlalchemy.orm.Session(engine) as db:
-        try:
-            payload, proposal = handler(db, context, tool_input)
-        except (ToolInputError, pydantic.ValidationError) as error:
-            return ToolOutcome(
-                result={
-                    "type": "tool_result",
-                    "tool_use_id": tool_use_id,
-                    "is_error": True,
-                    "content": error_text(error),
-                }
-            )
+    """Run one editing tool in short sessions of its own (find_cards may embed between them, holding none); a bad
+    input is an error result the model can act on."""
+    try:
+        payload, proposal = _handled(engine, context=context, name=name, tool_input=tool_input)
+    except (ToolInputError, pydantic.ValidationError) as error:
+        return ToolOutcome(
+            result={"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True, "content": error_text(error)}
+        )
     return ToolOutcome(
         result={"type": "tool_result", "tool_use_id": tool_use_id, "content": json.dumps(payload)}, proposal=proposal
     )
@@ -295,7 +324,8 @@ def save_proposals(
     message_id: uuid.UUID,
     proposals: Sequence[Proposal],
 ) -> None:
-    """Store the answer's proposals; each supersedes the chat's older still-proposed edits of the same target.
+    """Store the answer's proposals; each supersedes the chat's older still-proposed ones of the same kind and target
+    (a card's removal and an edit of it don't supersede each other).
 
     The model was handed the pending edit to build on (`read_item`), so the newest proposal holds every change. The
     caller holds the user's write lock and has added the answer row.
@@ -305,8 +335,8 @@ def save_proposals(
             sqlalchemy.update(models.EditProposal)
             .where(
                 models.EditProposal.conversation_id == conversation_id,
-                models.EditProposal.target_kind == proposal.target.kind.value,
-                models.EditProposal.target_id == proposal.target.id,
+                models.EditProposal.target_kind == proposal.kind.value,
+                models.EditProposal.target_id == proposal.target_id,
                 models.EditProposal.status == models.EditStatus.PROPOSED.value,
             )
             .values(
@@ -321,8 +351,8 @@ def save_proposals(
                 user_id=user_id,
                 conversation_id=conversation_id,
                 message_id=message_id,
-                target_kind=proposal.target.kind.value,
-                target_id=proposal.target.id,
+                target_kind=proposal.kind.value,
+                target_id=proposal.target_id,
                 title=proposal.title,
                 description=proposal.description,
                 base_version=proposal.base_version,
@@ -365,28 +395,36 @@ def _read_item(db: sqlalchemy.orm.Session, context: ToolContext, tool_input: obj
     return payload, None
 
 
-def _find_cards(db: sqlalchemy.orm.Session, context: ToolContext, tool_input: object) -> _Handled:
+def _find_cards(engine: sqlalchemy.Engine, *, context: ToolContext, tool_input: object) -> dict[str, Any]:
     parsed = _FindCardsIn.model_validate(tool_input)
-    words = search.any_terms(parsed.query)
-    if not words and parsed.item is None:
-        raise ToolInputError("Give some words to look for, an item, or both.")
+    if not search.any_terms(parsed.query) and parsed.item is None and parsed.like_card_id is None:
+        raise ToolInputError("Give some words to look for, an item, a card to start from, or a mix.")
+    if parsed.like_card_id is not None:
+        with sqlalchemy.orm.Session(engine) as db:
+            like_card = card_rows.owned_live_card(db, user_id=context.user_id, card_id=parsed.like_card_id)
+        if like_card is None:
+            raise ToolInputError(f"There is no card with id {parsed.like_card_id} among the owner's cards.")
 
-    criteria = [models.Card.user_id == context.user_id, models.Card.deleted_at.is_(None)]
-    if parsed.item is not None:
-        criteria.append(_card_origin(db, item=parsed.item))
-    statement = sqlalchemy.select(models.Card).where(*criteria)
-    if words:
-        # A user has hundreds of cards, not millions: ranking them on the fly needs no index.
-        document = sqlalchemy.func.to_tsvector("english", models.Card.question + " " + models.Card.answer)
-        query = sqlalchemy.func.websearch_to_tsquery("english", words)
-        statement = statement.where(document.op("@@")(query)).order_by(
-            sqlalchemy.func.ts_rank_cd(document, query).desc(), models.Card.created_at
-        )
-    else:
-        statement = statement.order_by(models.Card.created_at)
-
-    found = db.scalars(statement.limit(MAX_FOUND_CARDS)).all()
-    return {"cards": [{"id": str(card.id), "question": card.question, "answer": card.answer} for card in found]}, None
+    card_query = card_search.CardQuery(
+        user_id=context.user_id,
+        query=parsed.query.strip(),
+        like_card_id=parsed.like_card_id,
+        within=_card_origin(parsed.item) if parsed.item is not None else None,
+    )
+    found = card_search.find(engine, card_query=card_query, openai_key=context.openai_key, limit=MAX_FOUND_CARDS)
+    return {
+        "cards": [
+            {
+                "id": str(card.id),
+                "question": card.question,
+                "answer": card.answer,
+                "from": card.origin_title,
+                "reviews": card.reviews,
+                "last_reviewed": card.last_reviewed.isoformat() if card.last_reviewed is not None else None,
+            }
+            for card in found
+        ]
+    }
 
 
 def _propose_summary_edit(db: sqlalchemy.orm.Session, context: ToolContext, tool_input: object) -> _Handled:
@@ -429,13 +467,48 @@ def _propose_card_edit(db: sqlalchemy.orm.Session, context: ToolContext, tool_in
     return _proposal(db, target=target, description=parsed.description, after=after)
 
 
+def _propose_card_removal(db: sqlalchemy.orm.Session, context: ToolContext, tool_input: object) -> _Handled:
+    parsed = _CardRemovalIn.model_validate(tool_input)
+    card = card_rows.owned_live_card(db, user_id=context.user_id, card_id=parsed.card_id)
+    if card is None:
+        raise ToolInputError(f"There is no card with id {parsed.card_id} that the owner can remove.")
+    if parsed.keep_card_id == parsed.card_id:
+        raise ToolInputError("keep_card_id is the card being removed; name the other card, or null.")
+    if parsed.keep_card_id is not None and (
+        card_rows.owned_live_card(db, user_id=context.user_id, card_id=parsed.keep_card_id) is None
+    ):
+        raise ToolInputError(f"There is no card with id {parsed.keep_card_id} among the owner's cards to keep.")
+
+    # The owner sees the card as it is now; removing it doesn't depend on its text, so Apply needs no version match.
+    snapshot = versions.current(db, target=versions.Target(kind=models.EditTarget.CARD, id=card.id))
+    proposal = Proposal(
+        id=uuid.uuid4(),
+        kind=models.ProposalKind.CARD_REMOVAL,
+        target_id=card.id,
+        title=card.question,
+        description=parsed.description.strip(),
+        base_version=snapshot.version,
+        before=snapshot.content,
+        after={},
+    )
+    return {"proposal_id": str(proposal.id), "status": PROPOSED}, proposal
+
+
+# find_cards isn't here: it opens its own sessions around its embeddings call (see `_handled`).
 _HANDLERS: dict[str, _Handler] = {
     READ_ITEM: _read_item,
-    FIND_CARDS: _find_cards,
     PROPOSE_SUMMARY_EDIT: _propose_summary_edit,
     PROPOSE_TEXT_EDIT: _propose_text_edit,
     PROPOSE_CARD_EDIT: _propose_card_edit,
+    PROPOSE_CARD_REMOVAL: _propose_card_removal,
 }
+
+
+def _handled(engine: sqlalchemy.Engine, *, context: ToolContext, name: str, tool_input: object) -> _Handled:
+    if name == FIND_CARDS:
+        return _find_cards(engine, context=context, tool_input=tool_input), None
+    with sqlalchemy.orm.Session(engine) as db:
+        return _HANDLERS[name](db, context, tool_input)
 
 
 def _resolve(
@@ -456,7 +529,8 @@ def _proposal(
 
     proposal = Proposal(
         id=uuid.uuid4(),
-        target=target,
+        kind=models.ProposalKind(target.kind.value),
+        target_id=target.id,
         title=versions.title(db, target=target),
         description=description.strip(),
         base_version=snapshot.version,
@@ -476,7 +550,7 @@ def _pending_after(
     """
     current_version = versions.current(db, target=target).version
     for proposal in reversed(context.pending):
-        if proposal.target == target:
+        if proposal.kind == models.ProposalKind(target.kind.value) and proposal.target_id == target.id:
             return proposal.after if proposal.base_version == current_version else None
     stored = db.scalars(
         sqlalchemy.select(models.EditProposal)
@@ -494,15 +568,15 @@ def _pending_after(
     return stored.after
 
 
-def _card_origin(db: sqlalchemy.orm.Session, *, item: _CardOriginIn) -> sqlalchemy.ColumnElement[bool]:
+def _card_origin(item: _CardOriginIn) -> sqlalchemy.ColumnElement[bool]:
     if item.kind == models.SearchItemKind.SOURCE:
         return models.Card.source_id == item.id
     if item.kind == models.SearchItemKind.TAKE:
         return models.Card.take_id == item.id
 
     # Foundation cards belong to one primer version; any version (or the topic itself) names them all.
-    primer = db.get(models.TopicPrimer, item.id)
-    topic_id = primer.topic_id if primer is not None else item.id
+    topic_of_primer = sqlalchemy.select(models.TopicPrimer.topic_id).where(models.TopicPrimer.id == item.id)
+    topic_id = sqlalchemy.func.coalesce(topic_of_primer.scalar_subquery(), item.id)
     versions_of_topic = sqlalchemy.select(models.TopicPrimer.id).where(models.TopicPrimer.topic_id == topic_id)
     return models.Card.topic_primer_id.in_(versions_of_topic)
 

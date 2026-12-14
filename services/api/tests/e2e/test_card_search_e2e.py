@@ -235,6 +235,33 @@ def test_without_a_key_or_when_embedding_fails_cards_are_found_by_their_words_on
     engine.dispose()
 
 
+def test_a_failed_embedding_call_still_ranks_by_the_like_cards_stored_vector(
+    live_stack: LiveStack, request: pytest.FixtureRequest
+) -> None:
+    """With vectors stored by an earlier search (stale hashes keep the recorded 401 request identical), a rejected call
+    loses only the query's vector: the cards like the fees card still come back by meaning."""
+    user_id = int(live_stack.authed(live_stack.sign_in(is_whitelisted=True)).get("/me").json()["user_id"])
+    engine = session.engine_for(live_stack.database_url)
+    deck = _seed(engine, user_id=user_id)
+    shared_vector = [1.0] + [0.0] * (models.EMBEDDING_DIMENSIONS - 1)
+    with sqlalchemy.orm.Session(engine) as db:
+        db.add_all(
+            [
+                models.CardEmbedding(card_id=card_id, user_id=user_id, embedding=shared_vector, content_hash="stale")
+                for card_id in (deck.fees_id, deck.twin_id)
+            ]
+        )
+        db.commit()
+
+    with _replay(request, "card_search_rejected_key"):
+        found = _find(
+            engine, user_id=user_id, openai_key="sk-not-a-real-key", query="fees", like_card_id=str(deck.fees_id)
+        )
+
+    assert _ids(found) == [str(deck.twin_id)]
+    engine.dispose()
+
+
 def test_find_cards_needs_something_to_look_for_and_a_live_owned_card_to_start_from(live_stack: LiveStack) -> None:
     """No words, item or card is an error, as is a card to start from that is unknown, removed or someone else's; an
     item alone lists its cards, a topic's named by the topic or its primer version."""

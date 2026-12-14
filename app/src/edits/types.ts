@@ -61,7 +61,9 @@ export function viewOfRow(row: EditProposalRow): ProposalView | null {
   };
 }
 
-export function viewOfWire(wire: EditProposalWire): ProposalView {
+/** A just-streamed proposal; a wire of an unknown kind (a newer server) reads as null. */
+export function viewOfWire(wire: EditProposalWire): ProposalView | null {
+  if (!isTargetKind(wire.target_kind)) return null;
   return {
     id: wire.id,
     targetKind: wire.target_kind,

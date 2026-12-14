@@ -23,9 +23,18 @@ import {
   type CardSetView,
 } from "./cardSets";
 import { makeCardsAnswerId } from "./makeCards";
-import { groupSections, liveView, STILL_ANSWERING, unansweredState } from "./sections";
+import {
+  groupSections,
+  liveView,
+  STILL_ANSWERING,
+  unansweredState,
+} from "./sections";
 import { parseSegments, type AboutKind, type MessageRow } from "./types";
-import { useCardSetTicks, useChatItemId, useConversationCardSets } from "./useCardSets";
+import {
+  useCardSetTicks,
+  useChatItemId,
+  useConversationCardSets,
+} from "./useCardSets";
 import { useChatSession, type PendingQuestion } from "./useChatSession";
 
 // How often a chat waiting on an answer the server is still finishing asks for a sync.
@@ -42,7 +51,11 @@ export type ChatThreadState = {
   messages: MessageRow[];
   cardSets: Map<string, CardSetView[]>;
   ticksFor: (view: Pick<CardSetView, "id" | "cards">) => boolean[];
-  toggle: (view: Pick<CardSetView, "id" | "cards">, index: number, seeded: boolean[] | null) => void;
+  toggle: (
+    view: Pick<CardSetView, "id" | "cards">,
+    index: number,
+    seeded: boolean[] | null,
+  ) => void;
   proposals: ReturnType<typeof useConversationProposals>;
   updating: boolean;
   aboutKind: string | null;
@@ -67,21 +80,34 @@ export function useChatThread(input: {
   const { ticks, toggle } = useCardSetTicks();
   // Ticks an earlier question stored back a set up after a remount; toggled ticks win over them.
   const ticksFor = useCallback(
-    (view: Pick<CardSetView, "id" | "cards">) => ticksOf(ticks, view, seededTicks(messages, view)),
+    (view: Pick<CardSetView, "id" | "cards">) =>
+      ticksOf(ticks, view, seededTicks(messages, view)),
     [ticks, messages],
   );
 
   // The next question carries the open set's ticks when some card is unticked. Only a stored set can be open then: a
   // live answer blocks sending until its rows land. The latest proposed one is the open one.
   const openStoredSet = useMemo(
-    () => [...cardSets.values()].flat().findLast((cardSet) => cardSet.status === "proposed") ?? null,
+    () =>
+      [...cardSets.values()]
+        .flat()
+        .findLast((cardSet) => cardSet.status === "proposed") ?? null,
     [cardSets],
   );
   const choice = useMemo(
-    () => cardSetChoice(openStoredSet, openStoredSet ? ticksFor(openStoredSet) : []),
+    () =>
+      cardSetChoice(
+        openStoredSet,
+        openStoredSet ? ticksFor(openStoredSet) : [],
+      ),
     [openStoredSet, ticksFor],
   );
-  const { pending, send } = useChatSession({ conversationId, messages, about, cardSetChoice: choice });
+  const { pending, send } = useChatSession({
+    conversationId,
+    messages,
+    about,
+    cardSetChoice: choice,
+  });
 
   // A question with no answer and no overlay (the app was relaunched, or the chat reopened): the server may still be
   // finishing it. Poll for the answer while it is young, and re-read the clock so it turns failed after 3 minutes.
@@ -102,7 +128,11 @@ export function useChatThread(input: {
   const cardSetLive = (pending?.live.cardSets.length ?? 0) > 0;
   const openCardSet =
     (pending?.live.cardSets ?? []).some((wire) => wire.status === "proposed") ||
-    [...cardSets.values()].flat().some((cardSet) => shownCardSetStatus(cardSet, cardSetLive) === "proposed");
+    [...cardSets.values()]
+      .flat()
+      .some(
+        (cardSet) => shownCardSetStatus(cardSet, cardSetLive) === "proposed",
+      );
 
   const aboutKind = input.aboutKind ?? about?.kind ?? null;
   const aboutKnown = input.aboutKnown ?? true;
@@ -122,16 +152,34 @@ export function useChatThread(input: {
   };
 }
 
-type ChatThreadProps = { thread: ChatThreadState; online: boolean; onToast: (message: string) => void };
+type ChatThreadProps = {
+  thread: ChatThreadState;
+  online: boolean;
+  onToast: (message: string) => void;
+};
 
 /**
  * A chat's turns: stored questions and answers (with their edit proposals and card sets), an unanswered question's
  * waiting or failed answer, and the live question's overlay.
  */
 export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
-  const { pending, send, unanswered, messages, cardSets, ticksFor, toggle, proposals, updating, aboutKind, aboutKnown } =
-    thread;
-  const turns = useMemo(() => messages.filter((message) => message.id !== pending?.userMessageId), [messages, pending]);
+  const {
+    pending,
+    send,
+    unanswered,
+    messages,
+    cardSets,
+    ticksFor,
+    toggle,
+    proposals,
+    updating,
+    aboutKind,
+    aboutKnown,
+  } = thread;
+  const turns = useMemo(
+    () => messages.filter((message) => message.id !== pending?.userMessageId),
+    [messages, pending],
+  );
   const makeCardsOn = makeCardsAnswerId({
     turns,
     hasCardSet: (id) => cardSets.has(id),
@@ -141,7 +189,11 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
   const offerMakeCards = aboutKnown ? makeCardsOn : null;
   const unansweredQuestion = unanswered ? messages.at(-1) : undefined;
   // Targets with a proposal in the live answer: older still-proposed ones for them are superseded.
-  const liveTargets = new Set((pending?.live.proposals ?? []).map((wire) => `${wire.target_kind}:${wire.target_id}`));
+  const liveTargets = new Set(
+    (pending?.live.proposals ?? []).map(
+      (wire) => `${wire.target_kind}:${wire.target_id}`,
+    ),
+  );
   // A set in the live answer replaces every still-proposed stored one, as the server does when it saves it.
   const cardSetLive = (pending?.live.cardSets.length ?? 0) > 0;
 
@@ -149,16 +201,28 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
     <>
       {turns.map((message, index) =>
         message.role === "user" ? (
-          <UserBubble key={message.id} text={message.text} index={index} choice={storedChoice(message.segments)} />
+          <UserBubble
+            key={message.id}
+            text={message.text}
+            index={index}
+            choice={storedChoice(message.segments)}
+          />
         ) : (
           <AnswerView
             key={message.id}
             index={index}
             sections={groupSections(parseSegments(message.segments))}
-            quietLabels={(proposals.get(message.id) ?? []).length > 0 || cardSets.has(message.id)}
+            quietLabels={
+              (proposals.get(message.id) ?? []).length > 0 ||
+              cardSets.has(message.id)
+            }
             failed={message.status === "failed"}
             onRetry={() => retry(turns, index, send)}
-            onMakeCards={message.id === offerMakeCards ? () => send(MAKE_CARDS_MESSAGE, false) : undefined}
+            onMakeCards={
+              message.id === offerMakeCards
+                ? () => send(MAKE_CARDS_MESSAGE, false)
+                : undefined
+            }
           >
             {(proposals.get(message.id) ?? []).map((proposal) => (
               <EditProposalCard
@@ -166,7 +230,9 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
                 proposal={proposal}
                 ready
                 online={online}
-                supersededLive={liveTargets.has(`${proposal.targetKind}:${proposal.targetId}`)}
+                supersededLive={liveTargets.has(
+                  `${proposal.targetKind}:${proposal.targetId}`,
+                )}
                 onToast={onToast}
               />
             ))}
@@ -179,7 +245,9 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
                 replacedLive={cardSetLive}
                 updating={updating}
                 kept={ticksFor(cardSet)}
-                onToggle={(index) => toggle(cardSet, index, seededTicks(messages, cardSet))}
+                onToggle={(index) =>
+                  toggle(cardSet, index, seededTicks(messages, cardSet))
+                }
                 onToast={onToast}
               />
             ))}
@@ -193,29 +261,42 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
           thinking={unanswered === "waiting" ? STILL_ANSWERING : null}
           sentAt={new Date(unansweredQuestion.createdAt).getTime()}
           failed={unanswered === "failed"}
-          onRetry={() => send(unansweredQuestion.text, unansweredQuestion.webSearch === 1)}
+          onRetry={() =>
+            send(unansweredQuestion.text, unansweredQuestion.webSearch === 1)
+          }
         />
       ) : null}
       {pending ? (
         <>
-          <UserBubble text={pending.text} index={turns.length} choice={pending.cardSetChoice} />
+          <UserBubble
+            text={pending.text}
+            index={turns.length}
+            choice={pending.cardSetChoice}
+          />
           <AnswerView
             index={turns.length + 1}
             {...liveView(pending.live)}
             sentAt={pending.sentAt}
-            quietLabels={pending.live.proposals.length > 0 || pending.live.cardSets.length > 0}
+            quietLabels={
+              pending.live.proposals.length > 0 ||
+              pending.live.cardSets.length > 0
+            }
             failed={pending.live.failed}
             onRetry={() => send(pending.text, pending.webSearch)}
           >
-            {pending.live.proposals.map((wire) => (
-              <EditProposalCard
-                key={wire.id}
-                proposal={viewOfWire(wire)}
-                ready={pending.live.messageId !== null}
-                online={online}
-                onToast={onToast}
-              />
-            ))}
+            {pending.live.proposals.map((wire) => {
+              const view = viewOfWire(wire);
+              if (view === null) return null;
+              return (
+                <EditProposalCard
+                  key={wire.id}
+                  proposal={view}
+                  ready={pending.live.messageId !== null}
+                  online={online}
+                  onToast={onToast}
+                />
+              );
+            })}
             {pending.live.cardSets.map((wire) => {
               const view = viewOfCardSetWire(wire);
               return (
@@ -226,7 +307,9 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
                   online={online}
                   updating={updating}
                   kept={ticksFor(view)}
-                  onToggle={(index) => toggle(view, index, seededTicks(messages, view))}
+                  onToggle={(index) =>
+                    toggle(view, index, seededTicks(messages, view))
+                  }
                   onToast={onToast}
                 />
               );
@@ -244,15 +327,32 @@ function retry(
   answerIndex: number,
   send: (text: string, web: boolean) => void,
 ): void {
-  const question = turns.slice(0, answerIndex).findLast((turn) => turn.role === "user");
+  const question = turns
+    .slice(0, answerIndex)
+    .findLast((turn) => turn.role === "user");
   if (question) send(question.text, question.webSearch === 1);
 }
 
 /** A question, with a muted "Kept 3 of 5 cards" under it when it carried the open card set's Keep ticks. */
-function UserBubble({ text, index, choice }: { text: string; index: number; choice: CardSetChoice | null }) {
+function UserBubble({
+  text,
+  index,
+  choice,
+}: {
+  text: string;
+  index: number;
+  choice: CardSetChoice | null;
+}) {
   const theme = useTheme();
   return (
-    <View style={{ alignSelf: "flex-end", alignItems: "flex-end", maxWidth: "85%", gap: theme.spacing.xs }}>
+    <View
+      style={{
+        alignSelf: "flex-end",
+        alignItems: "flex-end",
+        maxWidth: "85%",
+        gap: theme.spacing.xs,
+      }}
+    >
       <View
         testID={`chat-user-${index}`}
         style={{
@@ -265,7 +365,11 @@ function UserBubble({ text, index, choice }: { text: string; index: number; choi
         <Text>{text}</Text>
       </View>
       {choice ? (
-        <Text testID={`chat-user-${index}-kept`} variant="secondary" tone="ink3">
+        <Text
+          testID={`chat-user-${index}-kept`}
+          variant="secondary"
+          tone="ink3"
+        >
           {choiceLine(choice)}
         </Text>
       ) : null}

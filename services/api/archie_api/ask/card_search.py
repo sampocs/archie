@@ -3,7 +3,8 @@
 Card embeddings are made lazily, here: a search that wants meaning embeds the owner's live cards whose embedding is
 missing or out of date (their question or answer changed since) in the same embeddings request as the query text, then
 upserts them in a short transaction. Cards are written in many places, and this covers all of them with no hooks. The
-OpenAI call holds no transaction. Without a key, or when the call fails, the search is by keyword only.
+OpenAI call holds no transaction. Without a key, the search is by keyword only; when the call fails, the query's
+words still rank by keyword and a card to start from still ranks by its already stored vector, which needs no call.
 
 Keyword and meaning candidates are merged by reciprocal rank fusion, as library search merges passages
 (`archie_db.search`); meaning candidates past `CARD_MEANING_MAX_DISTANCE` are dropped, so unrelated cards don't come
@@ -93,17 +94,21 @@ def find(engine: sqlalchemy.Engine, *, card_query: CardQuery, openai_key: str | 
     """
     query = card_query.query if search.any_terms(card_query.query) else None
     wants_meaning = query is not None or card_query.like_card_id is not None
+    # With no key the search is keyword-only; a failed call (None) still leaves the like card's stored vector usable.
     embedded = (
         _embed(engine, user_id=card_query.user_id, openai_key=openai_key, query=query)
         if openai_key is not None and wants_meaning
         else None
     )
+    uses_stored_vectors = openai_key is not None
 
     with sqlalchemy.orm.Session(engine) as db:
         if embedded is not None and embedded.cards:
             _store(db, user_id=card_query.user_id, vectors=embedded.cards)
             db.commit()
-        ranked = _ranked_ids(db, card_query=card_query, embedded=embedded, limit=limit)
+        ranked = _ranked_ids(
+            db, card_query=card_query, embedded=embedded, uses_stored_vectors=uses_stored_vectors, limit=limit
+        )
         cards = {card.id: card for card in db.scalars(sqlalchemy.select(models.Card).where(models.Card.id.in_(ranked)))}
         return [_found(db, card=cards[card_id]) for card_id in ranked]
 
@@ -172,9 +177,18 @@ def _store(db: sqlalchemy.orm.Session, *, user_id: int, vectors: Sequence[tuple[
 
 
 def _ranked_ids(
-    db: sqlalchemy.orm.Session, *, card_query: CardQuery, embedded: _Embedded | None, limit: int
+    db: sqlalchemy.orm.Session,
+    *,
+    card_query: CardQuery,
+    embedded: _Embedded | None,
+    uses_stored_vectors: bool,
+    limit: int,
 ) -> list[uuid.UUID]:
-    """The best `limit` cards: keyword and meaning candidates fused, or, with neither, the item's cards oldest first."""
+    """The best `limit` cards: keyword and meaning candidates fused, or, with neither, the item's cards oldest first.
+
+    The query's vector needs `embedded`; the like card's stored vector needs only `uses_stored_vectors` (a key was
+    given), so it still counts when the embeddings call failed.
+    """
     criteria = [models.Card.user_id == card_query.user_id, models.Card.deleted_at.is_(None)]
     if card_query.within is not None:
         criteria.append(card_query.within)
@@ -184,7 +198,10 @@ def _ranked_ids(
 
     # A card to start from searches by its question's words and its own embedding, besides the query's.
     words = search.any_terms(f"{card_query.query} {like_card.question if like_card is not None else ''}")
-    candidates = [] if embedded is None else [embedded.query, _stored_vector(db, card=like_card)]
+    candidates = [
+        embedded.query if embedded is not None else None,
+        _stored_vector(db, card=like_card) if uses_stored_vectors else None,
+    ]
     meaning_vectors = [candidate for candidate in candidates if candidate is not None]
     if not words and not meaning_vectors:
         statement = sqlalchemy.select(models.Card.id).where(*criteria).order_by(models.Card.created_at, models.Card.id)

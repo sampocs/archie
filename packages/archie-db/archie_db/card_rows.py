@@ -39,7 +39,7 @@ def owned_live_card(db: sqlalchemy.orm.Session, *, user_id: int, card_id: uuid.U
 
 
 def origin_title(db: sqlalchemy.orm.Session, *, card: models.Card) -> str | None:
-    """The title of the source, take or topic a card came from; None when it has no such origin (a brief or chat)."""
+    """The title of the source, take or topic a card came from; None when it has no such origin (a chat's)."""
     if card.source_id is not None:
         source = db.get_one(models.Source, card.source_id)
         return source.title or source.url
@@ -49,6 +49,32 @@ def origin_title(db: sqlalchemy.orm.Session, *, card: models.Card) -> str | None
         primer = db.get_one(models.TopicPrimer, card.topic_primer_id)
         return db.get_one(models.Topic, primer.topic_id).name
     return None
+
+
+def origin_is_live(db: sqlalchemy.orm.Session, *, card: models.Card) -> bool:
+    """Whether the card's origin still stands, so bringing it back would not resurrect an orphan or a duplicate: its
+    source is live and the card is from the source's current summary (or is a foundation card, which only a primer
+    rewrite retires), its take is live, or its topic primer is the topic's current one. A card with no origin (a
+    chat's) always is."""
+    if card.source_id is not None:
+        source = db.get_one(models.Source, card.source_id)
+        if source.deleted_at is not None:
+            return False
+        if card.kind == models.CardKind.FOUNDATION.value:
+            return True
+        current_summary_id = db.scalar(
+            sqlalchemy.select(models.SourceArtifact.id).where(
+                models.SourceArtifact.source_id == card.source_id,
+                models.SourceArtifact.kind == models.ArtifactKind.SUMMARY.value,
+                models.SourceArtifact.is_current,
+            )
+        )
+        return card.artifact_id == current_summary_id
+    if card.take_id is not None:
+        return db.get_one(models.Take, card.take_id).deleted_at is None
+    if card.topic_primer_id is not None:
+        return db.get_one(models.TopicPrimer, card.topic_primer_id).is_current
+    return True
 
 
 def detail_lines(lines: Sequence[str]) -> list[str]:

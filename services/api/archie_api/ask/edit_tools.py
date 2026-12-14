@@ -44,6 +44,7 @@ MAX_REPLACEMENTS = 20
 MAX_QUESTION_CHARACTERS = 500
 MAX_ANSWER_CHARACTERS = 2000
 PROPOSED = "shown to the owner with Apply and Discard; nothing has changed yet"
+REMOVAL_PROPOSED = "shown to the owner with Remove and Discard; nothing has changed yet"
 _CLIP_CHARACTERS = 80
 
 # A tuple, not a set: the tool schema's enum lists them, and a stable order keeps the request stable.
@@ -491,7 +492,7 @@ def _propose_card_removal(db: sqlalchemy.orm.Session, context: ToolContext, tool
         before=snapshot.content,
         after={},
     )
-    return {"proposal_id": str(proposal.id), "status": PROPOSED}, proposal
+    return {"proposal_id": str(proposal.id), "status": REMOVAL_PROPOSED}, proposal
 
 
 # find_cards isn't here: it opens its own sessions around its embeddings call (see `_handled`).

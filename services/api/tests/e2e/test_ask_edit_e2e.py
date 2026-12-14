@@ -485,7 +485,10 @@ def test_a_card_removal_names_a_live_owned_card_and_another_to_keep_and_supersed
     for message, outcomes in refusals.items():
         assert all(outcome.result["is_error"] and message in outcome.result["content"] for outcome in outcomes)
 
-    first = remove(card_id, TWIN_ID).proposal
+    valid = remove(card_id, TWIN_ID)
+    assert json.loads(valid.result["content"])["status"] == edit_tools.REMOVAL_PROPOSED
+    assert "Remove and Discard" in edit_tools.REMOVAL_PROPOSED
+    first = valid.proposal
     assert first is not None
     assert first.to_event() | {"id": None} == {
         "id": None, "target_kind": "card_removal", "target_id": str(card_id), "title": FEES_QUESTION,

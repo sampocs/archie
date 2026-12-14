@@ -67,14 +67,14 @@ def _seed(live_stack: LiveStack, *, user_id: int) -> Seeded:
         )  # fmt: skip
         db.add(source)
         db.flush()
-        pipeline.write_artifact(
+        summary = pipeline.write_artifact(
             db, source=source, kind=models.ArtifactKind.SUMMARY, content={"summary": SUMMARY, "cards": []},
             model="m", prompt_version="p",
         )  # fmt: skip
         card = models.Card(
-            id=uuid.uuid4(), user_id=user_id, source_id=source.id, kind=models.CardKind.CONCEPT.value,
-            question="What do fees do?", answer="They compound.", detail=FEES_DETAIL,
-            change_seq=changes.next_change_seq(),
+            id=uuid.uuid4(), user_id=user_id, source_id=source.id, artifact_id=summary.id,
+            kind=models.CardKind.CONCEPT.value, question="What do fees do?", answer="They compound.",
+            detail=FEES_DETAIL, change_seq=changes.next_change_seq(),
         )  # fmt: skip
         take = models.Take(
             id=uuid.uuid4(), user_id=user_id, kind=models.TakeKind.OPINION.value, title="Rates", current_version=0,
@@ -438,3 +438,118 @@ def test_a_card_removal_goes_stale_when_the_card_is_gone_and_undo_is_refused_onc
         "/versions/restore", json={"target_kind": "card_removal", "target_id": str(seeded.card_id), "version": 1}
     )
     assert restore.status_code == 422
+
+
+def _apply_removal(live_stack: LiveStack, authed: httpx.Client, seeded: Seeded, *, card_id: uuid.UUID) -> str:
+    """A proposed removal of `card_id`, applied."""
+    removal = _propose(
+        live_stack, seeded, kind=models.ProposalKind.CARD_REMOVAL, target_id=card_id, before=CARD_SHAPE, after={}
+    )
+    assert authed.post(f"/ask/edits/{removal}/apply").json()["status"] == "applied"
+    return removal
+
+
+def _assert_undo_refused_and_card_still_retired(authed: httpx.Client, removal: str, card_id: uuid.UUID) -> None:
+    refused = authed.post(f"/ask/edits/{removal}/undo")
+
+    assert (refused.status_code, refused.json()["detail"]) == (409, "changed since")
+    [card] = [card for card in _rows(authed)["cards"] if card["id"] == str(card_id)]
+    assert card["deleted_at"] is not None
+
+
+def test_undo_of_a_removal_is_refused_once_the_cards_source_was_deleted(
+    live_stack: LiveStack, authed: httpx.Client
+) -> None:
+    """A source deleted after the removal leaves nothing to bring the card back to, so Undo is 409 and the card stays
+    retired."""
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    removal = _apply_removal(live_stack, authed, seeded, card_id=seeded.card_id)
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        db.get_one(models.Source, seeded.source_id).deleted_at = sqlalchemy.func.now()
+        db.commit()
+
+    _assert_undo_refused_and_card_still_retired(authed, removal, seeded.card_id)
+
+
+def test_undo_of_a_removal_is_refused_once_the_source_was_analyzed_again(
+    live_stack: LiveStack, authed: httpx.Client
+) -> None:
+    """A re-analysis retires the cards of the older summary; Undo must not bring one back beside the new cards."""
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    removal = _apply_removal(live_stack, authed, seeded, card_id=seeded.card_id)
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        pipeline.write_artifact(
+            db, source=db.get_one(models.Source, seeded.source_id), kind=models.ArtifactKind.SUMMARY,
+            content={"summary": SUMMARY, "cards": []}, model="m", prompt_version="p",
+        )  # fmt: skip
+        db.commit()
+
+    _assert_undo_refused_and_card_still_retired(authed, removal, seeded.card_id)
+
+
+def test_undo_of_a_removal_is_refused_once_the_cards_take_was_deleted(
+    live_stack: LiveStack, authed: httpx.Client
+) -> None:
+    """Same for a take's card: with the take deleted, Undo is 409 and the card stays retired."""
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        take_card = models.Card(
+            id=uuid.uuid4(), user_id=seeded.user_id, take_id=seeded.take_id, kind=models.CardKind.CONCEPT.value,
+            question="What do fees do?", answer="They compound.", detail=FEES_DETAIL,
+            change_seq=changes.next_change_seq(),
+        )  # fmt: skip
+        db.add(take_card)
+        db.commit()
+        take_card_id = take_card.id
+    removal = _apply_removal(live_stack, authed, seeded, card_id=take_card_id)
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        db.get_one(models.Take, seeded.take_id).deleted_at = sqlalchemy.func.now()
+        db.commit()
+
+    _assert_undo_refused_and_card_still_retired(authed, removal, take_card_id)
+
+
+def test_undo_of_a_removal_is_refused_once_the_topic_primer_was_rewritten_and_allowed_while_it_is_current(
+    live_stack: LiveStack, authed: httpx.Client
+) -> None:
+    """A topic-primer card comes back only while its primer is still the topic's current one."""
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        topic = models.Topic(
+            id=uuid.uuid4(), user_id=seeded.user_id, domain="Macro", name="Reserves",
+            origin=models.TopicOrigin.USER.value, change_seq=changes.next_change_seq(),
+        )  # fmt: skip
+        db.add(topic)
+        db.flush()
+        primer = models.TopicPrimer(
+            id=uuid.uuid4(), user_id=seeded.user_id, topic_id=topic.id, version=1, is_current=True,
+            content={"markdown": "## Reserves"}, change_seq=changes.next_change_seq(),
+        )  # fmt: skip
+        db.add(primer)
+        db.flush()
+        card = models.Card(
+            id=uuid.uuid4(), user_id=seeded.user_id, topic_primer_id=primer.id, kind=models.CardKind.CONCEPT.value,
+            question="What do fees do?", answer="They compound.", detail=FEES_DETAIL,
+            change_seq=changes.next_change_seq(),
+        )  # fmt: skip
+        db.add(card)
+        db.commit()
+        card_id, primer_id = card.id, primer.id
+    live_removal = _apply_removal(live_stack, authed, seeded, card_id=card_id)
+    assert authed.post(f"/ask/edits/{live_removal}/undo").json()["status"] == "undone"
+
+    stale_removal = _apply_removal(live_stack, authed, seeded, card_id=card_id)
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, seeded.user_id)
+        db.get_one(models.TopicPrimer, primer_id).is_current = False
+        db.commit()
+
+    refused = authed.post(f"/ask/edits/{stale_removal}/undo")
+
+    assert (refused.status_code, refused.json()["detail"]) == (409, "changed since")
+    assert all(card["deleted_at"] is not None for card in _rows(authed)["cards"] if card["id"] == str(card_id))

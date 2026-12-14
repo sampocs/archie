@@ -14,7 +14,14 @@ import { haptic } from "@/ui/haptics";
 import { isConflict, sendEditAction, type EditAction } from "./api";
 import { editLines, parseCard, parseContent } from "./content";
 import { foldUnchanged, lineDiff, type ShownLine } from "./diff";
-import { KICKERS, NETWORK_FAILED, shownStatus, statusLine, targetHref, UNDO_CONFLICT } from "./proposalState";
+import {
+  KICKERS,
+  NETWORK_FAILED,
+  shownStatus,
+  statusLine,
+  targetHref,
+  undoConflictMessage,
+} from "./proposalState";
 import type { ProposalView } from "./types";
 import { useProposalRow } from "./useProposals";
 import { useTargetVersions } from "./useTargetVersions";
@@ -64,7 +71,7 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
           return;
         }
         // Any other 409 means the server already moved the proposal on; the sync below brings its state.
-        if (action === "undo" && isConflict(error)) onToast(UNDO_CONFLICT);
+        if (action === "undo" && isConflict(error)) onToast(undoConflictMessage(proposal.targetKind));
         else if (!isConflict(error)) onToast(NETWORK_FAILED);
       })
       .finally(() => {
@@ -80,7 +87,7 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
       <Text variant="kicker" tone="ink2">
         {KICKERS[proposal.targetKind]}
       </Text>
-      {href ? (
+      {isRemoval ? null : href ? (
         <Pressable testID={`edit-title-${id}`} hitSlop={8} onPress={() => router.push(href)}>
           <Text variant="headline">{`${proposal.title} ›`}</Text>
         </Pressable>

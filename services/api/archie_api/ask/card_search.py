@@ -52,7 +52,7 @@ class CardQuery:
 
 @dataclass(frozen=True)
 class FoundCard:
-    """A found card, where it came from (None for a brief's or chat's), and how often the owner has reviewed it."""
+    """A found card, where it came from (None for a chat's), and how often the owner has reviewed it."""
 
     id: uuid.UUID
     question: str

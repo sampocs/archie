@@ -4,7 +4,8 @@ None of these calls a model, so each runs in one transaction under the user's wr
 writes the proposal's `after` as the target's next version only while the target is still at the version the edit
 was proposed against; otherwise the proposal goes stale and nothing is written. Undo restores that version only while
 the edit's own version is still current. A card removal retires the card whatever its text is now (stale only once the
-card is gone), and its Undo brings the card back while it is still retired. Repeating a finished action returns the
+card is gone), and its Undo brings the card back while it is still retired and its source, take or topic primer
+still stands (else 409, as the card would return as an orphan or a duplicate). Repeating a finished action returns the
 proposal unchanged.
 """
 
@@ -160,9 +161,12 @@ def _apply_removal(db: orm.Session, *, user: models.User, proposal: models.EditP
 
 
 def _undo_removal(db: orm.Session, *, user: models.User, proposal: models.EditProposal) -> schemas.EditProposalOut:
-    """Bring the card back with its review state, while it is still retired; once it is live again, 409."""
+    """Bring the card back with its review state, while it is still retired and where it came from still stands; once
+    it is live again, or its source, take or primer is gone or replaced, 409."""
     card = db.get(models.Card, proposal.target_id)
     if card is None or card.user_id != user.id or card.deleted_at is None:
+        raise fastapi.HTTPException(status_code=409, detail=CHANGED_SINCE)
+    if not card_rows.origin_is_live(db, card=card):
         raise fastapi.HTTPException(status_code=409, detail=CHANGED_SINCE)
 
     card_rows.restore_card(db, card_id=card.id)

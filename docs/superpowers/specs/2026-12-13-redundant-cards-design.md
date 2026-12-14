@@ -67,7 +67,8 @@ and its `<app_record>` history.
   this kind of card" signal for future generation.
 - Undo: allowed while the card is still retired; clears `deleted_at` with a fresh `change_seq` (a new
   `card_rows.restore_card` helper), so the card comes back with its FSRS state and review history intact. Card already
-  live → 409 `changed since`, as edits do.
+  live, or its origin gone (source or take deleted, source re-analyzed, topic primer rewritten: `card_rows.origin_is_live`)
+  → 409 `changed since`, as edits do.
 - Discard and superseding: as for edits. A removal and an edit of the same card are different targets and don't
   supersede each other.
 - Merge = two proposals in one answer: `propose_card_edit` on the kept card (folding in what the removed one covered)

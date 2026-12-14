@@ -1,4 +1,4 @@
-import { shownStatus, statusLine, targetHref } from "./proposalState";
+import { KICKERS, shownStatus, statusLine, targetHref, undoConflictMessage } from "./proposalState";
 
 describe("shownStatus", () => {
   it("shows a proposal as stale once this phone's copy of the target moved past its base version", () => {
@@ -41,4 +41,14 @@ it("words a removal's ending as removed, not applied, and a stale one as already
   expect(statusLine("card_removal", "undone")).toBe("Undone");
   expect(statusLine("card", "applied")).toBe("Applied");
   expect(statusLine("card", "stale")).toBe("Changed since you asked. Ask again to redo it.");
+});
+
+it("titles a removal 'Remove card', apart from a card edit's kicker", () => {
+  expect(KICKERS.card_removal).toBe("Remove card");
+  expect(KICKERS.card).toBe("Edit · Card");
+});
+
+it("words a refused Undo of a removal without pointing at Earlier versions, which removals don't have", () => {
+  expect(undoConflictMessage("card_removal")).toBe("This card is already back.");
+  expect(undoConflictMessage("card")).toContain("Earlier versions");
 });

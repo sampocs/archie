@@ -6,7 +6,7 @@ export const KICKERS: Record<EditTargetKind, string> = {
   topic_primer: "Edit · Topic primer",
   take: "Edit · Take",
   card: "Edit · Card",
-  card_removal: "Edit · Card",
+  card_removal: "Remove card",
 };
 
 export const STATUS_LINES: Record<Exclude<EditStatus, "proposed">, string> = {
@@ -25,7 +25,14 @@ export const REMOVAL_STATUS_LINES: Record<Exclude<EditStatus, "proposed">, strin
 };
 
 export const NETWORK_FAILED = "Couldn't reach Archie. Try again.";
-export const UNDO_CONFLICT = "This was changed since. Use Earlier versions to go back.";
+const UNDO_CONFLICT = "This was changed since. Use Earlier versions to go back.";
+// A removal has no earlier versions; its Undo is refused when the card is already back or its origin is gone.
+const REMOVAL_UNDO_CONFLICT = "This card is already back.";
+
+/** What to tell the owner when Undo is refused with a conflict. */
+export function undoConflictMessage(targetKind: EditTargetKind): string {
+  return targetKind === "card_removal" ? REMOVAL_UNDO_CONFLICT : UNDO_CONFLICT;
+}
 
 /**
  * The status the card shows. A proposal whose target this phone already holds at a newer version can't apply, so it

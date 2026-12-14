@@ -103,14 +103,13 @@ class ArtifactKind(StrEnum):
 class CardKind(StrEnum):
     """The shape of a spaced-repetition card.
 
-    `foundation` cards come from primers, `quiz` cards from briefs, `take` cards from the owner's takes.
+    `foundation` cards come from primers, `take` cards from the owner's takes.
     """
 
     CONCEPT = "concept"
     MECHANISM = "mechanism"
     NUMBER = "number"
     FOUNDATION = "foundation"
-    QUIZ = "quiz"
     TAKE = "take"
 
 
@@ -177,7 +176,6 @@ class JobKind(StrEnum):
     TOPIC_PRIMER = "topic_primer"
     CLEAN_TEXT = "clean_text"
     UPDATE_BRIEF = "update_brief"
-    NEWS_QUIZ = "news_quiz"
     FETCH_COLLECTION_ITEM = "fetch_collection_item"
     CLEAN_TAKE = "clean_take"
     TAKE_CARDS = "take_cards"
@@ -927,14 +925,14 @@ class SourceArtifact(Base):
 
 
 # Exactly one origin per card; `take_version_id` and `message_id` only record which version or answer it came from.
-CARD_ORIGIN_CHECK = "num_nonnulls(source_id, topic_primer_id, brief_id, take_id, conversation_id) = 1"
+CARD_ORIGIN_CHECK = "num_nonnulls(source_id, topic_primer_id, take_id, conversation_id) = 1"
 
 
 class Card(Base):
     """A spaced-repetition question and answer, with its FSRS state as the phone's scheduler last wrote it.
 
     Its origin is a source (cards from the summary, or foundation cards from the source's primer, with `artifact_id`
-    naming that summary or primer version), a topic primer (foundation cards), a brief (quiz cards), a take (take
+    naming that summary or primer version), a topic primer (foundation cards), a take (take
     cards, with `take_version_id` naming the version they were written from) or a chat (a card made from an answer,
     with `message_id` naming it; no longer made). A card saved from a chat's card set belongs to the chat item (a
     `chat` source), with `message_id` naming the answer that proposed it.
@@ -956,9 +954,6 @@ class Card(Base):
     )
     topic_primer_id: Mapped[uuid.UUID | None] = mapped_column(
         postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("topic_primers.id", ondelete="CASCADE")
-    )
-    brief_id: Mapped[uuid.UUID | None] = mapped_column(
-        postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("briefs.id", ondelete="CASCADE")
     )
     take_id: Mapped[uuid.UUID | None] = mapped_column(
         postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("takes.id", ondelete="CASCADE")
@@ -984,8 +979,6 @@ class Card(Base):
     last_review_at: Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP)
     reps: Mapped[int] = mapped_column(sqlalchemy.Integer, server_default="0")
     lapses: Mapped[int] = mapped_column(sqlalchemy.Integer, server_default="0")
-    # Quiz cards only: after this they are no longer offered.
-    expires_at: Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP)
     # Not reviewable before this; null means at once. Only the books bootstrap sets it, to release cards over weeks.
     available_at: Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP)
     # The current version; `card_versions` holds the history once the card has been changed at least once.

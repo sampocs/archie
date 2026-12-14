@@ -43,7 +43,6 @@ class ActionType(StrEnum):
     REVIEW_CARD = "review_card"
     DROP_CARD = "drop_card"
     SET_CARDS_OFF = "set_cards_off"
-    REQUEST_NEWS_QUIZ = "request_news_quiz"
     SET_FAVORITE = "set_favorite"
     CREATE_COLLECTION = "create_collection"
     UPDATE_COLLECTION = "update_collection"
@@ -163,7 +162,6 @@ class CardOut(pydantic.BaseModel):
     id: uuid.UUID
     source_id: uuid.UUID | None
     topic_primer_id: uuid.UUID | None
-    brief_id: uuid.UUID | None
     take_id: uuid.UUID | None
     take_version_id: uuid.UUID | None
     conversation_id: uuid.UUID | None
@@ -181,7 +179,6 @@ class CardOut(pydantic.BaseModel):
     last_review_at: datetime.datetime | None
     reps: int
     lapses: int
-    expires_at: datetime.datetime | None
     # Not reviewable before this; null for every card but the books bootstrap's.
     available_at: datetime.datetime | None
     created_at: datetime.datetime

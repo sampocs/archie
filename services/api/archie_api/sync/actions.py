@@ -67,7 +67,6 @@ HANDLERS: dict[schemas.ActionType, ActionHandler] = {
     schemas.ActionType.REVIEW_CARD: review_actions.review_card,
     schemas.ActionType.DROP_CARD: review_actions.drop_card,
     schemas.ActionType.SET_CARDS_OFF: review_actions.set_cards_off,
-    schemas.ActionType.REQUEST_NEWS_QUIZ: review_actions.request_news_quiz,
     # Collections
     schemas.ActionType.CREATE_COLLECTION: collection_actions.create_collection,
     schemas.ActionType.UPDATE_COLLECTION: collection_actions.update_collection,

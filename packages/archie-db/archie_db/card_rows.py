@@ -1,12 +1,11 @@
 """Card rows shared by the API and the worker: ownership, a card's stored detail, retiring cards, the user's card
-preferences, done briefs.
+preferences.
 
 Every function that writes expects the caller to hold `changes.lock_user_writes` for the user.
 """
 
 from __future__ import annotations
 
-import datetime
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -17,10 +16,6 @@ import sqlalchemy.orm
 from archie_db import changes, models
 
 MAX_PREFERENCE_NOTES = 20
-QUIZ_LIFETIME = datetime.timedelta(days=7)
-QUIZ_BRIEF_WINDOW = datetime.timedelta(days=7)
-# The `news_quiz` job payload key naming the week (the phone's local Sunday, "YYYY-MM-DD") it was asked for.
-WEEK_START_KEY = "week_start"
 # A card's detail lines are stored as one text, joined by this.
 DETAIL_SEPARATOR = "\n"
 # The most the card rules let a writer give a card, when the owner asks for more detail (0-3 lines is the default).
@@ -79,20 +74,3 @@ def recent_preferences(
         .limit(limit)
     )
     return [PreferenceNote(kind=models.CardPreferenceKind(row.kind), note=row.note) for row in rows]
-
-
-def recently_done_briefs(
-    db: sqlalchemy.orm.Session, *, user_id: int, window: datetime.timedelta = QUIZ_BRIEF_WINDOW
-) -> list[models.Brief]:
-    """The user's briefs marked Done within `window` of now (the database's clock), newest first."""
-    return list(
-        db.scalars(
-            sqlalchemy.select(models.Brief)
-            .where(
-                models.Brief.user_id == user_id,
-                models.Brief.status == models.BriefStatus.DONE.value,
-                models.Brief.done_at >= sqlalchemy.func.now() - window,
-            )
-            .order_by(models.Brief.done_at.desc())
-        )
-    )

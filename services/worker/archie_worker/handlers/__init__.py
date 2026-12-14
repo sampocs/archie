@@ -19,7 +19,6 @@ from archie_worker.handlers import (
     file_topic,
     load_images,
     name_chat,
-    news_quiz,
     note_cards,
     primer,
     take_cards,
@@ -82,8 +81,6 @@ HANDLERS: dict[models.JobKind, HandlerSpec] = {
     models.JobKind.FETCH_COLLECTION_ITEM: HandlerSpec(
         run=fetch_collection_item.handle, on_final_failure=fetch_collection_item.mark_failed
     ),
-    # No failure hook: a failed quiz only means no quiz this week.
-    models.JobKind.NEWS_QUIZ: HandlerSpec(run=news_quiz.handle),
     # When it gives up the take shows its raw text with Try again, and still gets its cards.
     models.JobKind.CLEAN_TAKE: HandlerSpec(run=clean_take.handle, on_final_failure=clean_take.mark_failed),
     # No failure hook: a take without cards still reads fine.

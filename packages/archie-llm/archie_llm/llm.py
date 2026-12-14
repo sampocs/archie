@@ -68,7 +68,6 @@ BRIEF_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
 GRADE_MODELS = ModelPair(primary=HAIKU)
 URL_TITLE_MODELS = ModelPair(primary=HAIKU)
 CARE_MODELS = ModelPair(primary=HAIKU, fallback=SONNET)
-NEWS_QUIZ_MODELS = ModelPair(primary=HAIKU, fallback=SONNET)
 # No fallback: when Haiku gives no usable name, the chat gets the fallback name instead.
 NAME_CHAT_MODELS = ModelPair(primary=HAIKU)
 

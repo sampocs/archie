@@ -616,7 +616,7 @@ def test_0016_keeps_existing_sources_and_adds_note_columns(test_database_url: st
 def test_0021_deletes_quiz_cards_and_jobs_drops_their_columns_and_downgrade_restores_them(
     test_database_url: str,
 ) -> None:
-    """Quiz cards (with their reviews) and `news_quiz` jobs go; other cards and jobs stay; the columns round-trip."""
+    """Quiz cards and `news_quiz` jobs go; other cards and jobs stay; the columns round-trip."""
     migrate.downgrade(test_database_url)
     migrate.upgrade(test_database_url, "0020")
     engine = session.engine_for(test_database_url)

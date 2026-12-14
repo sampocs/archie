@@ -43,7 +43,7 @@ def downgrade() -> None:
             nullable=True,
         ),
     )
-    op.add_column("cards", sqlalchemy.Column("expires_at", sqlalchemy.TIMESTAMP(), nullable=True))
+    op.add_column("cards", sqlalchemy.Column("expires_at", sqlalchemy.DateTime(timezone=True), nullable=True))
     op.drop_constraint(CHECK_NAME, "cards", type_="check")
     op.create_check_constraint(
         CHECK_NAME, "cards", "num_nonnulls(source_id, topic_primer_id, brief_id, take_id, conversation_id) = 1"

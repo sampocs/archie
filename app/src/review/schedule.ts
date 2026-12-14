@@ -26,8 +26,8 @@ const DAY_MS = 86_400_000;
 
 /**
  * The card's state after a grade. Extra practice (a card that wasn't due) can only bring a card sooner: got_it leaves
- * it as it was, and partly/missed never move it later than it already was. A got_it or partly result in `review` state is spread onto the least-loaded day near
- * FSRS's own; a missed one keeps FSRS's due date.
+ * it as it was, and partly/missed never move it later than it already was. A got_it or partly result in `review`
+ * state is spread onto the least-loaded day near FSRS's own; a missed one keeps FSRS's due date.
  */
 export function applyGrade(
   card: FsrsFields & { kind: string },

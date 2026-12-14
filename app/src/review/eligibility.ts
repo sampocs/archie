@@ -42,7 +42,8 @@ export function cardOrigin(card: CardRow): CardOrigin {
 /**
  * A card joins reviews only once you've taken in what it came from: a source's cards once it is consumed, foundation
  * cards once their primer was opened (a queued primer's once it is marked done), take cards, chat cards and a chat
- * item's cards at once. A card with `availableAt` (an imported book's, released over a few weeks) also waits until then.
+ * item's cards at once. A card with `availableAt` (an imported book's, released over a few weeks) also waits until
+ * then.
  */
 export function isReviewable(card: CardRow, data: ReviewData, now: Date = new Date()): boolean {
   if (card.deletedAt !== null) return false;

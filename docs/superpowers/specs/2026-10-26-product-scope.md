@@ -139,7 +139,6 @@ The goal is to know the water-cooler topics in about 2 minutes, without reading 
 - **A story's page** has a longer detail paragraph and "Covered by": the newsletters that reported it, each opening its item page. Stories are awareness only: they never become library items or cards. Going deeper on a newsletter is the way to keep something.
 - **Done ✓ marks exactly the newsletters shown as briefed** and closes the brief. Anything that arrived while I was reading starts the next one.
 - One LLM call groups, ranks and writes each update; there are no embeddings yet (Search + chat, M7).
-- **Weekly news quiz**: on Sundays, 5 cards from stories in briefs Done in the last 7 days, offered on Today. They **expire** after 7 days instead of entering long-term review.
 
 ## Notifications
 

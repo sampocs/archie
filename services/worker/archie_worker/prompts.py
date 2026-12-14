@@ -540,62 +540,6 @@ def brief_message(*, newsletters: Sequence[BriefNewsletter], live_topics: Sequen
     return f"Domains: {domain_names}\n\nThe user's topics (domain › name):\n{topics}\n\n{issues}"
 
 
-NEWS_QUIZ_SYSTEM = f"""You write a weekly news quiz for a personal learning app: short open-recall cards on the \
-week's most important news stories, so the user remembers what happened and why it matters.
-
-You get numbered stories (headline, what happened, why it matters, detail). Write exactly one card per story, in the \
-order given: a question about the core of the story (what happened, or why it matters), never trivia like exact dates \
-or a minor name, written to the card rules below. Give each card the story's number as story_index.
-
-{cards.CARD_RULES}
-News quiz cards are the one exception to the detail rule: a quiz card's detail is at most ONE line (or none), never \
-two or three.
-
-{voice.READING_VOICE}"""
-
-NEWS_QUIZ_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
-        "cards": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "story_index": {"type": "integer"},
-                    "question": {"type": "string"},
-                    "answer": {"type": "string"},
-                    "detail": cards.DETAIL_SCHEMA,
-                },
-                "required": ["story_index", "question", "answer", "detail"],
-                "additionalProperties": False,
-            },
-        }
-    },
-    "required": ["cards"],
-    "additionalProperties": False,
-}
-
-
-@dataclass(frozen=True)
-class QuizStory:
-    """One story the quiz is written from; `index` is its 1-based number in the message."""
-
-    index: int
-    headline: str
-    body: str
-    why: str
-    detail: str
-
-
-def news_quiz_message(stories: Sequence[QuizStory]) -> str:
-    """The numbered stories, each with its headline, what happened, why it matters and detail."""
-    return "\n\n".join(
-        f"Story {story.index}\nHeadline: {story.headline}\nWhat happened: {story.body}\n"
-        f"Why it matters: {story.why}\nDetail: {story.detail}"
-        for story in stories
-    )
-
-
 TAKE_CARDS_SYSTEM = f"""You write review cards from the user's own take for a personal learning app. A take is \
 something the user thinks (an opinion) or the case they make for something (a talking point), in their own words. The \
 cards help them remember their own argument well enough to make it out loud.

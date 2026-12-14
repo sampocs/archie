@@ -40,7 +40,7 @@ def test_a_valid_card_set_is_a_proposal_and_a_bad_one_an_error_the_model_can_fix
 
     invalid = {
         "cards": _propose(cards=[CARD] * (card_set_tools.MAX_CARDS + 1)),
-        "cards.0.kind": _propose(cards=[{**CARD, "kind": "quiz"}]),
+        "cards.0.kind": _propose(cards=[{**CARD, "kind": "take"}]),
         "cards.0.question": _propose(cards=[{**CARD, "question": "   "}]),
         "title": _propose(title="x" * (card_set_tools.MAX_TITLE_CHARACTERS + 1)),
     }

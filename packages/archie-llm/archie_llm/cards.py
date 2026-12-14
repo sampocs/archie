@@ -1,4 +1,4 @@
-"""The card rules every card writer shares: the worker's summary, foundation, note, take and quiz cards, and Ask's
+"""The card rules every card writer shares: the worker's summary, foundation, note and take cards, and Ask's
 card sets and card edits.
 
 Chosen by the owner from eval rounds on real notes, sources and a brief (2026-11-10): a short graded answer, and a

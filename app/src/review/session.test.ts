@@ -142,22 +142,6 @@ describe("buildSession", () => {
     });
   });
 
-  it("quiz mode: open quiz cards by createdAt", () => {
-    const quiz = (id: string, createdAt: string, overrides: Partial<CardRow> = {}): CardRow =>
-      cardRow({ id, sourceId: null, briefId: "b1", kind: "quiz", createdAt, expiresAt: dayAt(3), ...overrides });
-    const quizData = reviewData([
-      quiz("later", dayAt(-1)),
-      quiz("earlier", dayAt(-2)),
-      quiz("answered", dayAt(-3), { lastReviewAt: dayAt(-1) }),
-      quiz("expired", dayAt(-8), { expiresAt: dayAt(-1) }),
-      overdue,
-    ]);
-
-    const session = buildSession(quizData, "quiz", null, NOW, null);
-    expect(ids(session)).toEqual(["earlier", "later"]);
-    expect(session.every(({ wasDue }) => wasDue)).toBe(true);
-  });
-
   describe("with a daily cap", () => {
     // c00 is the most overdue.
     const backlog = Array.from({ length: 25 }, (_, index) =>

@@ -74,7 +74,6 @@ export type PulledCard = {
   source_id: string | null;
   // The other origins and the FSRS state are absent when pulling from a server older than M6.
   topic_primer_id?: string | null;
-  brief_id?: string | null;
   kind: string;
   question: string;
   answer: string;
@@ -89,7 +88,6 @@ export type PulledCard = {
   last_review_at?: string | null;
   reps?: number;
   lapses?: number;
-  expires_at?: string | null;
   // Absent when pulling from a server older than Saved piece 3.
   take_id?: string | null;
   take_version_id?: string | null;

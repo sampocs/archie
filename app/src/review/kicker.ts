@@ -8,12 +8,10 @@ import type { CardRow } from "./types";
 export type CardKickerParts = { label: string | undefined; suffix: string | undefined; domain: string | null };
 
 /**
- * The question card's kicker: "<Domain> · <Kind>", "This week · News" for quiz cards, "Your take · <kind>", and
+ * The question card's kicker: "<Domain> · <Kind>", "Your take · <kind>", and
  * "From Ask" for chat cards, in the colour of what the chat was about.
  */
 export function cardKicker(card: CardRow, data: ReviewData): CardKickerParts {
-  if (card.kind === "quiz") return { label: "This week", suffix: "News", domain: null };
-
   const origin = cardOrigin(card);
   if (origin.kind === "take") {
     // Takes have no domain; the kicker takes the kind's colour instead, as on the Takes list.

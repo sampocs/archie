@@ -35,7 +35,7 @@ export function cardPills(card: CardRow, data: ReviewData, now: Date): CardPill[
   ];
 }
 
-/** The item a card came from, when the phone can open it; null for a chat card, a quiz card or a gone item. */
+/** The item a card came from, when the phone can open it; null for a chat card or a gone item. */
 export function cardSourceLink(card: CardRow, data: ReviewData): CardSourceLink | null {
   const origin = cardOrigin(card);
   switch (origin.kind) {
@@ -53,7 +53,6 @@ export function cardSourceLink(card: CardRow, data: ReviewData): CardSourceLink 
       return topic && topic.removedAt === null ? { title: topic.name, pathname: "/topic/[id]", id: topic.id } : null;
     }
     case "conversation":
-    case "brief":
     case "unknown":
       return null;
   }

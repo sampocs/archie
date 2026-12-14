@@ -1,4 +1,4 @@
-import { cardDomain, cardOrigin, cardTopicId, isOpenQuiz, isReviewable } from "./eligibility";
+import { cardDomain, cardOrigin, cardTopicId, isReviewable } from "./eligibility";
 import { cardRow, dayAt, NOW, reviewData, sourceRow, takeRow, topicPrimerRow, topicRow } from "./testCards";
 
 const primerCard = cardRow({ id: "f1", sourceId: null, topicPrimerId: "p1", kind: "foundation" });
@@ -92,40 +92,22 @@ describe("isReviewable", () => {
     expect(isReviewable(cardRow({ deletedAt: dayAt(-1) }), reviewData([]))).toBe(false);
   });
 
-  it("a quiz card or a card with no origin is not", () => {
-    const quiz = cardRow({ sourceId: null, briefId: "b1", kind: "quiz" });
-    expect(isReviewable(quiz, reviewData([]))).toBe(false);
+  it("a card with no origin is not", () => {
     expect(isReviewable(cardRow({ sourceId: null }), reviewData([]))).toBe(false);
-  });
-});
-
-describe("isOpenQuiz", () => {
-  const quiz = cardRow({ sourceId: null, briefId: "b1", kind: "quiz", expiresAt: dayAt(2) });
-
-  it("is open until it expires or is answered", () => {
-    expect(isOpenQuiz(quiz, NOW)).toBe(true);
-    expect(isOpenQuiz(quiz, new Date(dayAt(2)))).toBe(false);
-    expect(isOpenQuiz({ ...quiz, lastReviewAt: NOW.toISOString() }, NOW)).toBe(false);
-    expect(isOpenQuiz({ ...quiz, deletedAt: NOW.toISOString() }, NOW)).toBe(false);
-    expect(isOpenQuiz({ ...quiz, expiresAt: null }, NOW)).toBe(false);
-    expect(isOpenQuiz({ ...quiz, kind: "concept" }, NOW)).toBe(false);
   });
 });
 
 describe("card origin, topic and domain", () => {
   it("follows the card's origin", () => {
     const data = reviewData([], { topics: [topicRow({ id: "t1", domain: "Economics" })] });
-    const briefCard = cardRow({ sourceId: null, briefId: "b1", kind: "quiz" });
 
     expect(cardOrigin(cardRow({}))).toEqual({ kind: "source", sourceId: "s1" });
     expect(cardOrigin(primerCard)).toEqual({ kind: "topicPrimer", topicPrimerId: "p1" });
-    expect(cardOrigin(briefCard)).toEqual({ kind: "brief", briefId: "b1" });
     expect(cardOrigin(takeCard)).toEqual({ kind: "take", takeId: "k1" });
     expect(cardOrigin(cardRow({ sourceId: null }))).toEqual({ kind: "unknown" });
 
     expect([cardTopicId(cardRow({}), data), cardDomain(cardRow({}), data)]).toEqual(["t1", "AI"]);
     expect([cardTopicId(primerCard, data), cardDomain(primerCard, data)]).toEqual(["t1", "Economics"]);
-    expect([cardTopicId(briefCard, data), cardDomain(briefCard, data)]).toEqual([null, null]);
     expect([cardTopicId(takeCard, data), cardDomain(takeCard, data)]).toEqual([null, null]);
     expect(cardTopicId(cardRow({ sourceId: "gone" }), data)).toBeNull();
     expect(cardDomain(primerCard, reviewData([], { topicPrimers: [] }))).toBeNull();

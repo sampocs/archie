@@ -5,7 +5,6 @@ export const KIND_LABELS: Record<string, string> = {
   concept: "Concept",
   mechanism: "Mechanism",
   number: "Rough number",
-  quiz: "News",
   take: "Take",
 };
 

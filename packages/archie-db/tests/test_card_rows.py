@@ -67,17 +67,6 @@ def test_retire_cards_soft_deletes_only_the_matching_live_cards(db: sqlalchemy.o
     assert (other_source_card.deleted_at, other_source_card.change_seq) == before[other_source_card.id]
 
 
-def test_recently_done_briefs_are_those_done_within_the_window(db: sqlalchemy.orm.Session, user: models.User) -> None:
-    """Done six days ago counts, eight days ago doesn't, and an open brief never does; newest done first."""
-    six_days = _brief(db, user=user, done_days_ago=6)
-    one_day = _brief(db, user=user, done_days_ago=1)
-    _brief(db, user=user, done_days_ago=8)
-    _brief(db, user=user, done_days_ago=None)
-    _brief(db, user=_user(db), done_days_ago=1)
-
-    assert [brief.id for brief in card_rows.recently_done_briefs(db, user_id=user.id)] == [one_day.id, six_days.id]
-
-
 def test_owned_live_card_hides_other_users_and_deleted_cards(db: sqlalchemy.orm.Session, user: models.User) -> None:
     """The caller's live card is found; another user's card, a deleted card and an unknown id read as missing."""
     source = _source(db, user=user)

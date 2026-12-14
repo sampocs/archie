@@ -1,4 +1,4 @@
-"""Review actions from the phone: a graded answer, dropping a card, cards off for a source, the weekly quiz.
+"""Review actions from the phone: a graded answer, dropping a card, cards off for a source.
 
 Each returns a reason or None. The caller holds the user's write lock; every check runs before the first write (see
 `actions.apply_actions`). The phone is the scheduler: the server stores each review and the state the phone computed.
@@ -6,12 +6,11 @@ Each returns a reason or None. The caller holds the user's write lock; every che
 
 from __future__ import annotations
 
-import datetime
 import uuid
 
 import pydantic
 import sqlalchemy
-from archie_db import briefs, card_rows, changes, jobs, models, pipeline
+from archie_db import card_rows, changes, jobs, models, pipeline
 from sqlalchemy import orm
 
 from archie_api.sync import rows
@@ -54,10 +53,6 @@ class _CardPayload(pydantic.BaseModel):
 class _CardsOffPayload(pydantic.BaseModel):
     id: uuid.UUID
     off: bool
-
-
-class _NewsQuizPayload(pydantic.BaseModel):
-    week_start: datetime.date
 
 
 def review_card(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
@@ -181,30 +176,6 @@ def _requeue_book_cards(db: orm.Session, *, source: models.Source) -> None:
     pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.BOOK_CARDS])
 
 
-def request_news_quiz(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
-    """Queue this week's news quiz once, and only when a brief was Done in the last 7 days.
-
-    Applied either way: the phone asks on every Sunday Today open, so "already made" and "nothing to quiz" are answers,
-    not errors.
-    """
-    parsed = rows.parse(_NewsQuizPayload, payload)
-    if parsed is None:
-        return rows.MALFORMED
-    week_start = parsed.week_start.isoformat()
-    if _quiz_requested(db, user_id=user.id, week_start=week_start):
-        return None
-    if not card_rows.recently_done_briefs(db, user_id=user.id):
-        return None
-
-    jobs.enqueue(
-        db,
-        kind=models.JobKind.NEWS_QUIZ,
-        user_id=user.id,
-        payload={briefs.USER_ID_KEY: user.id, card_rows.WEEK_START_KEY: week_start},
-    )
-    return None
-
-
 def _is_review_of(db: orm.Session, *, review_id: uuid.UUID, card: models.Card) -> bool:
     review = db.get(models.Review, review_id)
     return review is not None and review.card_id == card.id
@@ -220,18 +191,3 @@ def _write_state(card: models.Card, *, state: _FsrsStatePayload) -> None:
     card.lapses = state.lapses
     card.updated_at = sqlalchemy.func.now()
     card.change_seq = changes.next_change_seq()
-
-
-def _quiz_requested(db: orm.Session, *, user_id: int, week_start: str) -> bool:
-    """Whether a news quiz for this week is queued, running or done; a failed one may be asked for again."""
-    requested = db.scalar(
-        sqlalchemy.select(
-            sqlalchemy.exists().where(
-                models.Job.kind == models.JobKind.NEWS_QUIZ.value,
-                models.Job.user_id == user_id,
-                models.Job.status != models.JobStatus.FAILED.value,
-                models.Job.payload[card_rows.WEEK_START_KEY].astext == week_start,
-            )
-        )
-    )
-    return bool(requested)

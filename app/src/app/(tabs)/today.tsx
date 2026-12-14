@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import * as Network from "expo-network";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeOut, FadeOutUp, LinearTransition, useReducedMotion } from "react-native-reanimated";
 
@@ -10,7 +9,7 @@ import { MAKE_CARDS_MESSAGE } from "@/ask/cardSets";
 import { openChat } from "@/ask/openChat";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 import { db } from "@/db/client";
-import { clearNoteCardsWaiting, requestNewsQuiz, skipNote } from "@/db/actions";
+import { clearNoteCardsWaiting, skipNote } from "@/db/actions";
 import { ProblemsBanner } from "@/problems/ProblemsBanner";
 import { ProblemsSheet } from "@/problems/ProblemsSheet";
 import { useProblems } from "@/problems/useProblems";
@@ -20,7 +19,6 @@ import type { WaitingBanner } from "@/notes/waiting";
 import { upNext } from "@/library/visibility";
 import { useLibraryData } from "@/library/useLibraryData";
 import { cardsWord } from "@/review/labels";
-import { weekStartFor } from "@/review/newsQuiz";
 import { ReviewStartCard } from "@/review/ui/ReviewStartCard";
 import { useDailyLimit } from "@/review/useDailyLimit";
 import { useReviewData } from "@/review/useReviewData";
@@ -32,7 +30,6 @@ import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 import { DayDoneCard } from "@/today/DayDoneCard";
 import { DoneRow } from "@/today/DoneRow";
-import { NewsQuizCard } from "@/today/NewsQuizCard";
 import { localDate, todayDate } from "@/today/todayLabels";
 import { notesWord, type TaskKind } from "@/today/todayTasks";
 import { useTodayCelebration } from "@/today/useTodayCelebration";
@@ -55,9 +52,6 @@ const ROW_IN_MS = 250;
 const ROW_IN_DELAY_MS = 150;
 const ROWS_OUT_MS = 350;
 
-// The week already asked for this app run: the quiz is requested at most once per week per run.
-let requestedWeek: string | null = null;
-
 export default function TodayScreen() {
   const theme = useTheme();
   const router = useRouter();
@@ -70,21 +64,6 @@ export default function TodayScreen() {
   const online = useOnline();
   const askAvailable = useAskAvailable();
   const [problemsOpen, setProblemsOpen] = useState(false);
-  // On a Sunday, ask the server for the week's news quiz once per run; it is only asked for when online.
-  useFocusEffect(
-    useCallback(() => {
-      const weekStart = weekStartFor(new Date());
-      if (weekStart === null || weekStart === requestedWeek) return;
-
-      void Network.getNetworkStateAsync().then((state) => {
-        if (!state.isConnected || weekStart === requestedWeek) return;
-        requestedWeek = weekStart;
-        requestNewsQuiz(db, weekStart);
-        requestSync();
-      });
-    }, []),
-  );
-
   // Up next is the combined queue: queued sources and queued primers.
   const queued = upNext(data.sources, now);
   const upNextItems = queued.slice(0, UP_NEXT_COUNT);
@@ -110,7 +89,7 @@ export default function TodayScreen() {
   const motion = celebration.settled && !reduceMotion;
   const firstSyncPending = useFirstSyncPending();
   const isEmpty =
-    upNextItems.length === 0 && tasks.review === null && tasks.notes === null && tasks.quiz === null && tasks.brief === null;
+    upNextItems.length === 0 && tasks.review === null && tasks.notes === null && tasks.brief === null;
 
   const dateLabel = (
     <Text testID="today-date" variant="body" tone="ink3" style={{ fontFamily: fontFamily.medium }}>
@@ -142,7 +121,7 @@ export default function TodayScreen() {
           <DayDoneCard backTomorrow={view.backTomorrow} chips={view.chips} celebrate={celebration.celebrateDay} />,
         ),
       ]
-    : [reviewSlot(), notesSlot(), quizSlot(), briefSlot()].filter((entry) => entry !== null);
+    : [reviewSlot(), notesSlot(), briefSlot()].filter((entry) => entry !== null);
 
   function reviewSlot() {
     const review = tasks.review;
@@ -209,32 +188,6 @@ export default function TodayScreen() {
           haptic("light");
           requestSync();
         }}
-      />,
-    );
-  }
-
-  function quizSlot() {
-    const quiz = tasks.quiz;
-    if (quiz === null) return null;
-    if (quiz.status === "done") {
-      return slot(
-        "quiz-done",
-        "quiz",
-        <DoneRow
-          testID="today-quiz-done"
-          title="News quiz"
-          detail={`${quiz.gotIt} of ${quiz.answered} got it`}
-          celebrate={celebration.isFresh("quiz")}
-        />,
-      );
-    }
-    return slot(
-      "quiz-card",
-      "quiz",
-      <NewsQuizCard
-        count={quiz.count}
-        until={quiz.until}
-        onPress={() => router.push({ pathname: "/review/session", params: { mode: "quiz" } })}
       />,
     );
   }

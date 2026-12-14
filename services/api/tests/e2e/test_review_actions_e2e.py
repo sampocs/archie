@@ -1,4 +1,4 @@
-"""Review actions through the real API: graded answers, dropping a card, cards off for a source, the weekly quiz."""
+"""Review actions through the real API: graded answers, dropping a card, cards off for a source."""
 
 import datetime
 import uuid
@@ -9,7 +9,7 @@ import pytest
 import sqlalchemy
 import sqlalchemy.orm
 from archie_api.sync import review_actions, rows
-from archie_db import briefs, card_rows, changes, models, pipeline, session
+from archie_db import changes, models, pipeline, session
 from archie_testing.harness import LiveStack
 
 pytestmark = pytest.mark.postgres
@@ -271,58 +271,6 @@ def test_go_deeper_clears_cards_off(live_stack: LiveStack, authed: httpx.Client)
     assert _source(authed, source_id)["cards_off"] is False
 
 
-def test_request_news_quiz_queues_one_job_per_week_when_a_brief_was_done_recently(
-    live_stack: LiveStack, authed: httpx.Client
-) -> None:
-    """Asked again for the same week it is applied without a second job; another week queues another."""
-    user_id = _user_id(authed)
-    _add_done_brief(live_stack, user_id=user_id, days_ago=2)
-
-    results = _push(authed, _quiz("2026-11-01"), _quiz("2026-11-01"), _quiz("2026-11-08"))
-
-    assert [result["result"] for result in results] == ["applied"] * 3
-    assert _quiz_payloads(live_stack, user_id) == [
-        {briefs.USER_ID_KEY: user_id, card_rows.WEEK_START_KEY: "2026-11-01"},
-        {briefs.USER_ID_KEY: user_id, card_rows.WEEK_START_KEY: "2026-11-08"},
-    ]
-    [malformed] = _push(authed, _action("request_news_quiz", {"week_start": "soon"}))
-    assert malformed["reason"] == rows.MALFORMED
-
-
-def test_request_news_quiz_needs_a_brief_done_in_the_last_seven_days(
-    live_stack: LiveStack, authed: httpx.Client
-) -> None:
-    """No brief, or one done eight days ago, is applied but queues nothing."""
-    user_id = _user_id(authed)
-    [without_brief] = _push(authed, _quiz("2026-11-01"))
-    _add_done_brief(live_stack, user_id=user_id, days_ago=8)
-    [with_old_brief] = _push(authed, _quiz("2026-11-01"))
-
-    assert (without_brief["result"], with_old_brief["result"]) == ("applied", "applied")
-    assert _quiz_payloads(live_stack, user_id) == []
-
-
-def test_request_news_quiz_may_be_asked_again_after_the_weeks_job_failed(
-    live_stack: LiveStack, authed: httpx.Client
-) -> None:
-    """A failed quiz job doesn't count as made, so asking again queues a new one."""
-    user_id = _user_id(authed)
-    _add_done_brief(live_stack, user_id=user_id, days_ago=1)
-    _push(authed, _quiz("2026-11-01"))
-    engine = session.engine_for(live_stack.database_url)
-    with sqlalchemy.orm.Session(engine) as db:
-        db.execute(
-            sqlalchemy.update(models.Job)
-            .where(models.Job.kind == models.JobKind.NEWS_QUIZ.value)
-            .values(status=models.JobStatus.FAILED.value)
-        )
-        db.commit()
-
-    _push(authed, _quiz("2026-11-01"))
-
-    assert len(_quiz_payloads(live_stack, user_id)) == 2
-
-
 def _action(action_type: str, payload: dict[str, Any]) -> dict[str, Any]:
     return {"id": str(uuid.uuid4()), "type": action_type, "payload": payload}
 
@@ -367,10 +315,6 @@ def _review(
             "replaces_review_id": str(replaces_review_id) if replaces_review_id else None,
         },
     )
-
-
-def _quiz(week_start: str) -> dict[str, Any]:
-    return _action("request_news_quiz", {"week_start": week_start})
 
 
 def _push(authed: httpx.Client, *actions: dict[str, Any]) -> list[dict[str, Any]]:
@@ -468,26 +412,6 @@ def _add_card(
         return card.id
 
 
-def _add_done_brief(live_stack: LiveStack, *, user_id: int, days_ago: int) -> None:
-    engine = session.engine_for(live_stack.database_url)
-    with sqlalchemy.orm.Session(engine) as db:
-        changes.lock_user_writes(db, user_id)
-        db.add(
-            models.Brief(
-                id=uuid.uuid4(),
-                user_id=user_id,
-                status=models.BriefStatus.DONE.value,
-                content={"domains": [], "also": [], "essays": []},
-                source_ids=[],
-                since=_NOW,
-                version=3,
-                done_at=datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days_ago),
-                change_seq=changes.next_change_seq(),
-            )
-        )
-        db.commit()
-
-
 def _reviews(live_stack: LiveStack, card_id: uuid.UUID) -> list[models.Review]:
     engine = session.engine_for(live_stack.database_url)
     with sqlalchemy.orm.Session(engine, expire_on_commit=False) as db:
@@ -522,16 +446,3 @@ def _analyze_jobs(live_stack: LiveStack, source_id: uuid.UUID) -> int:
                 )
             ).all()
         )
-
-
-def _quiz_payloads(live_stack: LiveStack, user_id: int) -> list[dict[str, Any]]:
-    engine = session.engine_for(live_stack.database_url)
-    with sqlalchemy.orm.Session(engine) as db:
-        return [
-            job.payload
-            for job in db.scalars(
-                sqlalchemy.select(models.Job)
-                .where(models.Job.kind == models.JobKind.NEWS_QUIZ.value, models.Job.user_id == user_id)
-                .order_by(models.Job.id)
-            )
-        ]

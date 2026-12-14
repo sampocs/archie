@@ -2,7 +2,7 @@ import { missedCards, shufflePick } from "./browse";
 import { AHEAD_DAYS, SHUFFLE_COUNT } from "./constants";
 import { dailyPlan, moreCards } from "./dailyCap";
 import { effectiveDue, isDue } from "./due";
-import { cardTopicId, isOpenQuiz, isReviewable, type ReviewData } from "./eligibility";
+import { cardTopicId, isReviewable, type ReviewData } from "./eligibility";
 import type { CardRow } from "./types";
 
 // Foundations first, then concepts and mechanisms, then rough numbers; anything else last; take cards sit with
@@ -19,7 +19,6 @@ export type SessionMode =
   | "source"
   | "take"
   | "card"
-  | "quiz"
   | "shuffle"
   | "missed";
 export const SESSION_MODES: readonly SessionMode[] = [
@@ -30,7 +29,6 @@ export const SESSION_MODES: readonly SessionMode[] = [
   "source",
   "take",
   "card",
-  "quiz",
   "shuffle",
   "missed",
 ];
@@ -60,13 +58,6 @@ export function buildSession(
   limit: number | null,
   random: () => number = Math.random,
 ): SessionCard[] {
-  if (mode === "quiz") {
-    return data.cards
-      .filter((card) => isOpenQuiz(card, now))
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-      .map((card) => ({ card, wasDue: true }));
-  }
-
   if (mode === "due") return asSession(orderCards(dailyPlan(data, limit, now).today), now);
   if (mode === "more") return asSession(orderCards(moreCards(data, limit, now)), now);
 

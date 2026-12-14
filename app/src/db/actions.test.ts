@@ -17,7 +17,6 @@ import {
   queuePrimer,
   readLater,
   removeTopic,
-  requestNewsQuiz,
   requestPrimer,
   restoreTopic,
   retrySource,
@@ -822,18 +821,6 @@ describe("review actions", () => {
 
     expect(sourceById(db, "s1")).toMatchObject({ cardsOff: 0, processing: "processing", processingError: null });
     expect(outboxEntries(db)).toEqual([{ type: "set_cards_off", payload: { id: "s1", off: false } }]);
-  });
-
-  it("requestNewsQuiz only queues the week's request", () => {
-    const db = makeTestDb();
-    seedSource(db, {});
-    seedCard(db, {});
-
-    requestNewsQuiz(db, "2026-11-01");
-
-    expect(outboxEntries(db)).toEqual([{ type: "request_news_quiz", payload: { week_start: "2026-11-01" } }]);
-    expect(sourceById(db, "s1")?.updatedAt).toBe("2026-11-01T00:00:00Z");
-    expect(cardById(db, "c1")).toMatchObject({ deletedAt: null, fsrsState: "new" });
   });
 });
 

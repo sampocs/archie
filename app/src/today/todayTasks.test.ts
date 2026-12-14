@@ -55,9 +55,6 @@ const brief = (overrides: Partial<BriefRow>): BriefRow => ({
 // A card already reviewed and scheduled `days` out, so it is not due now.
 const scheduled = (id: string, days: number, hour = 12): CardRow => reviewCard({ id, dueAt: dayAt(days, hour) });
 const dueCard = (id: string): CardRow => reviewCard({ id, dueAt: dayAt(-1) });
-const quizCard = (overrides: Partial<CardRow>): CardRow =>
-  cardRow({ sourceId: null, briefId: "b0", kind: "quiz", expiresAt: dayAt(2), ...overrides });
-
 function inputs(overrides: Partial<Omit<TodayInputs, "reviewData">> & { cards?: CardRow[] } = {}): TodayInputs {
   const { cards = [], reviews = [], ...rest } = overrides;
   return {
@@ -98,9 +95,9 @@ describe("review task", () => {
     expect(todayTasks(inputs({ cards, reviews })).review).toMatchObject({ reviewed: 1, total: 2 });
   });
 
-  it("leaves out reviews of cards that weren't due (ahead) and quiz answers", () => {
-    const cards = [dueCard("left"), scheduled("ahead", 3), quizCard({ id: "q1", lastReviewAt: dayAt(0, 9) })];
-    const reviews = [review({ cardId: "ahead", wasDue: 0 }), review({ cardId: "q1" })];
+  it("leaves out reviews of cards that weren't due (ahead)", () => {
+    const cards = [dueCard("left"), scheduled("ahead", 3)];
+    const reviews = [review({ cardId: "ahead", wasDue: 0 })];
 
     expect(todayTasks(inputs({ cards, reviews })).review).toEqual({
       status: "pending", due: 1, minutes: 1, waiting: 0,
@@ -197,43 +194,6 @@ describe("notes task", () => {
   });
 });
 
-describe("quiz task", () => {
-  it("waits while the week's quiz is open", () => {
-    const cards = [quizCard({ id: "q1" }), quizCard({ id: "q2", lastReviewAt: dayAt(0, 9) })];
-
-    expect(todayTasks(inputs({ cards })).quiz).toEqual({ status: "pending", count: 1, until: new Date(dayAt(2)) });
-  });
-
-  it("is done on the day its last answer came, counting the latest grade of each answer", () => {
-    const cards = [
-      quizCard({ id: "q1", lastReviewAt: dayAt(-1, 9) }),
-      quizCard({ id: "q2", lastReviewAt: dayAt(0, 9) }),
-      quizCard({ id: "q3", lastReviewAt: dayAt(0, 10) }),
-      // Last week's quiz has its own expiry and stays out.
-      quizCard({ id: "old", expiresAt: dayAt(-5), lastReviewAt: dayAt(-6) }),
-    ];
-    const reviews = [
-      review({ cardId: "q1", reviewedAt: dayAt(-1, 9), grade: "got_it" }),
-      review({ cardId: "q2", reviewedAt: dayAt(0, 9), grade: "missed" }),
-      // "I actually knew it" replaces the missed grade.
-      review({ cardId: "q2", reviewedAt: dayAt(0, 9, 1), grade: "got_it" }),
-      review({ cardId: "q3", reviewedAt: dayAt(0, 10), grade: "partly" }),
-    ];
-
-    expect(todayTasks(inputs({ cards, reviews })).quiz).toEqual({ status: "done", gotIt: 2, answered: 3 });
-  });
-
-  it("is absent the day after it was finished", () => {
-    const cards = [quizCard({ id: "q1", lastReviewAt: dayAt(-1, 9) })];
-
-    expect(todayTasks(inputs({ cards })).quiz).toBeNull();
-  });
-
-  it("is absent with no quiz", () => {
-    expect(todayTasks(inputs()).quiz).toBeNull();
-  });
-});
-
 describe("brief task", () => {
   it("waits on the open brief", () => {
     expect(todayTasks(inputs({ briefs: [brief({})] })).brief?.status).toBe("pending");
@@ -295,10 +255,10 @@ describe("day done", () => {
       noteSource({ id: "d1", refreshedAt: dayAt(0, 8), refreshedFromQueue: 1 }),
       noteSource({ id: "d2", refreshedAt: dayAt(0, 9), refreshedFromQueue: 1 }),
     ];
-    const cards = [scheduled("r1", 1), quizCard({ id: "q1", lastReviewAt: dayAt(0, 9) })];
+    const cards = [scheduled("r1", 1)];
     const tasks = todayTasks(inputs({ briefs: doneBrief, sources, cards, reviews: [review({ cardId: "r1" })] }));
 
-    expect(dayDoneChips(tasks)).toEqual(["1 card", "2 notes", "Quiz", "Brief"]);
+    expect(dayDoneChips(tasks)).toEqual(["1 card", "2 notes", "Brief"]);
   });
 });
 

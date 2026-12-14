@@ -27,7 +27,6 @@ export type ReviewData = {
 export type CardOrigin =
   | { kind: "source"; sourceId: string }
   | { kind: "topicPrimer"; topicPrimerId: string }
-  | { kind: "brief"; briefId: string }
   | { kind: "take"; takeId: string }
   | { kind: "conversation"; conversationId: string }
   | { kind: "unknown" };
@@ -35,7 +34,6 @@ export type CardOrigin =
 export function cardOrigin(card: CardRow): CardOrigin {
   if (card.sourceId) return { kind: "source", sourceId: card.sourceId };
   if (card.topicPrimerId) return { kind: "topicPrimer", topicPrimerId: card.topicPrimerId };
-  if (card.briefId) return { kind: "brief", briefId: card.briefId };
   if (card.takeId) return { kind: "take", takeId: card.takeId };
   if (card.conversationId) return { kind: "conversation", conversationId: card.conversationId };
   return { kind: "unknown" };
@@ -44,7 +42,8 @@ export function cardOrigin(card: CardRow): CardOrigin {
 /**
  * A card joins reviews only once you've taken in what it came from: a source's cards once it is consumed, foundation
  * cards once their primer was opened (a queued primer's once it is marked done), take cards, chat cards and a chat
- * item's cards at once. Quiz cards are answered only in the quiz. A card with `availableAt` (an imported book's, released over a few weeks) also waits until then.
+ * item's cards at once. A card with `availableAt` (an imported book's, released over a few weeks) also waits until
+ * then.
  */
 export function isReviewable(card: CardRow, data: ReviewData, now: Date = new Date()): boolean {
   if (card.deletedAt !== null) return false;
@@ -74,7 +73,6 @@ export function isReviewable(card: CardRow, data: ReviewData, now: Date = new Da
     // The owner made a chat card from an answer they just read, so it is reviewable at once.
     case "conversation":
       return true;
-    case "brief":
     case "unknown":
       return false;
   }
@@ -83,17 +81,6 @@ export function isReviewable(card: CardRow, data: ReviewData, now: Date = new Da
 /** Whether a card's start time has come: no `availableAt`, or one at or before `now`. */
 export function isAvailable(card: Pick<CardRow, "availableAt">, now: Date): boolean {
   return card.availableAt === null || Date.parse(card.availableAt) <= now.getTime();
-}
-
-/** A quiz card that can still be answered: not answered yet and not expired. */
-export function isOpenQuiz(card: CardRow, now: Date): boolean {
-  return (
-    card.kind === "quiz" &&
-    card.deletedAt === null &&
-    card.lastReviewAt === null &&
-    card.expiresAt !== null &&
-    Date.parse(card.expiresAt) > now.getTime()
-  );
 }
 
 /** The topic a card belongs to, through its source or topic primer. */

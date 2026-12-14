@@ -89,7 +89,7 @@ def test_a_take_gets_two_to_four_cards_in_its_own_words(engine: sqlalchemy.Engin
     for card in cards:
         assert card.kind == models.CardKind.TAKE.value
         assert (card.take_id, card.take_version_id) == (ids.take_id, ids.version_ids[0])
-        assert (card.source_id, card.artifact_id, card.topic_primer_id, card.brief_id) == (None, None, None, None)
+        assert (card.source_id, card.artifact_id, card.topic_primer_id) == (None, None, None)
         assert card.fsrs_state == models.FsrsState.NEW.value
         assert card.question.strip() and card.answer.strip()
         assert len(card.answer.split()) <= MAX_ANSWER_WORDS

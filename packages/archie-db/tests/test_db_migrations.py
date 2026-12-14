@@ -178,17 +178,17 @@ def test_0007_keeps_existing_cards_and_enforces_one_origin(test_database_url: st
     assert (card.fsrs_state, card.reps, card.due_at) == ("new", 0, None)
     assert cards_off is False
 
-    # Both a source and a brief, then no origin at all: each breaks the one-origin CHECK.
+    # Both a source and a take, then no origin at all: each breaks the one-origin CHECK.
     two_origins = (
-        "INSERT INTO briefs (id, user_id, status, change_seq) "
-        "SELECT '00000000-0000-0000-0000-000000000003', id, 'done', nextval('change_seq') FROM users; "
-        "INSERT INTO cards (id, user_id, source_id, brief_id, kind, question, answer, change_seq) "
-        "SELECT gen_random_uuid(), user_id, id, '00000000-0000-0000-0000-000000000003', 'quiz', 'Q?', 'A.', "
+        "INSERT INTO takes (id, user_id, kind, title, current_version, change_seq) "
+        "SELECT '00000000-0000-0000-0000-000000000003', id, 'opinion', 'T', 1, nextval('change_seq') FROM users; "
+        "INSERT INTO cards (id, user_id, source_id, take_id, kind, question, answer, change_seq) "
+        "SELECT gen_random_uuid(), user_id, id, '00000000-0000-0000-0000-000000000003', 'take', 'Q?', 'A.', "
         "nextval('change_seq') FROM sources"
     )
     no_origin = (
         "INSERT INTO cards (id, user_id, kind, question, answer, change_seq) "
-        "SELECT gen_random_uuid(), id, 'quiz', 'Q?', 'A.', nextval('change_seq') FROM users"
+        "SELECT gen_random_uuid(), id, 'concept', 'Q?', 'A.', nextval('change_seq') FROM users"
     )
     for statement in (two_origins, no_origin):
         with pytest.raises(sqlalchemy.exc.IntegrityError), engine.begin() as connection:
@@ -608,6 +608,58 @@ def test_0016_keeps_existing_sources_and_adds_note_columns(test_database_url: st
         connection.execute(insert_note)
     with pytest.raises(sqlalchemy.exc.IntegrityError), engine.begin() as connection:
         connection.execute(insert_note)
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("TRUNCATE users RESTART IDENTITY CASCADE"))
+    engine.dispose()
+
+
+def test_0021_deletes_quiz_cards_and_jobs_drops_their_columns_and_downgrade_restores_them(
+    test_database_url: str,
+) -> None:
+    """Quiz cards and `news_quiz` jobs go; other cards and jobs stay; the columns round-trip."""
+    migrate.downgrade(test_database_url)
+    migrate.upgrade(test_database_url, "0020")
+    engine = session.engine_for(test_database_url)
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("INSERT INTO users (apple_sub, ingest_token) VALUES ('sub', 'token')"))
+        for statement in (
+            "INSERT INTO sources (id, user_id, url, normalized_url, kind, state, intent, change_seq) "
+            "SELECT '00000000-0000-0000-0000-000000000001', id, 'https://example.com/a', 'https://example.com/a', "
+            "'article', 'consumed', 'finished', nextval('change_seq') FROM users",
+            "INSERT INTO briefs (id, user_id, status, change_seq) "
+            "SELECT '00000000-0000-0000-0000-000000000003', id, 'done', nextval('change_seq') FROM users",
+            "INSERT INTO cards (id, user_id, source_id, kind, question, answer, change_seq) "
+            "SELECT '00000000-0000-0000-0000-000000000002', user_id, id, 'concept', 'Q?', 'A.', "
+            "nextval('change_seq') FROM sources",
+            "INSERT INTO cards (id, user_id, brief_id, kind, question, answer, expires_at, change_seq) "
+            "SELECT '00000000-0000-0000-0000-000000000004', user_id, id, 'quiz', 'Q?', 'A.', now(), "
+            "nextval('change_seq') FROM briefs",
+            "INSERT INTO jobs (kind, payload, user_id, status) SELECT 'news_quiz', '{}', id, 'queued' FROM users",
+            "INSERT INTO jobs (kind, payload, user_id, status) SELECT 'update_brief', '{}', id, 'queued' FROM users",
+        ):
+            connection.execute(sqlalchemy.text(statement))
+
+    migrate.upgrade(test_database_url)
+
+    with engine.connect() as connection:
+        card_ids = [str(row.id) for row in connection.execute(sqlalchemy.text("SELECT id FROM cards"))]
+        job_kinds = [row.kind for row in connection.execute(sqlalchemy.text("SELECT kind FROM jobs"))]
+        columns = connection.execute(
+            sqlalchemy.text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'cards' AND column_name IN ('brief_id', 'expires_at')"
+            )
+        ).all()
+    assert card_ids == ["00000000-0000-0000-0000-000000000002"]
+    assert job_kinds == ["update_brief"]
+    assert columns == []
+
+    migrate.downgrade(test_database_url, "0020")
+
+    with engine.connect() as connection:
+        restored = connection.execute(sqlalchemy.text("SELECT brief_id, expires_at FROM cards")).one()
+    assert tuple(restored) == (None, None)
+
     with engine.begin() as connection:
         connection.execute(sqlalchemy.text("TRUNCATE users RESTART IDENTITY CASCADE"))
     engine.dispose()

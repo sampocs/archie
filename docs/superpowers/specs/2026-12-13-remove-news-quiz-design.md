@@ -23,7 +23,7 @@ Briefs themselves are untouched.
 
 ## Data
 
-- **Server migration 0024**:
+- **Server migration 0021**:
   - Hard-deletes quiz cards; their reviews and card versions cascade, `card_preferences.card_id` and
     `conversations.about_card_id` are set null by their FKs.
   - Deletes `news_quiz` jobs.
@@ -48,7 +48,7 @@ Install the phone build right after the merge (`scripts/install_ios.sh`).
 
 ## Testing
 
-- `make test` and `make test-db` (the migrations test covers 0024's upgrade and downgrade), `make lint`.
+- `make test` and `make test-db` (the migrations test covers 0021's upgrade and downgrade), `make lint`.
 - App: `npm test` and `npm run typecheck`; tests that only exercised the quiz are deleted, and tests that mixed a
   quiz card into other cases lose that case.
 - `make scaffold` is unaffected.
@@ -62,7 +62,7 @@ Install the phone build right after the merge (`scripts/install_ios.sh`).
   `services/api/archie_api/sync/{review_actions.py,schemas.py,actions.py}`,
   `services/api/tests/e2e/{test_review_actions_e2e.py,test_review_pull_e2e.py}`,
   `services/api/tests/test_chat_cards_units.py`, `packages/archie-db/archie_db/{models.py,card_rows.py}`,
-  new `packages/archie-db/archie_db/migrations/versions/0024_remove_news_quiz.py`,
+  new `packages/archie-db/archie_db/migrations/versions/0021_remove_news_quiz.py`,
   `packages/archie-db/tests/test_db_migrations.py`, `packages/archie-llm/archie_llm/{llm.py,cards.py}`.
 - Key decisions: hard delete plus column drops in one migration; the pull schema loses `brief_id` and `expires_at`.
 - Tests: the migrations test runs to head and back down; the existing review push/pull e2e tests pass without quiz

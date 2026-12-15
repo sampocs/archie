@@ -102,7 +102,7 @@ appId: com.sampocs.archie
     id: "card-set-row-0"
 - assertVisible:
     id: "card-set-row-1"
-- assertVisible: "This card"
+- assertVisible: ".*, This card"
 - tapOn:
     id: "card-set-row-0"
 - assertVisible:

@@ -1,5 +1,5 @@
 import { ReactNode, useContext } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
 import { Text } from "@/theme/components/Text";
@@ -11,16 +11,34 @@ export type SwipeTone = "neutral" | "chrome" | "gotIt" | "missed";
 
 export type SwipeAction = { key: string; label: string; tone: SwipeTone; testID: string; onPress: () => void };
 
-type SwipeRowProps = { actions: SwipeAction[]; children: ReactNode; testID?: string };
+type SwipeRowProps = {
+  actions: SwipeAction[];
+  children: ReactNode;
+  testID?: string;
+  // A translucent color laid over the row's whole width (its bleed included), e.g. to mark the current card.
+  tint?: string;
+};
 
 const ACTION_WIDTH = 72;
 
 /** Swipe left to reveal up to three actions; the row closes after any of them. No actions, no swipe. */
-export function SwipeRow({ actions, children, testID }: SwipeRowProps) {
+export function SwipeRow({ actions, children, testID, tint }: SwipeRowProps) {
   const theme = useTheme();
   const bleed = useContext(RowBleedContext);
 
-  if (actions.length === 0) return <View testID={testID}>{children}</View>;
+  // Over the row's opaque surface, so a tint never lets the actions behind it show through.
+  const tintLayer = tint ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: tint }]} />
+  ) : null;
+
+  if (actions.length === 0) {
+    return (
+      <View testID={testID}>
+        {tintLayer}
+        {children}
+      </View>
+    );
+  }
 
   const background: Record<SwipeTone, string> = {
     neutral: theme.colors.ink3,
@@ -81,6 +99,7 @@ export function SwipeRow({ actions, children, testID }: SwipeRowProps) {
         paddingRight: bleed.right,
       }}
     >
+      {tintLayer}
       {/* A swipe row nested deeper inside this one starts from its own edges, not the card's. */}
       <RowBleedContext.Provider value={NO_BLEED}>{children}</RowBleedContext.Provider>
     </ReanimatedSwipeable>

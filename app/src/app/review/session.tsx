@@ -1,20 +1,23 @@
 import { inArray } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import * as Network from "expo-network";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { openChat } from "@/ask/openChat";
 import { useSession } from "@/auth/session";
 import { dropCard } from "@/db/actions";
 import { db } from "@/db/client";
 import { getReviewSettings } from "@/db/reviewSettings";
 import * as schema from "@/db/schema";
+import { cardSetOf } from "@/review/cardSet";
 import type { ReviewData } from "@/review/eligibility";
 import { scheduleReminders } from "@/review/reminderScheduler";
 import { buildSession } from "@/review/session";
 import { AnswerBox } from "@/review/session/AnswerBox";
+import { CardSetSheet } from "@/review/session/CardSetSheet";
 import { DoneView } from "@/review/session/DoneView";
 import { GradedCard, GradingCard, ResultChip } from "@/review/session/GradedCard";
 import { QuestionCard } from "@/review/session/QuestionCard";
@@ -85,6 +88,19 @@ export default function ReviewSessionScreen() {
   const live = currentId ? liveById.get(currentId) : undefined;
   const card = live && live.deletedAt === null ? live : current?.card;
   const cardGone = live !== undefined && live.deletedAt !== null;
+  const cardSet = card ? cardSetOf(card, data) : null;
+
+  // The card set sheet closes before it opens a card or a chat (a Modal would sit over the pushed screen), and opens
+  // again when the session is back in focus. A ref, so setting it doesn't reopen the sheet before the push lands.
+  const [cardSetOpen, setCardSetOpen] = useState(false);
+  const reopenCardSet = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!reopenCardSet.current) return;
+      reopenCardSet.current = false;
+      setCardSetOpen(true);
+    }, []),
+  );
 
   // Reminders are replanned once per session, when it ends with something reviewed (Done, or ✕ after a review).
   const remindersPlanned = useRef(false);
@@ -116,6 +132,37 @@ export default function ReviewSessionScreen() {
     requestSync();
     haptic("light");
     setEntries((previous) => [...previous, { cardId, outcome: "dropped" }]);
+    setIndex(nextLiveIndex(ids, index + 1, isLive));
+  }
+
+  function leaveCardSet(navigate: () => void): void {
+    setCardSetOpen(false);
+    reopenCardSet.current = true;
+    navigate();
+  }
+
+  function openCardFromSet(cardId: string): void {
+    leaveCardSet(() =>
+      router.push({ pathname: "/card/[id]", params: { id: cardId, from: "Cards", returnOnEdit: "1" } }),
+    );
+  }
+
+  function openChatFromSet(): void {
+    const chat = cardSet?.chat;
+    if (!chat) return;
+    leaveCardSet(() =>
+      chat.kind === "about"
+        ? openChat(router, chat.about)
+        : router.push({ pathname: "/ask/[id]", params: { id: chat.id } }),
+    );
+  }
+
+  // Closing the sheet after removing the card under review counts as Drop card, which the swipe already did.
+  function closeCardSet(): void {
+    setCardSetOpen(false);
+    if (!cardGone || !currentId) return;
+    if (entries.some((entry) => entry.cardId === currentId && entry.outcome === "dropped")) return;
+    setEntries((previous) => [...previous, { cardId: currentId, outcome: "dropped" }]);
     setIndex(nextLiveIndex(ids, index + 1, isLive));
   }
 
@@ -187,10 +234,23 @@ export default function ReviewSessionScreen() {
             onNext={next}
             onDrop={() => drop(card.id)}
             canDrop={!cardGone}
+            cardSetSize={cardSet?.cards.length ?? 0}
+            onCardSet={() => setCardSetOpen(true)}
             onToast={setToast}
           />
         ) : null}
       </ScrollView>
+      {cardSet && currentId && !done ? (
+        <CardSetSheet
+          set={cardSet}
+          data={data}
+          currentId={currentId}
+          visible={cardSetOpen}
+          onClose={closeCardSet}
+          onOpenCard={openCardFromSet}
+          onOpenChat={openChatFromSet}
+        />
+      ) : null}
       {toast ? <Toast message={toast} onHide={hideToast} /> : null}
     </View>
   );
@@ -205,13 +265,29 @@ type CardStepProps = {
   onGraded: (cardId: string, grade: ReviewGrade) => void;
   onNext: () => void;
   onDrop: () => void;
-  // False once the card was removed elsewhere (its page, a sync) while it's on screen.
+  // False once the card was removed elsewhere (its page, a sync, the card set sheet) while it's on screen.
   canDrop: boolean;
+  // How many live cards share this card's item (0 when its origin is unknown); "All N cards" shows for more than one.
+  cardSetSize: number;
+  onCardSet: () => void;
   onToast: (message: string) => void;
 };
 
 // One card, from question to Next; remounted per card (its `key`), so the answer, grade and recorder start fresh.
-function CardStep({ card, wasDue, data, sessionKey, online, onGraded, onNext, onDrop, canDrop, onToast }: CardStepProps) {
+function CardStep({
+  card,
+  wasDue,
+  data,
+  sessionKey,
+  online,
+  onGraded,
+  onNext,
+  onDrop,
+  canDrop,
+  cardSetSize,
+  onCardSet,
+  onToast,
+}: CardStepProps) {
   const theme = useTheme();
   const router = useRouter();
   const [answer, setAnswer] = useState("");
@@ -278,6 +354,10 @@ function CardStep({ card, wasDue, data, sessionKey, online, onGraded, onNext, on
             )}
           </ResultChip>
           {canDrop ? <ResultChip testID="review-drop-graded" label="Drop card" onPress={onDrop} /> : null}
+          {/* Every card from this card's item, in a sheet over the session; it works offline. */}
+          {cardSetSize > 1 ? (
+            <ResultChip testID="review-card-set" label={`All ${cardSetSize} cards ›`} onPress={onCardSet} />
+          ) : null}
         </View>
       ) : null}
       {showNext ? <Button testID="review-next" label="Next →" onPress={onNext} /> : null}

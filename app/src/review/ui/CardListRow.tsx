@@ -11,6 +11,9 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
 
+// A highlighted row's tint: the partly signal at 12% (hex alpha), over the row's surface.
+const HIGHLIGHT_ALPHA = "1F";
+
 type CardListRowProps = {
   card: CardRow;
   // The grey line under the question, e.g. "Concept · Due today"; " · Edited" is added for an edited card.
@@ -23,16 +26,34 @@ type CardListRowProps = {
   end?: ReactNode;
   // The card page's back label (where the row lives, e.g. "Review"); "Back" when absent.
   backLabel?: string;
+  // Called on a tap instead of opening the card's page, for a list that navigates itself (a sheet closes first).
+  onPress?: () => void;
+  // Marks the row with a tint, e.g. the card being reviewed in the session's card set.
+  highlighted?: boolean;
 };
 
-/** One card in a list: its question and detail line; tap opens the card's page, swipe to Remove (or see Versions). */
-export function CardListRow({ card, detail, index, testIDPrefix, onVersions, end, backLabel }: CardListRowProps) {
+/**
+ * One card in a list: its question and detail line; tap opens the card's page (or calls `onPress`), swipe to Remove
+ * (or see Versions).
+ */
+export function CardListRow({
+  card,
+  detail,
+  index,
+  testIDPrefix,
+  onVersions,
+  end,
+  backLabel,
+  onPress,
+  highlighted = false,
+}: CardListRowProps) {
   const theme = useTheme();
   const router = useRouter();
   const edited = card.version > 1;
 
   return (
     <SwipeRow
+      tint={highlighted ? `${theme.signals.partly}${HIGHLIGHT_ALPHA}` : undefined}
       actions={[
         ...(edited && onVersions
           ? [
@@ -60,7 +81,7 @@ export function CardListRow({ card, detail, index, testIDPrefix, onVersions, end
     >
       <Pressable
         testID={`${testIDPrefix}-row-${index}`}
-        onPress={() => router.push({ pathname: "/card/[id]", params: { id: card.id, from: backLabel } })}
+        onPress={onPress ?? (() => router.push({ pathname: "/card/[id]", params: { id: card.id, from: backLabel } }))}
         style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
       >
         <View style={{ flex: 1, gap: theme.spacing.xs }}>

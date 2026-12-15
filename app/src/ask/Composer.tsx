@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRef, useState } from "react";
-import { Pressable, View, type TextInputInstance } from "react-native";
+import { Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
@@ -52,6 +52,8 @@ export function Composer({
     onSend(text.trim(), web);
     setText("");
     setWeb(false);
+    // The keyboard goes away so the answer arriving above has the whole screen.
+    Keyboard.dismiss();
   }
 
   const buttons = (

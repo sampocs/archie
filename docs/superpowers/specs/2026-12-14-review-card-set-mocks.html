@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<title>Archie · Cards from this, from a review</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
+<style>
+:root {
+  --page: #E9E6DE; --pageInk: #1C1B18; --pageInk2: #5E5B54;
+  --bg: #F4F2EC; --surface: #FFFFFF; --ink: #0E0E0C; --ink2: #55534D; --ink3: #9A978F; --line: #E8E6DF; --press: #EFEDE6;
+  --chrome: #1C1B18; --onChrome: #FFFFFF; --green: #3F7262; --partly: #A97F22; --missed: #B04A3C;
+  --add: #E3EFE8; --del: #F5E3DF;
+  --sans: "Geist", -apple-system, system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace; --serif: "Newsreader", Georgia, serif;
+}
+body { background: var(--page); color: var(--pageInk); font-family: var(--sans); padding: 28px 16px 56px; margin: 0; }
+header, section { max-width: 1320px; margin: 0 auto 26px; }
+header { display: grid; gap: 6px; }
+.n { font: 500 11px var(--mono); letter-spacing: .08em; color: var(--pageInk2); }
+h1 { font-size: 28px; letter-spacing: -.03em; margin: 0; }
+h2 { font-size: 20px; letter-spacing: -.02em; margin: 0 0 4px; }
+header p, section > p { margin: 0 0 14px; color: var(--pageInk2); max-width: 80ch; line-height: 1.5; font-size: 15px; }
+section { border-top: 1px solid color-mix(in srgb, var(--pageInk) 15%, transparent); padding-top: 22px; }
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 300px)); gap: 30px 26px; }
+figure { margin: 0; display: grid; gap: 12px; align-content: start; }
+figcaption { display: grid; gap: 4px; }
+figcaption b { font-size: 15px; }
+figcaption span { color: var(--pageInk2); font-size: 13.5px; line-height: 1.45; }
+.phone { width: 100%; max-width: 300px; aspect-ratio: 300 / 640; background: var(--bg); color: var(--ink); border-radius: 38px; border: 8px solid #0b0b0a;
+  position: relative; overflow: hidden; box-shadow: 0 18px 40px rgba(0,0,0,.18); font-size: 13px; }
+.screen { position: absolute; inset: 0; padding: 38px 14px 20px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.sess-h { display: flex; justify-content: space-between; align-items: center; color: var(--ink2); font-size: 17px; padding: 0 2px; }
+.sess-h span { font: 500 10px var(--mono); letter-spacing: .07em; color: var(--ink3); }
+.bar { height: 3px; border-radius: 2px; background: var(--line); }
+.bar i { display: block; height: 100%; width: 25%; background: var(--chrome); border-radius: 2px; }
+.nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; font-size: 13px; color: var(--ink2); }
+.nav b { color: var(--ink); font-size: 14px; }
+.nav .r { text-align: right; letter-spacing: .1em; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 13px; display: grid; gap: 7px; }
+.kick { display: flex; justify-content: space-between; font: 500 9.5px var(--mono); letter-spacing: .07em; color: var(--ink3); text-transform: uppercase; }
+.q { font: 600 15.5px/1.3 var(--serif); }
+.lab { font: 500 9.5px var(--mono); letter-spacing: .07em; color: var(--ink3); text-transform: uppercase; }
+.said { color: var(--ink2); font-size: 12px; }
+.verdict { justify-self: start; font: 600 11px var(--sans); color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); border-radius: 999px; padding: 3px 9px; }
+.a { font-weight: 600; font-size: 12.5px; }
+.d { margin: 0; padding-left: 14px; color: var(--ink2); font-size: 11px; line-height: 1.45; }
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.chip { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 6px 10px; color: var(--ink2); font-size: 12px; }
+.chip.new { outline: 2px solid var(--partly); outline-offset: 2px; }
+.primary { background: var(--chrome); color: var(--onChrome); border-radius: 12px; padding: 11px; text-align: center; font-weight: 600; font-size: 13px; }
+.secondary { background: var(--press); border-radius: 12px; padding: 9px; text-align: center; font-weight: 600; font-size: 12.5px; }
+.title { font: 600 19px/1.2 var(--serif); }
+.sub { color: var(--ink3); font-size: 11px; }
+.gl-h { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; }
+.gl-h b { font-size: 13px; }
+.gl-h span { font-weight: 600; font-size: 13px; }
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.li { display: grid; gap: 3px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.li:last-child { border-bottom: 0; }
+.li b { font-weight: 600; font-size: 12px; line-height: 1.35; }
+.li span { color: var(--ink3); font-size: 10.5px; }
+.li.hi { background: color-mix(in srgb, var(--partly) 12%, var(--surface)); }
+.fade { color: var(--ink3); font-size: 11.5px; line-height: 1.45; }
+.menu { position: absolute; right: 12px; top: 62px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(0,0,0,.16); width: 170px; overflow: hidden; }
+.menu div { padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.menu div:last-child { border-bottom: 0; }
+.menu .on { background: var(--press); font-weight: 600; }
+.bubble { align-self: flex-end; background: var(--chrome); color: var(--onChrome); border-radius: 14px 14px 4px 14px; padding: 8px 10px; max-width: 82%; font-size: 12px; line-height: 1.4; }
+.ans { color: var(--ink2); font-size: 12px; line-height: 1.45; }
+.edit { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: grid; gap: 6px; font-size: 11px; }
+.edit .t { font-weight: 600; font-size: 11.5px; }
+.del { background: var(--del); text-decoration: line-through; color: var(--ink2); border-radius: 4px; padding: 0 2px; }
+.add { background: var(--add); border-radius: 4px; padding: 0 2px; }
+.acts { display: flex; gap: 8px; }
+.acts .p { flex: 1; background: var(--chrome); color: var(--onChrome); border-radius: 10px; padding: 6px; text-align: center; font-weight: 600; }
+.acts .s { flex: 1; background: var(--press); border-radius: 10px; padding: 6px; text-align: center; font-weight: 600; }
+.composer { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 14px 24px; background: var(--bg); border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.composer div { flex: 1; background: var(--press); border-radius: 12px; padding: 9px 11px; color: var(--ink3); font-size: 12px; }
+.composer i { width: 26px; height: 26px; border-radius: 50%; background: var(--ink3); flex: none; }
+.scrim { position: absolute; inset: 0; background: rgba(14,14,12,.35); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 150px; background: var(--bg); border-radius: 22px 22px 0 0; padding: 10px 14px 22px; display: flex; flex-direction: column; gap: 10px; }
+.grab { width: 38px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 4px; }
+.sheet-h { display: flex; justify-content: space-between; align-items: baseline; }
+.sheet-h b { font-size: 15px; }
+.sheet-h span { color: var(--ink2); font-size: 12.5px; }
+.tag { display:inline-block; font: 600 10px var(--mono); letter-spacing:.06em; padding:3px 8px; border-radius:6px; background: var(--chrome); color: var(--onChrome); }
+.tag.rec { background: var(--green); }
+</style>
+
+<style>
+.swipe { display:grid; grid-template-columns: 1fr 70px; padding:0; }
+.swipe .body { display:grid; gap:3px; padding:9px 12px; transform: translateX(-8px); }
+.swipe .rm { background: var(--missed); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:12px; }
+.toast { position:absolute; left:50%; transform:translateX(-50%); bottom:120px; background: var(--chrome); color: var(--onChrome); border-radius:999px; padding:6px 12px; font-size:11px; white-space:nowrap; display:flex; gap:10px; }
+.toast u { text-decoration:none; font-weight:600; color:#E9C77A; }
+.ed { color: var(--green) !important; }
+</style>
+<header>
+  <span class="n">ARCHIE · REVIEW</span>
+  <h1>All the cards from an item, in a sheet over the session</h1>
+  <p>After a grade, "All 6 cards ›" opens a sheet that shows only the cards, never the full note. From the sheet you can remove a card, edit one card, or edit several at once in a chat, and then come back to the same card in your session. The cards are invented examples.</p>
+</header>
+<section>
+  <div class="row">
+<figure><div class="phone"><div class="screen">
+      <div class="sess-h">✕<span>3 OF 12</span></div><div class="bar"><i></i></div>
+      <div class="card"><div class="kick"><span>Mechanism</span><span>Derivatives, explained</span></div><div class="q">How does a basis trade make money?</div></div>
+      <div class="card">
+        <span class="lab">You said</span><div class="said">long spot short futures, they converge</div>
+        <span class="verdict">Got it</span>
+        <span class="lab">Answer</span><div class="a">Buy spot, short the future, profit as prices converge</div>
+        <ul class="d"><li>Delta neutral, so direction matters little.</li><li>Works in contango.</li></ul>
+      </div>
+      <div class="chips"><span class="chip">Edit card</span><span class="chip">Drop card</span><span class="chip new">All 6 cards ›</span></div>
+      <div class="primary">Next →</div>
+    </div></div>
+    <figcaption><span class="n">1 · AFTER A GRADE</span><b>A third button: "All 6 cards ›"</b><span>The count says what you'll get. It's hidden when the card is the only one from its item. It works offline; editing a card still needs a connection.</span></figcaption></figure>
+<figure><div class="phone"><div class="screen"><div class="sess-h">✕<span>3 OF 12</span></div><div class="bar"><i></i></div><div class="card"><div class="q">How does a basis trade make money?</div></div><div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><b>Derivatives, explained · 6</b><span>Done</span></div><div class="list"><div class="li "><b>What is the basis of a future?</b><span>Concept · Due tomorrow</span></div><div class="li "><b>Why does the basis shrink toward expiry?</b><span>Mechanism · Due in 4 days</span></div><div class="li hi"><b>How does a basis trade make money?</b><span>This card</span></div><div class="li "><b>What is contango?</b><span>Concept · Due Fri</span></div><div class="li "><b>Who pays funding on a perp when it is positive?</b><span>Mechanism · New</span></div><div class="li "><b>What risk is left in a basis trade?</b><span>Implication · Due in 12 days</span></div></div><div class="primary">Edit these in chat</div><div class="sub" style="text-align:center">Tap a card to edit it · swipe to remove</div></div></div></div><figcaption><span class="n">2 · THE SHEET</span><b>Just the cards</b><span>The session stays underneath. Your current card is marked. Done or a swipe down closes the sheet.</span></figcaption></figure>
+<figure><div class="phone"><div class="screen"><div class="sess-h">✕<span>3 OF 12</span></div><div class="bar"><i></i></div><div class="card"><div class="q">How does a basis trade make money?</div></div><div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><b>Derivatives, explained · 6</b><span>Done</span></div><div class="list"><div class="li "><b>What is the basis of a future?</b><span>Concept · Due tomorrow</span></div><div class="li "><b>Why does the basis shrink toward expiry?</b><span>Mechanism · Due in 4 days</span></div><div class="li hi"><b>How does a basis trade make money?</b><span>This card</span></div><div class="li swipe"><div class="body"><b>What is contango?</b><span>Concept · Due Fri</span></div><div class="rm">Remove</div></div><div class="li "><b>Who pays funding on a perp when it is positive?</b><span>Mechanism · New</span></div><div class="li "><b>What risk is left in a basis trade?</b><span>Implication · Due in 12 days</span></div></div><div class="primary">Edit these in chat</div><div class="sub" style="text-align:center">Tap a card to edit it · swipe to remove</div></div></div></div><figcaption><span class="n">3 · REMOVE ONE</span><b>Swipe a card to remove it</b><span>This is the same swipe as on the note page. If you remove the card you're reviewing, it counts as Drop card, and the session moves on when you close the sheet.</span></figcaption></figure>
+<figure><div class="phone"><div class="screen"><div class="nav"><span>‹ Cards</span><b>Card</b><span class="r">•••</span></div>
+<div class="card"><div class="kick"><span>Mechanism</span><span>Due in 4 days</span></div><div class="q">Why does the basis shrink toward expiry?</div><div style="border-top:1.5px dashed var(--line)"></div><div class="a">The future and spot must match at expiry</div></div>
+<div class="bubble">Say why arbitrage forces it</div>
+<div class="ans">I'll add the arbitrage reason to the answer.</div>
+<div class="edit"><span class="t">Edit card</span><div>The future and spot must match at expiry<span class="add">, or traders would arbitrage the gap</span></div><div class="acts"><span class="p">Apply</span><span class="s">Discard</span></div></div>
+<div class="composer"><div>Ask to change this card…</div><i></i></div></div></div><figcaption><span class="n">4 · EDIT ONE</span><b>Tap a card to open its page</b><span>This is the card page Edit card already opens, with its chat. After you apply a change, you land back on the sheet. If it's the card you're reviewing, the session shows the new wording.</span></figcaption></figure>
+<figure><div class="phone"><div class="screen"><div class="nav"><span>‹ Cards</span><b>Derivatives, explained</b><span class="r"></span></div>
+<div class="bubble">These answers are too long. Make each one a single short line</div>
+<div class="ans">Here are tighter versions of the four longest answers.</div>
+<div class="edit"><span class="t">Edit card · How does a basis trade make money?</span><div>Buy spot, short the future<span class="del">, profit as prices converge</span><span class="add">; earn the gap</span></div><div class="acts"><span class="p">Apply</span><span class="s">Discard</span></div></div>
+<div class="edit"><span class="t">Edit card · What risk is left in a basis trade?</span><div><span class="del">Funding, margin calls and counterparty risk on the exchange</span><span class="add">Margin calls and exchange risk</span></div><div class="acts"><span class="p">Apply</span><span class="s">Discard</span></div></div>
+<div class="composer"><div>Change something…</div><i></i></div></div></div><figcaption><span class="n">5 · EDIT SEVERAL</span><b>"Edit these in chat"</b><span>A chat about this item: Ask can already find its cards and suggest changes to several at once, each with Apply / Discard. ‹ Cards goes back to the sheet. The chat is saved in Ask, like any other chat.</span></figcaption></figure>
+<figure><div class="phone"><div class="screen"><div class="sess-h">✕<span>3 OF 12</span></div><div class="bar"><i></i></div><div class="card"><div class="q">How does a basis trade make money?</div></div><div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="sheet-h"><b>Derivatives, explained · 5</b><span>Done</span></div><div class="list"><div class="li "><b>What is the basis of a future?</b><span>Concept · Due tomorrow</span></div><div class="li "><b>Why does the basis shrink toward expiry?</b><span>Mechanism · Due in 4 days · Edited</span></div><div class="li hi"><b>How does a basis trade make money?</b><span>This card · Edited</span></div><div class="li "><b>Who pays funding on a perp when it is positive?</b><span>Mechanism · New</span></div><div class="li "><b>What risk is left in a basis trade?</b><span>Implication · Due in 12 days · Edited</span></div></div><div class="primary">Edit these in chat</div><div class="sub" style="text-align:center">Tap a card to edit it · swipe to remove</div></div></div></div><figcaption><span class="n">6 · BACK ON THE SHEET</span><b>The set, updated</b><span>Edited cards say Edited, and the removed card is gone. Done returns to the same card in your session, showing its new wording.</span></figcaption></figure>
+</div></section>

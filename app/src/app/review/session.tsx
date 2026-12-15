@@ -90,10 +90,12 @@ export default function ReviewSessionScreen() {
   const cardGone = live !== undefined && live.deletedAt !== null;
   const cardSet = card ? cardSetOf(card, data) : null;
 
-  // The card set sheet closes before it opens a card or a chat (a Modal would sit over the pushed screen), and opens
-  // again when the session is back in focus. A ref, so setting it doesn't reopen the sheet before the push lands.
+  // The card set sheet closes before it opens a card or a chat (a Modal would sit over the pushed screen): the push
+  // waits in a ref until the Modal reports it has fully dismissed. The sheet opens again when the session is back in
+  // focus; refs, so setting them doesn't reopen the sheet before the push lands.
   const [cardSetOpen, setCardSetOpen] = useState(false);
   const reopenCardSet = useRef(false);
+  const pendingNavigation = useRef<(() => void) | null>(null);
   useFocusEffect(
     useCallback(() => {
       if (!reopenCardSet.current) return;
@@ -101,6 +103,13 @@ export default function ReviewSessionScreen() {
       setCardSetOpen(true);
     }, []),
   );
+
+  // A different card has its own set: never carry an open (or reopening) sheet over to the next card.
+  useEffect(() => {
+    setCardSetOpen(false);
+    reopenCardSet.current = false;
+    pendingNavigation.current = null;
+  }, [currentId]);
 
   // Reminders are replanned once per session, when it ends with something reviewed (Done, or ✕ after a review).
   const remindersPlanned = useRef(false);
@@ -136,9 +145,16 @@ export default function ReviewSessionScreen() {
   }
 
   function leaveCardSet(navigate: () => void): void {
+    pendingNavigation.current = navigate;
+    reopenCardSet.current = cardSet !== null;
     setCardSetOpen(false);
-    reopenCardSet.current = true;
-    navigate();
+  }
+
+  // Runs once the sheet's Modal is fully gone, so the push never lands under a presented Modal.
+  function onCardSetDismissed(): void {
+    const navigate = pendingNavigation.current;
+    pendingNavigation.current = null;
+    navigate?.();
   }
 
   function openCardFromSet(cardId: string): void {
@@ -246,7 +262,9 @@ export default function ReviewSessionScreen() {
           data={data}
           currentId={currentId}
           visible={cardSetOpen}
+          online={online}
           onClose={closeCardSet}
+          onDismiss={onCardSetDismissed}
           onOpenCard={openCardFromSet}
           onOpenChat={openChatFromSet}
         />

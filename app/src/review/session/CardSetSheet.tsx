@@ -22,23 +22,27 @@ type CardSetSheetProps = {
   // The card being reviewed: marked "This card" and highlighted.
   currentId: string;
   visible: boolean;
+  // Editing in chat needs a connection (as Edit card does); row taps and swipe-remove stay available offline.
+  online: boolean;
   onClose: () => void;
-  // The sheet only reports taps: the session closes it before navigating, so the next screen isn't under its Modal.
+  // Fires once the sheet has fully dismissed: the session navigates from here, so the next screen isn't under its Modal.
+  onDismiss: () => void;
+  // The sheet only reports taps: the session closes it, then navigates on dismiss.
   onOpenCard: (id: string) => void;
   onOpenChat: () => void;
 };
 
 /**
  * Every live card from the current card's item, over the review session: tap one to edit it, swipe to remove it, or
- * edit them together in a chat. Done, the backdrop or a drag down closes it.
+ * edit them together in a chat (online only). Done, the backdrop or a drag down closes it.
  */
-export function CardSetSheet({ set, data, currentId, visible, onClose, onOpenCard, onOpenChat }: CardSetSheetProps) {
+export function CardSetSheet({ set, data, currentId, visible, online, onClose, onDismiss, onOpenCard, onOpenChat }: CardSetSheetProps) {
   const theme = useTheme();
   const now = useNow();
   const { height } = useWindowDimensions();
 
   return (
-    <BottomSheet testID="card-set-sheet" visible={visible} onClose={onClose}>
+    <BottomSheet testID="card-set-sheet" visible={visible} onClose={onClose} onDismiss={onDismiss}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: theme.spacing.md }}>
         <Text testID="card-set-title" variant="headline" numberOfLines={1} style={{ flex: 1 }}>
           {`${set.title} · ${set.cards.length}`}
@@ -67,7 +71,12 @@ export function CardSetSheet({ set, data, currentId, visible, onClose, onOpenCar
           })}
         </GroupedList>
       </ScrollView>
-      <Button testID="card-set-chat" label="Edit these in chat" onPress={onOpenChat} />
+      <Button testID="card-set-chat" label="Edit these in chat" disabled={!online} onPress={onOpenChat} />
+      {online ? null : (
+        <Text variant="secondary" tone="ink3" style={{ textAlign: "center" }}>
+          Needs a connection
+        </Text>
+      )}
       <Text variant="secondary" tone="ink3" style={{ textAlign: "center" }}>
         Tap a card to edit it · swipe to remove
       </Text>

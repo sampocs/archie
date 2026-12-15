@@ -93,6 +93,30 @@ appId: com.sampocs.archie
     id: "screen-back"
 - assertVisible:
     id: "review-next"
+# All 2 cards opens the Chat item's cards in a sheet; a card's page goes back to the sheet, and Done to the graded card.
+- tapOn:
+    id: "review-card-set"
+- assertVisible:
+    id: "card-set-sheet"
+- assertVisible:
+    id: "card-set-row-0"
+- assertVisible:
+    id: "card-set-row-1"
+- assertVisible: ".*, This card"
+- tapOn:
+    id: "card-set-row-0"
+- assertVisible:
+    id: "card-page"
+- tapOn:
+    id: "screen-back"
+- assertVisible:
+    id: "card-set-sheet"
+- tapOn:
+    id: "card-set-done"
+- assertNotVisible:
+    id: "card-set-sheet"
+- assertVisible:
+    id: "review-next"
 - tapOn:
     id: "review-drop-graded"
 - assertVisible: "2 of 2"

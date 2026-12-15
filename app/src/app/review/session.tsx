@@ -88,7 +88,7 @@ export default function ReviewSessionScreen() {
   const live = currentId ? liveById.get(currentId) : undefined;
   const card = live && live.deletedAt === null ? live : current?.card;
   const cardGone = live !== undefined && live.deletedAt !== null;
-  const cardSet = card ? cardSetOf(card, data) : null;
+  const cardSet = useMemo(() => (card ? cardSetOf(card, data) : null), [card, data]);
 
   // The card set sheet closes before it opens a card or a chat (a Modal would sit over the pushed screen): the push
   // waits in a ref until the Modal reports it has fully dismissed. The sheet opens again when the session is back in
@@ -173,7 +173,8 @@ export default function ReviewSessionScreen() {
     );
   }
 
-  // Closing the sheet after removing the card under review counts as Drop card, which the swipe already did.
+  // If the card under review was removed (in the sheet, or elsewhere such as its page or a sync) and the sheet then
+  // closes, that counts as Drop card.
   function closeCardSet(): void {
     setCardSetOpen(false);
     if (!cardGone || !currentId) return;

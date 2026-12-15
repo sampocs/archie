@@ -46,7 +46,7 @@ function titleAndChat(origin: KnownOrigin, data: ReviewData): { title: string; c
   switch (origin.kind) {
     case "source": {
       const source = data.sourcesById.get(origin.sourceId);
-      return source ? about("source", source.id, source.title ?? source.url) : null;
+      return source && source.deletedAt === null ? about("source", source.id, source.title ?? source.url) : null;
     }
     case "take": {
       const take = data.takesById.get(origin.takeId);

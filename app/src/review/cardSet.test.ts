@@ -121,7 +121,9 @@ describe("cardSetOf", () => {
     const noSource = cardRow({ id: "b", sourceId: "missing" });
     const noTake = cardRow({ id: "c", sourceId: null, takeId: "missing" });
     const noTopic = cardRow({ id: "d", sourceId: null, topicPrimerId: "p1", kind: "foundation" });
-    const data = reviewData([unknown, noSource, noTake, noTopic], {
+    const deletedSource = cardRow({ id: "e", sourceId: "s-gone" });
+    const data = reviewData([unknown, noSource, noTake, noTopic, deletedSource], {
+      sources: [sourceRow({ id: "s-gone", deletedAt: "2026-01-01T00:00:00Z" })],
       topicPrimers: [topicPrimerRow({ id: "p1", topicId: "missing" })],
     });
 
@@ -129,5 +131,6 @@ describe("cardSetOf", () => {
     expect(cardSetOf(noSource, data)).toBeNull();
     expect(cardSetOf(noTake, data)).toBeNull();
     expect(cardSetOf(noTopic, data)).toBeNull();
+    expect(cardSetOf(deletedSource, data)).toBeNull();
   });
 });

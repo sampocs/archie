@@ -111,8 +111,9 @@ export function Screen({
         keyboardShouldPersistTaps="handled"
         // Dragging the page puts the keyboard away, so controls under it (like the take editor's switch) are reachable.
         keyboardDismissMode={composer ? "none" : "on-drag"}
-        // Scrolls a focused field (search, adding a topic) above the keyboard.
-        automaticallyAdjustKeyboardInsets
+        // Scrolls a focused field (search, adding a topic) above the keyboard. A composer lives in the footer, which the
+        // KeyboardAvoidingView already lifts: an inset here too would leave a keyboard's height of blank space under a chat.
+        automaticallyAdjustKeyboardInsets={!composer}
       >
         {children}
       </ScrollView>

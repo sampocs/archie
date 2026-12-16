@@ -156,7 +156,7 @@ jobs:
           [ "$attempt" = 3 ] && exit 1
           echo "Warm-up launch $attempt didn't reach sign-in; relaunching."
         done
-        # The first sign-in also builds the screens behind it (Metro bundles routes lazily), which made run 9's first
+        # The first sign-in is slower than the rest (likely Metro bundling the screens behind it), and made run 9's first
         # flow miss its 30-second wait for Library; one sign-in here pays for that. Its result doesn't matter.
         maestro --device "$MAESTRO_DEVICE" test maestro/login.yaml || true
 

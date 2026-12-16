@@ -6,10 +6,12 @@ appId: com.sampocs.archie
 - launchApp:
     clearState: true
     clearKeychain: true
+# The wait returns as soon as the screen shows; the long ceiling is for CI's slow simulator, where a cold launch after
+# clearState took over 30 seconds in most flows.
 - extendedWaitUntil:
     visible:
       id: "apple-sign-in"
-    timeout: 30000
+    timeout: 120000
 - openLink: archie://dev/login
 # iOS asks to confirm opening a custom-scheme link.
 - extendedWaitUntil:
@@ -28,4 +30,4 @@ appId: com.sampocs.archie
 # A cold start after clearState runs migrations and the login round trip first.
 - extendedWaitUntil:
     visible: "Library"
-    timeout: 30000
+    timeout: 60000

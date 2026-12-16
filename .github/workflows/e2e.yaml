@@ -168,18 +168,26 @@ jobs:
         # The offline flow starts and stops its own backend, so it runs last, after this one is stopped.
         # The shared runner is slow enough that a flow occasionally misses a wait it makes locally, so a failed command
         # gets one more try; the first failure stays in the log as a warning, to be fixed in the flow.
-        grep '^make' plan.txt | grep -v 'maestro-offline' | while read -r command; do
+        # Every command runs even after one fails, so a run reports all the broken flows at once.
+        failed=""
+        while read -r command; do
           echo "::group::$command"
-          if ! eval "$command"; then
-            echo "::warning::$command failed once; retrying"
-            eval "$command"
+          # stdin is the plan, so the commands must not read it.
+          if ! eval "$command" </dev/null && ! { echo "::warning::$command failed once; retrying"; eval "$command" </dev/null; }; then
+            failed="$failed
+        $command"
           fi
           echo "::endgroup::"
-        done
+        done < <(grep '^make' plan.txt | grep -v 'maestro-offline')
         if grep -q 'maestro-offline' plan.txt; then
           pkill -f archie-launch || true
           sleep 5
-          make maestro-offline
+          make maestro-offline || failed="$failed
+        make maestro-offline"
+        fi
+        if [ -n "$failed" ]; then
+          echo "::error::These failed twice:$failed"
+          exit 1
         fi
 
     # The uploaded output needs a download to read; the screen and the logs' tails are usually enough to see why.

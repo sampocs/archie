@@ -101,22 +101,26 @@ jobs:
         echo "MAESTRO_DEVICE=$UDID" >> "$GITHUB_ENV"
 
     # The native app only changes with native inputs; JS comes from Metro at run time. So a build is cached on those
-    # inputs and reused while they stay the same (a fresh build takes ~20 minutes).
+    # inputs and reused while they stay the same (a fresh build takes ~20 minutes). Change the key's prefix when the
+    # build command changes, so a build made the old way isn't reused.
     - name: Restore the native build
       if: steps.plan.outputs.run == 'true'
       id: native
       uses: actions/cache/restore@v4
       with:
         path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
-        key: ios-debug-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
+        key: ios-debug-adhoc-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
 
+    # Ad-hoc signed, not unsigned: an unsigned app carries no entitlements, so the simulator's keychain refuses it and
+    # the app can't store its session key after the dev login.
     - name: Build the debug app
       if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
       working-directory: app
       run: |
         npx expo prebuild --platform ios
         xcodebuild -workspace ios/Archie.xcworkspace -scheme Archie -configuration Debug -sdk iphonesimulator \
-          -destination "id=$MAESTRO_DEVICE" -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO -quiet build
+          -destination "id=$MAESTRO_DEVICE" -derivedDataPath ios/build \
+          CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -quiet build
 
     - name: Save the native build
       if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'

@@ -39,12 +39,13 @@ jobs:
       with:
         fetch-depth: 0
 
+    # No uv cache: its post-job prune fails while the backend started below is still running from it, which failed
+    # run 10 after every flow had passed.
     - name: Install uv
       uses: astral-sh/setup-uv@v4
       with:
         version: "latest"
-        enable-cache: true
-        cache-dependency-glob: "**/uv.lock"
+        enable-cache: false
 
     - uses: actions/setup-node@v4
       with:

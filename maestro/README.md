@@ -45,6 +45,11 @@ plan) maps changed files to flows by feature area and by the `testID`s they decl
 ones, and picks nothing for backend-only changes. `make maestro MAESTRO_FLOWS="add_link favorites"` runs a chosen
 subset of the default group.
 
+When the Mac is closed, the free flows can run on a GitHub-hosted macOS simulator instead
+(`.github/workflows/e2e.yaml`, free because the repo is public): add the `e2e` label to the pull request, or run
+`gh workflow run e2e.yaml --ref <branch> -f flows=affected` (`all`, or flow names for `make maestro`, also work).
+It never runs unasked; the local simulator stays the usual path.
+
 In a git worktree, `make sim` and `make app-ios` give the worktree its own simulator and Metro port, and
 `make start-local` serves its own database on its own port (`make env-info` lists them); every target below then
 drives that simulator and backend, so several worktrees can run flows at once. The main checkout uses the booted

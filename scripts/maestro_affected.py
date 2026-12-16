@@ -1,7 +1,7 @@
 """Pick the Maestro flows a change could break, and optionally run them.
 
 Usage:
-    python3 scripts/maestro_affected.py [--base origin/main] [--free-only] [--run]
+    python3 scripts/maestro_affected.py [--base origin/main | --all] [--free-only] [--run]
 
 A change is everything on this branch since it left `--base`, plus uncommitted and untracked files. Each changed path
 maps to flows three ways: a changed flow or runner script picks itself; an app file picks the flows of its feature
@@ -84,6 +84,8 @@ RUNNERS: dict[str, Runner] = {
     "offline_2_add": Runner(target="maestro-offline", paid=False),
     "offline_3_synced": Runner(target="maestro-offline", paid=False),
 }
+# Runner scripts whose make target is not `maestro-<script name>`.
+SCRIPT_TARGETS = {"run_confirm_email": "maestro-confirm", "run_sender_allowlist": "maestro-allowlist"}
 # Needs a Release build on the simulator, so it is only ever named, never run (see maestro/README.md).
 MANUAL_FLOWS = frozenset({"share_sheet"})
 # The shared preamble: a change to it is a change to every flow, so the smoke set stands in.
@@ -147,10 +149,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", default=DEFAULT_BASE, help=f"Compare against this ref (default {DEFAULT_BASE}).")
     parser.add_argument("--free-only", action="store_true", help="Skip flows that spend model credits.")
     parser.add_argument("--run", action="store_true", help="Run the commands instead of printing them.")
+    parser.add_argument("--all", action="store_true", help="Every flow, whatever changed.")
     args = parser.parse_args(argv)
 
-    changed = changed_paths(base=args.base)
-    flows = affected_flows(paths=changed, read_text=_read_repo_file, flow_ids=flow_test_ids())
+    flow_ids = flow_test_ids()
+    if args.all:
+        flows = set(flow_ids) - {PREAMBLE_FLOW}
+    else:
+        flows = affected_flows(paths=changed_paths(base=args.base), read_text=_read_repo_file, flow_ids=flow_ids)
     plan = plan_for(flows=flows, free_only=args.free_only)
 
     for flow in plan.manual:
@@ -246,7 +252,7 @@ def _flows_for_maestro_file(*, path: str, flow_ids: dict[str, set[str]]) -> set[
         return {name}
 
     # A runner script (`run_notes.sh`): the flows its make target runs.
-    script_target = f"maestro-{name.removeprefix('run_').replace('_', '-')}"
+    script_target = SCRIPT_TARGETS.get(name, f"maestro-{name.removeprefix('run_').replace('_', '-')}")
     return {flow for flow, runner in RUNNERS.items() if runner.target == script_target}
 
 

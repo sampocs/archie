@@ -19,6 +19,12 @@ appId: com.sampocs.archie
 - tapOn:
     text: "Open"
     optional: true
+# A tap that lands while the prompt is still animating in leaves it up (seen on CI's slower simulator); tap again.
+- runFlow:
+    when:
+      visible: "Open in .*Archie.*"
+    commands:
+      - tapOn: "Open"
 # A cold start after clearState runs migrations and the login round trip first.
 - extendedWaitUntil:
     visible: "Library"

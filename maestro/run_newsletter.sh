@@ -7,21 +7,22 @@ cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/opt/openjdk@17/bin:$HOME/.maestro/bin:$PATH"
 
 API="${ARCHIE_API_URL:-http://localhost:8000}"
+PSQL="${ARCHIE_PSQL:-docker compose exec -T postgres psql -q -U archie archie}"
 
-if ! grep -q '^INGEST_SECRET=' .env; then
+if [ -z "${INGEST_SECRET:-}" ] && ! grep -qs '^INGEST_SECRET=' .env; then
   echo "INGEST_SECRET is not set in .env; the ingest endpoint needs it to accept the email"
   exit 1
 fi
 
 maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test maestro/newsletter_1_login.yaml
 
-TOKEN=$(docker compose exec -T postgres psql -q -U archie archie -tAc "SELECT ingest_token FROM users WHERE apple_sub = 'test-user'" | tr -d '[:space:]')
-SECRET=$(grep '^INGEST_SECRET=' .env | cut -d= -f2-)
+TOKEN=$($PSQL -tAc "SELECT ingest_token FROM users WHERE apple_sub = 'test-user'" | tr -d '[:space:]')
+SECRET="${INGEST_SECRET:-$(grep '^INGEST_SECRET=' .env | cut -d= -f2-)}"
 
 # A fresh database knows no senders, so each newsletter waits for approval; allow the fixture's sender by display name
 # (the test user has no email, which `archie-allow-sender` needs, so this inserts the same rows it would).
 allow_sender() {
-  docker compose exec -T postgres psql -q -U archie archie -v ON_ERROR_STOP=1 -v name="$1" <<'SQL'
+  $PSQL -v ON_ERROR_STOP=1 -v name="$1" <<'SQL'
 WITH owner AS (SELECT id FROM users WHERE apple_sub = 'test-user'),
   created AS (
     INSERT INTO newsletter_senders (id, user_id, label, status, change_seq)

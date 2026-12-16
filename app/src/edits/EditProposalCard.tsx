@@ -46,6 +46,8 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
   const router = useRouter();
   const { sessionKey } = useSession();
   const [busy, setBusy] = useState(false);
+  // Tapping a folded gap shows the whole text, so the card can be read as it was and as it will be.
+  const [expanded, setExpanded] = useState(false);
 
   // The stored row wins once the phone has it: it carries what Apply, Undo or Discard did.
   const proposal = useProposalRow(streamed.id) ?? streamed;
@@ -53,12 +55,15 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
   const { current } = useTargetVersions(proposal.targetKind, proposal.targetId);
   const status = shownStatus(proposal, current, supersededLive);
   const removedCard = isRemoval ? parseCard(proposal.before) : null;
-  const lines = useMemo(() => {
+  const diff = useMemo(() => {
     if (isRemoval) return [];
     const kind = proposal.targetKind;
     const before = editLines(kind, parseContent(kind, proposal.before));
-    return foldUnchanged(lineDiff(before, editLines(kind, parseContent(kind, proposal.after))));
+    return lineDiff(before, editLines(kind, parseContent(kind, proposal.after)));
   }, [isRemoval, proposal.targetKind, proposal.before, proposal.after]);
+  const folded = useMemo(() => foldUnchanged(diff), [diff]);
+  const foldable = folded.some((line) => line.kind === "gap");
+  const lines: ShownLine[] = expanded ? diff : folded;
 
   function act(action: EditAction): void {
     if (!sessionKey || busy) return;
@@ -107,8 +112,15 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
       ) : (
         <View testID={`edit-diff-${id}`} style={{ gap: theme.spacing.xs }}>
           {lines.map((line, index) => (
-            <DiffRow key={index} line={line} />
+            <DiffRow key={index} line={line} onExpand={() => setExpanded(true)} />
           ))}
+          {expanded && foldable ? (
+            <Pressable testID={`edit-diff-collapse-${id}`} hitSlop={8} onPress={() => setExpanded(false)}>
+              <Text variant="secondary" tone="ink3">
+                Hide unchanged
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
       {status === "proposed" ? (
@@ -155,13 +167,15 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
   );
 }
 
-function DiffRow({ line }: { line: ShownLine }) {
+function DiffRow({ line, onExpand }: { line: ShownLine; onExpand: () => void }) {
   const theme = useTheme();
   if (line.kind === "gap") {
     return (
-      <Text variant="secondary" tone="ink3">
-        {`⋯ ${line.count} unchanged`}
-      </Text>
+      <Pressable testID="edit-diff-gap" hitSlop={8} onPress={onExpand}>
+        <Text variant="secondary" tone="ink3">
+          {`⋯ ${line.count} unchanged · Show`}
+        </Text>
+      </Pressable>
     );
   }
   if (line.kind === "same") return <Text tone="ink2">{line.text}</Text>;

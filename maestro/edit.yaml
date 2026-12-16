@@ -76,6 +76,15 @@ appId: com.sampocs.archie
       enabled: true
     timeout: 180000
 - assertVisible: "Edit · Summary"
+# Folded unchanged lines open to the whole summary, and fold back.
+- tapOn:
+    id: "edit-diff-gap"
+- assertVisible:
+    id: "edit-diff-collapse-.*"
+- tapOn:
+    id: "edit-diff-collapse-.*"
+- assertVisible:
+    id: "edit-diff-gap"
 - tapOn:
     id: "edit-apply-.*"
 - extendedWaitUntil:

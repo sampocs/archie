@@ -33,32 +33,48 @@ type EditProposalCardProps = {
   online: boolean;
   // A newer proposal for the same target is in the live answer, so this one is about to be superseded.
   supersededLive?: boolean;
+  // False for a proposal in an earlier answer than the chat's latest suggestion: it shows how it ended, with no actions,
+  // so edits can't be applied or undone out of order.
+  latest?: boolean;
   onToast: (message: string) => void;
 };
 
 /**
- * One edit Ask proposed: what changes, as a diff, with Apply / Discard, then Applied · Undo or how it ended. A card
+ * One edit Ask proposed: what changes, as a diff, with Apply / Discard, then Applied · Undo or how it ended; only the
+ * chat's latest suggestion has actions, and an earlier one still open reads as replaced. A card
  * removal shows the card's question and answer instead of a diff, with a destructive Remove in Apply's place. Neither
  * writes the phone's rows: the server's answer is stored and the card row follows by sync.
  */
-export function EditProposalCard({ proposal: streamed, ready, online, supersededLive, onToast }: EditProposalCardProps) {
+export function EditProposalCard({
+  proposal: streamed,
+  ready,
+  online,
+  supersededLive,
+  latest = true,
+  onToast,
+}: EditProposalCardProps) {
   const theme = useTheme();
   const router = useRouter();
   const { sessionKey } = useSession();
   const [busy, setBusy] = useState(false);
+  // Tapping a folded gap shows the whole text, so the card can be read as it was and as it will be.
+  const [expanded, setExpanded] = useState(false);
 
   // The stored row wins once the phone has it: it carries what Apply, Undo or Discard did.
   const proposal = useProposalRow(streamed.id) ?? streamed;
   const isRemoval = proposal.targetKind === "card_removal";
   const { current } = useTargetVersions(proposal.targetKind, proposal.targetId);
-  const status = shownStatus(proposal, current, supersededLive);
+  const status = shownStatus(proposal, current, supersededLive || !latest);
   const removedCard = isRemoval ? parseCard(proposal.before) : null;
-  const lines = useMemo(() => {
+  const diff = useMemo(() => {
     if (isRemoval) return [];
     const kind = proposal.targetKind;
     const before = editLines(kind, parseContent(kind, proposal.before));
-    return foldUnchanged(lineDiff(before, editLines(kind, parseContent(kind, proposal.after))));
+    return lineDiff(before, editLines(kind, parseContent(kind, proposal.after)));
   }, [isRemoval, proposal.targetKind, proposal.before, proposal.after]);
+  const folded = useMemo(() => foldUnchanged(diff), [diff]);
+  const foldable = folded.some((line) => line.kind === "gap");
+  const lines: ShownLine[] = expanded ? diff : folded;
 
   function act(action: EditAction): void {
     if (!sessionKey || busy) return;
@@ -107,8 +123,15 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
       ) : (
         <View testID={`edit-diff-${id}`} style={{ gap: theme.spacing.xs }}>
           {lines.map((line, index) => (
-            <DiffRow key={index} line={line} />
+            <DiffRow key={index} line={line} onExpand={() => setExpanded(true)} />
           ))}
+          {expanded && foldable ? (
+            <Pressable testID={`edit-diff-collapse-${id}`} hitSlop={8} onPress={() => setExpanded(false)}>
+              <Text variant="secondary" tone="ink3">
+                Hide unchanged
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       )}
       {status === "proposed" ? (
@@ -144,7 +167,7 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
           <Text testID={`edit-status-${id}`} tone="ink2">
             {statusLine(proposal.targetKind, status)}
           </Text>
-          {status === "applied" && online ? (
+          {status === "applied" && latest && online ? (
             <Pressable testID={`edit-undo-${id}`} hitSlop={8} disabled={busy} onPress={() => act("undo")}>
               <Text variant="headline">Undo</Text>
             </Pressable>
@@ -155,13 +178,15 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
   );
 }
 
-function DiffRow({ line }: { line: ShownLine }) {
+function DiffRow({ line, onExpand }: { line: ShownLine; onExpand: () => void }) {
   const theme = useTheme();
   if (line.kind === "gap") {
     return (
-      <Text variant="secondary" tone="ink3">
-        {`⋯ ${line.count} unchanged`}
-      </Text>
+      <Pressable testID="edit-diff-gap" hitSlop={8} onPress={onExpand}>
+        <Text variant="secondary" tone="ink3">
+          {`⋯ ${line.count} unchanged · Show`}
+        </Text>
+      </Pressable>
     );
   }
   if (line.kind === "same") return <Text tone="ink2">{line.text}</Text>;

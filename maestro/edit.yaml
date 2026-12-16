@@ -76,6 +76,27 @@ appId: com.sampocs.archie
       enabled: true
     timeout: 180000
 - assertVisible: "Edit · Summary"
+# Folded unchanged lines open to the whole summary, and fold back.
+# The whole summary is taller than the screen, so scroll to the fold-back link and back to the buttons.
+- tapOn:
+    id: "edit-diff-gap"
+- scrollUntilVisible:
+    element:
+      id: "edit-diff-collapse-.*"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "edit-diff-collapse-.*"
+- scrollUntilVisible:
+    element:
+      id: "edit-diff-gap"
+    direction: UP
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "edit-apply-.*"
+    direction: DOWN
+    timeout: 10000
 - tapOn:
     id: "edit-apply-.*"
 - extendedWaitUntil:

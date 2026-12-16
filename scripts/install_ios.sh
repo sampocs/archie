@@ -3,19 +3,19 @@
 # The phone must be unlocked and paired with this Mac (cable, or the same Wi-Fi once paired).
 # Usage: scripts/install_ios.sh [api-url]   (defaults to the Railway production domain)
 # ARCHIE_REUSE_BUILD=1 skips the build when the last one was of this same clean commit and API (a retried install).
-# On success it records the installed commit for scripts/phone_install_agent.sh, so manual installs count too.
+# On success it tells phone-installer (github.com/sampocs/phone-installer) which commit the phone has, so manual
+# installs count too.
 set -euo pipefail
 
 API_URL="${1:-https://archie-production-4856.up.railway.app}"
 TEAM_ID="3W3H65F89G"
 APP_PATH="ios/build/Build/Products/Release-iphoneos/Archie.app"
 BUILD_STAMP="ios/build/archie-build-stamp"
-INSTALLED_FILE="$HOME/.archie-mac/phone-installed-sha"
 
 cd "$(dirname "$0")/../app"
 
 # Find the phone first, so a missing device fails before a multi-minute build.
-DEVICE=$(xcrun devicectl list devices | grep iPhone | grep -E "connected|available" \
+DEVICE=$(xcrun devicectl list devices | grep iPhone | grep -wE "connected|available" \
   | grep -oE "[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}" | head -1 || true)
 if [ -z "$DEVICE" ]; then
   echo "No available iPhone found. Unlock it, plug it in, and trust this Mac." >&2
@@ -51,5 +51,7 @@ fi
 xcrun devicectl device install app --device "$DEVICE" "$APP_PATH"
 echo "Installed Archie (API: $API_URL) on $DEVICE"
 
-mkdir -p "$(dirname "$INSTALLED_FILE")"
-echo "$COMMIT" >"$INSTALLED_FILE"
+# Only when phone-installer is set up: a manual install shouldn't create folders on the Mac.
+if [ -d "$HOME/.phone-installer/installed" ]; then
+  echo "$COMMIT" >"$HOME/.phone-installer/installed/archie"
+fi

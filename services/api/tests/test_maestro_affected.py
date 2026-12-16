@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
+import sys
 
 REPO_ROOT = pathlib.Path(__file__).parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "maestro_affected.py"
@@ -11,6 +12,8 @@ SCRIPT = REPO_ROOT / "scripts" / "maestro_affected.py"
 _spec = importlib.util.spec_from_file_location("maestro_affected", SCRIPT)
 assert _spec and _spec.loader
 affected = importlib.util.module_from_spec(_spec)
+# Registered before running it: its dataclasses look their module up by name.
+sys.modules[_spec.name] = affected
 _spec.loader.exec_module(affected)
 
 FLOW_IDS = {

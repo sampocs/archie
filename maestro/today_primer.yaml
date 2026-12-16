@@ -39,11 +39,11 @@ appId: com.sampocs.archie
 - tapOn:
     id: "add-save"
 # Saving lands on Library; open the queued article once the worker's title is on its row. The row's whole label is
-# matched: the meta line alone ("Article · paulgraham.com") also matches a paulgraham pattern and doesn't open it.
+# matched (RNGH rows join it with spaces, not commas): the meta line alone ("Article · paulgraham.com") also matches a paulgraham pattern and doesn't open it.
 - extendedWaitUntil:
-    visible: ".*How to Work Hard, Article.*"
+    visible: ".*How to Work Hard,? Article.*"
     timeout: 30000
-- tapOn: ".*How to Work Hard, Article.*"
+- tapOn: ".*How to Work Hard,? Article.*"
 # One wait only (Maestro shares the timeout across consecutive waits): the primer button shows its reading time once
 # the primer has synced.
 - extendedWaitUntil:

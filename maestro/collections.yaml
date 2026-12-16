@@ -96,10 +96,10 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     notVisible: "Maestro scrapbook"
     timeout: 5000
-- assertVisible: "Maestro shelf"
-- longPressOn: "Maestro shelf"
+- assertVisible: "Maestro shelf.*"
+- longPressOn: "Maestro shelf.*"
 - tapOn: "Delete collection"
 - tapOn: "Delete"
 - extendedWaitUntil:
-    notVisible: "Maestro shelf"
+    notVisible: "Maestro shelf.*"
     timeout: 5000

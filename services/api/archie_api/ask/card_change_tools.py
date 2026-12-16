@@ -87,7 +87,8 @@ PROPOSE_CARD_CHANGES_TOOL: dict[str, Any] = {
             },
         }
     ),
-    "strict": True,
+    # Not strict: with it, the request's strict tools compile to a grammar Anthropic refuses as too large. The input is
+    # validated here (`CardChangesIn`) and a bad one goes back to the model as an error it can fix.
 }
 TOOLS: list[dict[str, Any]] = [PROPOSE_CARD_CHANGES_TOOL]
 

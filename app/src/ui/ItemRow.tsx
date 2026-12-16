@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -7,6 +7,7 @@ import { useTheme } from "@/theme/useTheme";
 import { ArtworkTile, type ArtworkTileProps } from "./ArtworkTile";
 import { haptic } from "./haptics";
 import { Kicker } from "./Kicker";
+import { Tappable } from "./Tappable";
 
 type ItemRowProps = {
   artwork: Omit<ArtworkTileProps, "size" | "testID">;
@@ -31,7 +32,7 @@ export function ItemRow({ artwork, kicker, title, meta, end, onPress, onLongPres
   }
 
   return (
-    <Pressable
+    <Tappable
       testID={testID}
       onPress={press}
       onLongPress={onLongPress}
@@ -48,6 +49,6 @@ export function ItemRow({ artwork, kicker, title, meta, end, onPress, onLongPres
         </Text>
       </View>
       {end}
-    </Pressable>
+    </Tappable>
   );
 }

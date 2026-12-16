@@ -37,6 +37,7 @@ import { useTodayTasks } from "@/today/useTodayTasks";
 import { GroupedList } from "@/ui/GroupedList";
 import { QueuedPrimerRow } from "@/ui/QueuedPrimerRow";
 import { SourceRow } from "@/ui/SourceRow";
+import { Tappable } from "@/ui/Tappable";
 import { haptic } from "@/ui/haptics";
 import { useOnline } from "@/ui/useOnline";
 import { publishWidgetSnapshot } from "@/widget/publish";
@@ -281,13 +282,13 @@ function CardsWaitingBanner({ banner, onPress }: { banner: WaitingBanner; onPres
   const subject = banner.count === 1 ? banner.title : `${banner.count} notes`;
 
   return (
-    <Pressable testID="today-cards-waiting" accessibilityRole="button" onPress={onPress}>
+    <Tappable testID="today-cards-waiting" accessibilityRole="button" onPress={onPress}>
       <Card style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}>
         <Text style={{ flex: 1 }} numberOfLines={1}>
           Cards waiting for <Text variant="headline">{subject}</Text>
         </Text>
         <Text variant="headline">Finish ›</Text>
       </Card>
-    </Pressable>
+    </Tappable>
   );
 }

@@ -12,6 +12,16 @@ volume and variables are declared in `.railway/railway.ts` (Railway Infrastructu
   Railway, then `railway config apply`. Railway doesn't read `.railway/` during deploys, so an
   unapplied edit changes nothing. `npm install` at the repo root first, so the CLI can load the SDK.
 
+## The phone build
+
+Merges that touch `app/` need a new build on the iPhone, which only the Mac can make. The Mac's launchd agent
+(`scripts/phone_install_agent.sh setup`, once) does it without anyone watching: every 15 minutes while the Mac is awake,
+and on wake, it fetches `main`, and if the phone lacks main's latest `app/` commit and is reachable (unlocked, paired,
+cable or same Wi-Fi), it builds that commit in its own worktree and installs it with `scripts/install_ios.sh`. A merge
+made while the Mac is closed waits for the Mac; nothing has to be queued by hand. `install_ios.sh` records what it
+installed, so a manual install counts too. `scripts/phone_install_agent.sh status` shows what the phone has and what's
+pending; the log is `~/Library/Logs/archie-phone-install.log`, and each install posts a macOS notification.
+
 ## M6
 
 - The API now calls Anthropic, Groq and OpenAI directly (grading, transcription, card rewrites); the `archie`

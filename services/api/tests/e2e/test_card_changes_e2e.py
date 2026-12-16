@@ -300,6 +300,51 @@ def test_the_tool_refuses_rows_that_dont_fit_the_item_and_its_cards(live_stack: 
     engine.dispose()
 
 
+def test_the_tool_takes_rows_that_leave_out_the_fields_their_change_doesnt_use(live_stack: LiveStack) -> None:
+    """The tool isn't strict, so a removed row may be only its change and card id, and a new row needs no card id or
+    kind (the item picks it)."""
+    authed = live_stack.authed(live_stack.sign_in())
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    engine = session.engine_for(live_stack.database_url)
+    rows = [
+        {"change": "removed", "card_id": str(seeded.other_card_id)},
+        {"change": "new", "question": "Q?", "answer": "A."},
+    ]
+
+    outcome = card_change_tools.run(
+        engine, user_id=seeded.user_id, tool_use_id="t",
+        tool_input={"item": {"kind": "source", "id": str(SOURCE_ID)}, "description": "Tidy", "changes": rows},
+    )  # fmt: skip
+
+    assert outcome.proposal is not None, outcome.result
+    assert [(row["change"], row["card_id"], row["kind"]) for row in outcome.proposal.changes] == [
+        ("removed", str(seeded.other_card_id), "number"),
+        ("new", None, "concept"),
+    ]
+    engine.dispose()
+
+
+def test_an_edit_matching_the_cards_detail_once_cleaned_is_refused_as_unchanged(live_stack: LiveStack) -> None:
+    """The card's stored detail is cleaned the way the model's lines are, so a doubled space in it doesn't make an
+    edit that copies the card look changed."""
+    authed = live_stack.authed(live_stack.sign_in())
+    seeded = _seed(live_stack, user_id=_user_id(authed))
+    with _db(live_stack) as db:
+        db.get_one(models.Card, seeded.card_id).detail = "Most  active managers\n\ntrail their index"
+        db.commit()
+    engine = session.engine_for(live_stack.database_url)
+    copied = _row(models.CardChange.EDITED, card_id=seeded.card_id, question=QUESTION, answer=ANSWER,
+                  detail=["Most active managers", "trail their index"])  # fmt: skip
+
+    outcome = card_change_tools.run(
+        engine, user_id=seeded.user_id, tool_use_id="t",
+        tool_input={"item": {"kind": "source", "id": str(SOURCE_ID)}, "description": "Edit", "changes": [copied]},
+    )  # fmt: skip
+
+    assert outcome.result["is_error"] and "Row 1 is exactly what the card says now" in outcome.result["content"]
+    engine.dispose()
+
+
 def test_a_valid_proposal_reads_each_card_as_it_is_and_picks_new_card_kinds_by_item(live_stack: LiveStack) -> None:
     """Edited and removed rows carry the card as it is now and its version; a new card is concept by default on a
     source, always take on a take and foundation on a topic, whose item is its current primer even when named by an

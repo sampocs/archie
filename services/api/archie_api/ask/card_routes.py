@@ -8,7 +8,8 @@ through the queue or the analyze/primer pipeline. Its cards are the kept ones: a
 keeps an identical live card (and its review progress), adds the new ones, and retires the rest that were never
 reviewed; a reviewed card is never retired, so the owner's review progress survives a reworded or dropped card.
 A note's set follows the same card rules on the note itself: no chat item is made and nothing is written but cards.
-Only cards saved from that chat can be retired there: the worker's cards and ones saved from another chat stay.
+Only cards saved from that chat can be retired there: the worker's cards, ones saved from another chat and ones a
+card-changes proposal in that chat added stay.
 """
 
 from __future__ import annotations
@@ -227,7 +228,8 @@ def _keep_cards(db: orm.Session, *, item: models.Source, proposal: models.CardSe
     """Make the chat's cards on the item the kept ones: identical ones stay as they are, new ones are added, and unkept
     ones are retired unless reviewed (a reviewed card is never retired, so its FSRS progress survives).
 
-    Only cards saved from this proposal's chat are retired; on a note the worker's cards and other chats' cards stay.
+    Only cards saved from this proposal's chat are retired; on a note the worker's cards, other chats' cards and cards
+    a card-changes proposal in this chat added (those are the owner's to undo, not a set's to drop) stay.
     Identical cards (same question and answer) are matched against every live card on the item, so nothing is
     duplicated. A matched card from this chat takes the proposal's detail as its next version (the owner may have asked
     to change only the detail lines), keeping its schedule; a matched card the worker or another chat made keeps its own
@@ -244,10 +246,18 @@ def _keep_cards(db: orm.Session, *, item: models.Source, proposal: models.CardSe
         models.Message.conversation_id == proposal.conversation_id
     )
     chat_message_ids = set(db.scalars(chat_messages).all())
+    card_change_message_ids = set(
+        db.scalars(
+            sqlalchemy.select(models.CardChangeProposal.message_id).where(
+                models.CardChangeProposal.conversation_id == proposal.conversation_id
+            )
+        ).all()
+    )
     retired = [
         card.id
         for card in live
         if card.message_id in chat_message_ids
+        and card.message_id not in card_change_message_ids
         and (card.question, card.answer) not in wanted
         and card.reps == 0
         and card.last_review_at is None

@@ -77,8 +77,8 @@ jobs:
     - name: Start Postgres
       if: steps.plan.outputs.run == 'true'
       run: |
-        brew install postgresql@17 pgvector
-        PG_BIN="$(brew --prefix postgresql@17)/bin"
+        brew install postgresql@18 pgvector
+        PG_BIN="$(brew --prefix postgresql@18)/bin"
         echo "$PG_BIN" >> "$GITHUB_PATH"
         "$PG_BIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
         "$PG_BIN/pg_ctl" -D "$RUNNER_TEMP/pg" -o "-p 5434" -l "$RUNNER_TEMP/pg.log" -w start
@@ -100,14 +100,27 @@ jobs:
         xcrun simctl bootstatus "$UDID" -b >/dev/null
         echo "MAESTRO_DEVICE=$UDID" >> "$GITHUB_ENV"
 
-    - name: Build the debug app
+    # The native app only changes with native inputs; JS comes from Metro at run time. So a build is cached on those
+    # inputs and reused while they stay the same (a fresh build takes ~20 minutes).
+    - name: Restore the native build
       if: steps.plan.outputs.run == 'true'
+      id: native
+      uses: actions/cache@v4
+      with:
+        path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
+        key: ios-debug-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
+
+    - name: Build the debug app
+      if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
       working-directory: app
       run: |
         npx expo prebuild --platform ios
         xcodebuild -workspace ios/Archie.xcworkspace -scheme Archie -configuration Debug -sdk iphonesimulator \
-          -destination "id=$MAESTRO_DEVICE" -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO -quiet build
-        xcrun simctl install "$MAESTRO_DEVICE" ios/build/Build/Products/Debug-iphonesimulator/Archie.app
+          -destination "generic/platform=iOS Simulator" -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO -quiet build
+
+    - name: Install the app
+      if: steps.plan.outputs.run == 'true'
+      run: xcrun simctl install "$MAESTRO_DEVICE" app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
 
     # Metro serves the debug bundle; one request up front builds it so the first flow's launch doesn't time out.
     - name: Start Metro and the backend
@@ -116,6 +129,8 @@ jobs:
         (cd app && CI=1 npx expo start --port 8081 > "$RUNNER_TEMP/metro.log" 2>&1 &)
         make start-local > "$RUNNER_TEMP/backend.log" 2>&1 &
         for _ in $(seq 1 120); do curl -fs http://localhost:8081/status >/dev/null && curl -fs http://localhost:8000/health >/dev/null && break; sleep 2; done
+        # Fail here, with the logs, rather than in the first flow.
+        curl -fs http://localhost:8000/health >/dev/null || { tail -40 "$RUNNER_TEMP/backend.log"; exit 1; }
         curl -fs "http://localhost:8081/node_modules/expo-router/entry.bundle?platform=ios&dev=true&minify=false" >/dev/null
 
     - name: Run flows

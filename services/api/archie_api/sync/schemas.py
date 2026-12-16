@@ -410,6 +410,28 @@ class CardSetProposalOut(pydantic.BaseModel):
     change_seq: int
 
 
+class CardChangeProposalOut(pydantic.BaseModel):
+    """Several changes to one item's cards Ask proposed in a chat, as the phone stores it, as the `card_changes` event
+    carries it and as the card-changes routes return it."""
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    conversation_id: uuid.UUID
+    message_id: uuid.UUID
+    item_kind: str
+    item_id: uuid.UUID
+    title: str
+    description: str
+    changes: list[dict[str, Any]]
+    status: str
+    kept: list[int] | None
+    applied: list[dict[str, Any]] | None
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
+    change_seq: int
+
+
 class PulledRows(pydantic.BaseModel):
     """Changed rows by table."""
 
@@ -428,6 +450,7 @@ class PulledRows(pydantic.BaseModel):
     card_versions: list[CardVersionOut]
     edit_proposals: list[EditProposalOut]
     card_set_proposals: list[CardSetProposalOut]
+    card_change_proposals: list[CardChangeProposalOut]
     newsletter_senders: list[NewsletterSenderOut]
 
 

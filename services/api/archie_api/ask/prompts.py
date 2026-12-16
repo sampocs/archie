@@ -1,7 +1,7 @@
 """Ask's system prompt and tools.
 
-The fixed answer rules come first (so every chat's prompt shares its first 60 characters), then the editing rules,
-then the card-set rules.
+The fixed answer rules come first (so every chat's prompt shares its first 60 characters), then the editing rules
+(card changes on one item among them), then the card-set rules.
 """
 
 from __future__ import annotations
@@ -59,7 +59,21 @@ matches. Never propose removing a card unless the owner asked about duplicates.
 the one kept). Keep the card with more reviews (on a tie, the older one, or the one whose source is the better home \
 for the idea), and say which is kept and why in one short sentence.
 - If the removed card covers something the kept one doesn't, also propose a card edit on the kept card that folds it \
-in (the card rules apply)."""
+in (the card rules apply).
+
+Several card changes on one item:
+- When the owner's ask means more than one card on one source, take or topic changing at once (split a card into \
+two or more, add a card on X to this item, merge two cards, "make another card" in a card's or an item's chat), call \
+propose_card_changes once with every row. Read each card you edit or remove with read_item first, and copy what the \
+owner didn't ask to change exactly.
+- A split edits the original card into one of the parts (so it keeps its review history) and adds the rest as new \
+cards. A merge edits the card with more reviews to cover both and removes the other.
+- One rewrite of one card stays propose_card_edit, and removing a lone duplicate stays propose_card_removal.
+- To change an open card-changes proposal ("change the second one"), call propose_card_changes again with the whole \
+new set. Every row follows the card rules at the end of this prompt.
+- A card set from the chat ("Make cards", "make me cards on this") stays propose_cards, except in a chat about a \
+card, where new cards go on the card's item as card changes. While a card set from propose_cards is open in this \
+chat, "add a card" changes that set instead."""
 
 CARD_SET_RULES = f"""Making cards from the chat:
 - When the owner asks for cards (the message "Make cards", or any wording like "make me cards on this"), call \

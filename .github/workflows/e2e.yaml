@@ -105,7 +105,7 @@ jobs:
     - name: Restore the native build
       if: steps.plan.outputs.run == 'true'
       id: native
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
         key: ios-debug-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
@@ -116,13 +116,21 @@ jobs:
       run: |
         npx expo prebuild --platform ios
         xcodebuild -workspace ios/Archie.xcworkspace -scheme Archie -configuration Debug -sdk iphonesimulator \
-          -destination "generic/platform=iOS Simulator" -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO -quiet build
+          -destination "id=$MAESTRO_DEVICE" -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO -quiet build
+
+    - name: Save the native build
+      if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
+        key: ${{ steps.native.outputs.cache-primary-key }}
 
     - name: Install the app
       if: steps.plan.outputs.run == 'true'
       run: xcrun simctl install "$MAESTRO_DEVICE" app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
 
-    # Metro serves the debug bundle; one request up front builds it so the first flow's launch doesn't time out.
+    # Metro builds the debug bundle on the app's first launch, which takes longer on a runner than the flows' 30-second
+    # wait for the sign-in screen; one launch up front, with a long wait, leaves it built for every flow.
     - name: Start Metro and the backend
       if: steps.plan.outputs.run == 'true'
       run: |
@@ -131,7 +139,9 @@ jobs:
         for _ in $(seq 1 120); do curl -fs http://localhost:8081/status >/dev/null && curl -fs http://localhost:8000/health >/dev/null && break; sleep 2; done
         # Fail here, with the logs, rather than in the first flow.
         curl -fs http://localhost:8000/health >/dev/null || { tail -40 "$RUNNER_TEMP/backend.log"; exit 1; }
-        curl -fs "http://localhost:8081/node_modules/expo-router/entry.bundle?platform=ios&dev=true&minify=false" >/dev/null
+        printf '%s\n' 'appId: com.sampocs.archie' '---' '- launchApp' '- extendedWaitUntil:' '    visible:' \
+          '      id: "apple-sign-in"' '    timeout: 600000' > "$RUNNER_TEMP/warm_up.yaml"
+        maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml"
 
     - name: Run flows
       if: steps.plan.outputs.run == 'true'

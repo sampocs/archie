@@ -13,7 +13,7 @@ export type AskBody = {
   card_set_choice: { proposal_id: string; kept: number[] } | null;
 };
 
-const EVENT_TYPES = new Set(["delta", "block", "searching", "done", "error", "editing", "edit", "drafting_cards", "cards"]);
+const EVENT_TYPES = new Set(["delta", "block", "searching", "done", "error", "editing", "edit", "drafting_cards", "cards", "card_changes"]);
 
 /** The body of an answer that was opened (the server answered 200) broke before it ended. */
 export class StreamCutError extends Error {}

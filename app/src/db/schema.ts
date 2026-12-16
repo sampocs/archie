@@ -347,6 +347,29 @@ export const cardSetProposals = sqliteTable("card_set_proposals", {
   updatedAt: text("updated_at").notNull(),
 });
 
+// Card changes Ask proposed in a chat: several rows (edited, new or removed cards) on one item, applied and undone as
+// one. The phone applies, undoes or discards one through the card-changes routes, never the outbox.
+export const cardChangeProposals = sqliteTable("card_change_proposals", {
+  id: text("id").primaryKey(),
+  conversationId: text("conversation_id").notNull(),
+  messageId: text("message_id").notNull(),
+  // source | take | topic_primer; a topic's item id is the topic primer current when proposed.
+  itemKind: text("item_kind").notNull(),
+  itemId: text("item_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  // JSON-encoded rows: `[{ change, card_id, kind, question, answer, detail, before, base_version }]`.
+  changes: text("changes").notNull(),
+  // proposed | applied | undone | discarded | replaced | stale
+  status: text("status").notNull(),
+  // JSON-encoded indices of the rows Apply kept; null until applied.
+  kept: text("kept"),
+  // JSON-encoded `[{ index, card_id, version }]`: what Apply wrote; null until applied.
+  applied: text("applied"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
 // Notes whose owner tapped "Make cards later" while offline; Today's banner offers to finish them in a chat. Local to
 // this phone: never synced, never touched by a pull.
 export const waitingNoteCards = sqliteTable("waiting_note_cards", {

@@ -246,6 +246,23 @@ export type PulledCardSetProposal = {
   updated_at: string;
   change_seq: number;
 };
+export type PulledCardChangeProposal = {
+  id: string;
+  conversation_id: string;
+  message_id: string;
+  item_kind: string;
+  item_id: string;
+  title: string;
+  description: string;
+  // Rows as ask/cardChanges.ts reads them; it drops a row it can't read.
+  changes: unknown[];
+  status: string;
+  kept: number[] | null;
+  applied: { index: number; card_id: string; version: number }[] | null;
+  created_at: string;
+  updated_at: string;
+  change_seq: number;
+};
 export type PullPage = {
   rows: {
     sources: PulledSource[];
@@ -272,6 +289,8 @@ export type PullPage = {
     newsletter_senders?: PulledNewsletterSender[];
     // Absent when pulling from a server older than chat cards.
     card_set_proposals?: PulledCardSetProposal[];
+    // Absent when pulling from a server older than card changes.
+    card_change_proposals?: PulledCardChangeProposal[];
   };
   position: number;
   more: boolean;

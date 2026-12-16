@@ -158,6 +158,21 @@ describe("clearSession", () => {
         updatedAt: "x",
       })
       .run();
+    db.insert(schema.cardChangeProposals)
+      .values({
+        id: "cc1",
+        conversationId: "chat1",
+        messageId: "m1",
+        itemKind: "source",
+        itemId: "s1",
+        title: "T",
+        description: "Split it",
+        changes: "[]",
+        status: "proposed",
+        createdAt: "x",
+        updatedAt: "x",
+      })
+      .run();
     mockKeychain.set(COLLECTIONS_SLOT, '[{"id":"col1","name":"Bears hype"}]');
     mockKeychain.set(LAST_COLLECTION_SLOT, "col1");
   });
@@ -188,6 +203,7 @@ describe("clearSession", () => {
     expect(db.select().from(schema.cardVersions).all()).toEqual([]);
     expect(db.select().from(schema.editProposals).all()).toEqual([]);
     expect(db.select().from(schema.cardSetProposals).all()).toEqual([]);
+    expect(db.select().from(schema.cardChangeProposals).all()).toEqual([]);
     expect(db.select().from(schema.syncState).get()).toMatchObject({ position: 0 });
   });
 

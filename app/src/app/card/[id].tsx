@@ -131,6 +131,14 @@ function CardPage({
     [threadSend],
   );
 
+  // Card changes applied in the chat (a split, an added card) may not raise this card's version, so their Apply sends
+  // a page opened from a review back on its own, once, as an edit landing does.
+  const backAfterCardChanges = useCallback(() => {
+    if (!returnOnEdit || returned.current) return;
+    returned.current = true;
+    router.back();
+  }, [returnOnEdit, router]);
+
   function remove(): void {
     dropCard(db, cardId);
     requestSync();
@@ -203,7 +211,12 @@ function CardPage({
               onRemove={remove}
             />
           )}
-          <ChatThread thread={{ ...thread, send }} online={online} onToast={setToast} />
+          <ChatThread
+            thread={{ ...thread, send }}
+            online={online}
+            onToast={setToast}
+            onCardChangesApplied={backAfterCardChanges}
+          />
         </View>
       </Screen>
       <VersionsSheet

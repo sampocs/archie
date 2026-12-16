@@ -9,6 +9,8 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
 import { AnswerView } from "./AnswerView";
+import { viewOfCardChangesWire, type CardChangesView } from "./cardChanges";
+import { CardChangesProposal } from "./CardChangesProposal";
 import { CardSetProposal } from "./CardSetProposal";
 import {
   cardSetChoice,
@@ -21,10 +23,12 @@ import {
   viewOfCardSetWire,
   type CardSetChoice,
   type CardSetView,
+  type TickedSet,
 } from "./cardSets";
 import { makeCardsAnswerId } from "./makeCards";
 import { groupSections, liveView, STILL_ANSWERING, unansweredState } from "./sections";
 import { parseSegments, type AboutKind, type MessageRow } from "./types";
+import { useConversationCardChanges } from "./useCardChanges";
 import { useCardSetTicks, useChatItemId, useConversationCardSets } from "./useCardSets";
 import { useChatSession, type PendingQuestion } from "./useChatSession";
 
@@ -44,13 +48,17 @@ export type ChatThreadState = {
   ticksFor: (view: Pick<CardSetView, "id" | "cards">) => boolean[];
   toggle: (view: Pick<CardSetView, "id" | "cards">, index: number, seeded: boolean[] | null) => void;
   proposals: ReturnType<typeof useConversationProposals>;
+  cardChanges: Map<string, CardChangesView[]>;
+  // Card changes' Keep ticks (a proposal's rows passed as `cards`), held here like a card set's.
+  changeTicksFor: (view: TickedSet) => boolean[];
+  toggleChange: (view: TickedSet, index: number) => void;
   updating: boolean;
   aboutKind: string | null;
   aboutKnown: boolean;
 };
 
 /**
- * A chat's thread state: its stored card sets and proposals, the Keep ticks, the live question (`useChatSession`), and
+ * A chat's thread state: its stored card sets, card changes and proposals, the Keep ticks, the live question (`useChatSession`), and
  * the unanswered-question poll. `about` is sent with the question that creates the chat.
  */
 export function useChatThread(input: {
@@ -97,6 +105,14 @@ export function useChatThread(input: {
   }, [unanswered]);
 
   const proposals = useConversationProposals(conversationId);
+  const cardChanges = useConversationCardChanges(conversationId);
+  const changeTicks = useCardSetTicks();
+  const changeTicksFor = useCallback((view: TickedSet) => ticksOf(changeTicks.ticks, view), [changeTicks.ticks]);
+  const toggleChangeTicks = changeTicks.toggle;
+  const toggleChange = useCallback(
+    (view: TickedSet, index: number) => toggleChangeTicks(view, index, null),
+    [toggleChangeTicks],
+  );
   // Once the chat has saved its Library item, a later Save updates that item.
   const updating = useChatItemId(conversationId) !== null;
   const cardSetLive = (pending?.live.cardSets.length ?? 0) > 0;
@@ -116,21 +132,44 @@ export function useChatThread(input: {
     ticksFor,
     toggle,
     proposals,
+    cardChanges,
+    changeTicksFor,
+    toggleChange,
     updating,
     aboutKind,
     aboutKnown,
   };
 }
 
-type ChatThreadProps = { thread: ChatThreadState; online: boolean; onToast: (message: string) => void };
+type ChatThreadProps = {
+  thread: ChatThreadState;
+  online: boolean;
+  onToast: (message: string) => void;
+  // After Apply wrote a card-changes proposal's cards (a card page opened from a review goes back to it).
+  onCardChangesApplied?: () => void;
+};
 
 /**
- * A chat's turns: stored questions and answers (with their edit proposals and card sets), an unanswered question's
+ * A chat's turns: stored questions and answers (with their edit proposals, card sets and card changes), an unanswered question's
  * waiting or failed answer, and the live question's overlay.
  */
-export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
-  const { pending, send, unanswered, messages, cardSets, ticksFor, toggle, proposals, updating, aboutKind, aboutKnown } =
-    thread;
+export function ChatThread({ thread, online, onToast, onCardChangesApplied }: ChatThreadProps) {
+  const {
+    pending,
+    send,
+    unanswered,
+    messages,
+    cardSets,
+    ticksFor,
+    toggle,
+    proposals,
+    cardChanges,
+    changeTicksFor,
+    toggleChange,
+    updating,
+    aboutKind,
+    aboutKnown,
+  } = thread;
   const turns = useMemo(() => messages.filter((message) => message.id !== pending?.userMessageId), [messages, pending]);
   const makeCardsOn = makeCardsAnswerId({
     turns,
@@ -147,6 +186,24 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
   const latestProposals = (pending?.live.proposals.length ?? 0) > 0 ? null : latestProposalAnswer(turns, proposals);
   // A set in the live answer replaces every still-proposed stored one, as the server does when it saves it.
   const cardSetLive = (pending?.live.cardSets.length ?? 0) > 0;
+  // Likewise, card changes in the live answer replace every still-proposed stored one.
+  const cardChangesLive = (pending?.live.cardChanges.length ?? 0) > 0;
+  const renderCardChanges = (view: CardChangesView, ready: boolean, replacedLive: boolean) => {
+    const rows = { id: view.id, cards: view.changes };
+    return (
+      <CardChangesProposal
+        key={view.id}
+        changes={view}
+        ready={ready}
+        online={online}
+        replacedLive={replacedLive}
+        kept={changeTicksFor(rows)}
+        onToggle={(index) => toggleChange(rows, index)}
+        onToast={onToast}
+        onApplied={onCardChangesApplied}
+      />
+    );
+  };
 
   return (
     <>
@@ -158,7 +215,7 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
             key={message.id}
             index={index}
             sections={groupSections(parseSegments(message.segments))}
-            quietLabels={(proposals.get(message.id) ?? []).length > 0 || cardSets.has(message.id)}
+            quietLabels={(proposals.get(message.id) ?? []).length > 0 || cardSets.has(message.id) || cardChanges.has(message.id)}
             failed={message.status === "failed"}
             onRetry={() => retry(turns, index, send)}
             onMakeCards={message.id === offerMakeCards ? () => send(MAKE_CARDS_MESSAGE, false) : undefined}
@@ -187,6 +244,7 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
                 onToast={onToast}
               />
             ))}
+            {(cardChanges.get(message.id) ?? []).map((view) => renderCardChanges(view, true, cardChangesLive))}
           </AnswerView>
         ),
       )}
@@ -207,7 +265,9 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
             index={turns.length + 1}
             {...liveView(pending.live)}
             sentAt={pending.sentAt}
-            quietLabels={pending.live.proposals.length > 0 || pending.live.cardSets.length > 0}
+            quietLabels={
+              pending.live.proposals.length > 0 || pending.live.cardSets.length > 0 || pending.live.cardChanges.length > 0
+            }
             failed={pending.live.failed}
             onRetry={() => send(pending.text, pending.webSearch)}
           >
@@ -238,6 +298,10 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
                   onToast={onToast}
                 />
               );
+            })}
+            {pending.live.cardChanges.map((wire) => {
+              const view = viewOfCardChangesWire(wire);
+              return view === null ? null : renderCardChanges(view, pending.live.messageId !== null, false);
             })}
           </AnswerView>
         </>

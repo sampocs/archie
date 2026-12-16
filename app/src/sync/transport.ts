@@ -4,6 +4,7 @@ import { apiFetch } from "@/api/client";
 import type { AppDb } from "@/db/client";
 import * as schema from "@/db/schema";
 import { getSessionEpoch } from "@/auth/sessionEpoch";
+import { cardChangesValues } from "@/ask/cardChanges";
 import { cardSetValues } from "@/ask/cardSets";
 import { cardVersionValues, proposalValues } from "@/edits/types";
 
@@ -540,6 +541,15 @@ export function createDbSyncStore(
           tx.insert(schema.cardSetProposals)
             .values({ id: proposal.id, ...values })
             .onConflictDoUpdate({ target: schema.cardSetProposals.id, set: values })
+            .run();
+        }
+
+        // Like card sets: Apply, Undo and Discard store the route's answer at once (ask/api.ts).
+        for (const proposal of page.rows.card_change_proposals ?? []) {
+          const values = cardChangesValues(proposal);
+          tx.insert(schema.cardChangeProposals)
+            .values({ id: proposal.id, ...values })
+            .onConflictDoUpdate({ target: schema.cardChangeProposals.id, set: values })
             .run();
         }
 

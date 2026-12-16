@@ -1124,7 +1124,7 @@ describe("database SyncStore: M4 migration and rejections", () => {
   });
 
   // Each migration that adds server columns ends by resetting the saved position, so phones re-pull every row.
-  it.each(["0005_queued_primers", "0006_briefs", "0007_review", "0008_favorites", "0009_collections", "0010_takes", "0011_search_ask", "0012_published_at", "0013_chat_edits", "0014_confirm_url", "0015_newsletter_senders", "0016_notes", "0017_chat_cards"])("the %s migration ends by resetting a saved position to 0", (tag) => {
+  it.each(["0005_queued_primers", "0006_briefs", "0007_review", "0008_favorites", "0009_collections", "0010_takes", "0011_search_ask", "0012_published_at", "0013_chat_edits", "0014_confirm_url", "0015_newsletter_senders", "0016_notes", "0017_chat_cards", "0025_card_changes"])("the %s migration ends by resetting a saved position to 0", (tag) => {
     const { db } = makeDbStore();
     db.update(schema.syncState).set({ position: 42 }).where(eq(schema.syncState.id, 1)).run();
     const entry = migrations.journal.entries.find((candidate) => candidate.tag === tag)!;
@@ -1259,6 +1259,49 @@ describe("database SyncStore: M4 migration and rejections", () => {
     expect(sourceRow(db)?.chatConversationId).toBeNull();
     expect(db.select().from(schema.cardSetProposals).all()).toEqual([
       expect.objectContaining({ id: "cs1", status: "saved", savedSourceId: "s1", kept: "[0]" }),
+    ]);
+  });
+
+  it("stores pulled card changes, and a later pull of the same proposal updates it in place", async () => {
+    const { db, store } = makeDbStore();
+    const proposal = {
+      id: "cc1",
+      conversation_id: "k1",
+      message_id: "m1",
+      item_kind: "source",
+      item_id: "s1",
+      title: "JWT vs session tokens",
+      description: "Split the card in two",
+      changes: [{ change: "new", card_id: null, kind: "concept", question: "Q?", answer: "A.", detail: [], before: null, base_version: null }],
+      status: "proposed",
+      kept: null,
+      applied: null,
+      created_at: "x",
+      updated_at: "x",
+      change_seq: 5,
+    };
+    await store.applyPage({
+      rows: { sources: [], artifacts: [], cards: [], card_change_proposals: [proposal] },
+      position: 5,
+      more: false,
+    });
+    expect(db.select().from(schema.cardChangeProposals).get()).toEqual(
+      expect.objectContaining({ status: "proposed", kept: null, applied: null, changes: JSON.stringify(proposal.changes) }),
+    );
+
+    const applied = [{ index: 0, card_id: "c9", version: 1 }];
+    await store.applyPage({
+      rows: {
+        sources: [],
+        artifacts: [],
+        cards: [],
+        card_change_proposals: [{ ...proposal, status: "applied", kept: [0], applied, change_seq: 6 }],
+      },
+      position: 6,
+      more: false,
+    });
+    expect(db.select().from(schema.cardChangeProposals).all()).toEqual([
+      expect.objectContaining({ id: "cc1", status: "applied", kept: "[0]", applied: JSON.stringify(applied) }),
     ]);
   });
 

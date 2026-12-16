@@ -73,7 +73,9 @@ export MAESTRO_DEVICE ?= $(if $(DB_SUFFIX),$(shell xcrun simctl list devices 2>/
 # Whichever container holds port 5434 (it may have been started from another worktree); without one (a CI runner's
 # own Postgres) the host's client tools are used.
 PG_CONTAINER = $(shell docker ps --filter publish=5434 --format '{{.Names}}' 2>/dev/null | head -1)
-PG_EXEC = $(if $(PG_CONTAINER),docker exec $(PG_CONTAINER),env PGHOST=127.0.0.1 PGPORT=5434 PGPASSWORD=archie)
+PG_EXEC = $(if $(PG_CONTAINER),docker exec -i $(PG_CONTAINER),env PGHOST=127.0.0.1 PGPORT=5434 PGPASSWORD=archie)
+# The runner scripts query this worktree's development database through it.
+export ARCHIE_PSQL = $(PG_EXEC) psql -q -U archie $(LOCAL_DATABASE)
 
 # Start local Postgres (development + test databases) unless one already answers on 5434; wait until it is ready.
 db-up:

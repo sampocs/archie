@@ -47,6 +47,8 @@ def test_a_changed_flow_picks_itself_a_runner_script_its_flows_and_the_preamble_
     """`login.yaml` runs inside every flow, so changing it is checked by the cheap core set."""
     assert _flows("maestro/favorites.yaml") == {"favorites"}
     assert _flows("maestro/run_notes.sh") == {"notes"}
+    assert _flows("maestro/run_confirm_email.sh") == {"confirm_email"}
+    assert _flows("maestro/run_sender_allowlist.sh") == {"sender_allowlist", "sender_blocked_stays_gone"}
     assert _flows("maestro/login.yaml") == set(affected.CORE_FLOWS)
 
 

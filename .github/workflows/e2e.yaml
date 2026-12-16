@@ -1,0 +1,200 @@
+# Maestro flows on a GitHub-hosted macOS simulator: the fallback for when Sam's Mac (the usual place these run) is
+# closed. It never runs on its own: start it by hand (Actions → E2E → Run workflow, or
+# `gh workflow run e2e.yaml --ref <branch>`), or add the `e2e` label to a pull request (each later push reruns it
+# while the label stays). Only free flows run: the runner has no model keys. The repo is public, so the minutes cost
+# nothing.
+name: E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      flows:
+        description: "affected (flows this branch's changes touch), all (every free flow), or flow names for `make maestro`"
+        default: affected
+  pull_request:
+    types: [labeled, synchronize]
+    branches:
+      - main
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  Maestro:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e')
+    runs-on: macos-26
+    timeout-minutes: 75
+
+    env:
+      FLOWS: ${{ github.event.inputs.flows || 'affected' }}
+      # A throwaway secret for the local ingest endpoint; the flows that deliver email read it from the environment.
+      INGEST_SECRET: e2e-ingest-secret
+      INGEST_EMAIL_DOMAIN: local.test
+      LANG: en_US.UTF-8
+      LC_ALL: en_US.UTF-8
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v4
+      with:
+        version: "latest"
+        enable-cache: true
+        cache-dependency-glob: "**/uv.lock"
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "24"
+        cache: npm
+        cache-dependency-path: app/package-lock.json
+
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - name: Install dependencies
+      run: |
+        make install
+        cd app && npm ci
+
+    - name: Choose flows
+      id: plan
+      run: |
+        case "$FLOWS" in
+          affected) python3 scripts/maestro_affected.py --base origin/main --free-only > plan.txt ;;
+          all) python3 scripts/maestro_affected.py --all --free-only > plan.txt ;;
+          *) echo "make maestro MAESTRO_FLOWS=\"$FLOWS\"" > plan.txt ;;
+        esac
+        cat plan.txt
+        if grep -q '^make' plan.txt; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
+    # Postgres with pgvector on 5434, the port the Makefile expects; `make db-up` sees it and skips Docker.
+    - name: Start Postgres
+      if: steps.plan.outputs.run == 'true'
+      run: |
+        brew install postgresql@18 pgvector
+        PG_BIN="$(brew --prefix postgresql@18)/bin"
+        echo "$PG_BIN" >> "$GITHUB_PATH"
+        "$PG_BIN/initdb" -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
+        "$PG_BIN/pg_ctl" -D "$RUNNER_TEMP/pg" -o "-p 5434" -l "$RUNNER_TEMP/pg.log" -w start
+        "$PG_BIN/psql" -h 127.0.0.1 -p 5434 -U postgres -c "CREATE ROLE archie SUPERUSER LOGIN PASSWORD 'archie'"
+        "$PG_BIN/createdb" -h 127.0.0.1 -p 5434 -U postgres -O archie archie
+
+    - name: Install Maestro
+      if: steps.plan.outputs.run == 'true'
+      run: |
+        curl -fsSL "https://get.maestro.mobile.dev" | bash
+        echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+    - name: Boot a simulator
+      if: steps.plan.outputs.run == 'true'
+      run: |
+        UDID=$(xcrun simctl list devices available | grep -E "iPhone 17 Pro \(" | grep -oE '[0-9A-F-]{36}' | head -1)
+        UDID=${UDID:-$(xcrun simctl list devices available | grep -E "iPhone" | grep -oE '[0-9A-F-]{36}' | head -1)}
+        xcrun simctl boot "$UDID"
+        xcrun simctl bootstatus "$UDID" -b >/dev/null
+        echo "MAESTRO_DEVICE=$UDID" >> "$GITHUB_ENV"
+
+    # The native app only changes with native inputs; JS comes from Metro at run time. So a build is cached on those
+    # inputs and reused while they stay the same (a fresh build takes ~20 minutes). Change the key's prefix when the
+    # build command changes, so a build made the old way isn't reused.
+    - name: Restore the native build
+      if: steps.plan.outputs.run == 'true'
+      id: native
+      uses: actions/cache/restore@v4
+      with:
+        path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
+        key: ios-debug-adhoc-team-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
+
+    # Ad-hoc signed, not unsigned: an unsigned app carries no entitlements, so the simulator's keychain refuses it and
+    # the app can't store its session key after the dev login. The team prefix must still resolve, because the app
+    # names its keychain group with it (src/auth/keychain.ts), so it is set by hand: there is no signing account here.
+    - name: Build the debug app
+      if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
+      working-directory: app
+      run: |
+        npx expo prebuild --platform ios
+        xcodebuild -workspace ios/Archie.xcworkspace -scheme Archie -configuration Debug -sdk iphonesimulator \
+          -destination "id=$MAESTRO_DEVICE" -derivedDataPath ios/build \
+          CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER= \
+          DEVELOPMENT_TEAM=3W3H65F89G AppIdentifierPrefix=3W3H65F89G. -quiet build
+        # Show the keychain group the build came out with, which the app's sign-in depends on.
+        grep -rho '[A-Z0-9]*\.\{0,1\}com\.sampocs\.archie\.shared' ios/build --include='Archie.app*.xcent' | sort -u || true
+
+    - name: Save the native build
+      if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
+        key: ${{ steps.native.outputs.cache-primary-key }}
+
+    - name: Install the app
+      if: steps.plan.outputs.run == 'true'
+      run: xcrun simctl install "$MAESTRO_DEVICE" app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
+
+    # Metro builds the debug bundle on the app's first launch, which takes longer on a runner than the flows' 30-second
+    # wait for the sign-in screen; launches up front, with a long wait, leave it built for every flow. The first build
+    # can take over 5 minutes, long enough for the app to give up on Metro and show "Could not connect to development
+    # server", but Metro finishes it anyway, so a relaunch picks it up.
+    - name: Start Metro and the backend
+      if: steps.plan.outputs.run == 'true'
+      run: |
+        (cd app && CI=1 npx expo start --port 8081 > "$RUNNER_TEMP/metro.log" 2>&1 &)
+        make start-local > "$RUNNER_TEMP/backend.log" 2>&1 &
+        for _ in $(seq 1 120); do curl -fs http://localhost:8081/status >/dev/null && curl -fs http://localhost:8000/health >/dev/null && break; sleep 2; done
+        # Fail here, with the logs, rather than in the first flow.
+        curl -fs http://localhost:8000/health >/dev/null || { tail -40 "$RUNNER_TEMP/backend.log"; exit 1; }
+        printf '%s\n' 'appId: com.sampocs.archie' '---' '- launchApp' '- extendedWaitUntil:' '    visible:' \
+          '      id: "apple-sign-in"' '    timeout: 300000' > "$RUNNER_TEMP/warm_up.yaml"
+        for attempt in 1 2 3; do
+          maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml" && exit 0
+          echo "Warm-up launch $attempt didn't reach sign-in; relaunching."
+        done
+        exit 1
+
+    - name: Run flows
+      if: steps.plan.outputs.run == 'true'
+      run: |
+        # The offline flow starts and stops its own backend, so it runs last, after this one is stopped.
+        grep '^make' plan.txt | grep -v 'maestro-offline' | while read -r command; do
+          echo "::group::$command"
+          eval "$command"
+          echo "::endgroup::"
+        done
+        if grep -q 'maestro-offline' plan.txt; then
+          pkill -f archie-launch || true
+          sleep 5
+          make maestro-offline
+        fi
+
+    # The uploaded output needs a download to read; the screen and the logs' tails are usually enough to see why.
+    - name: Show what the simulator and the backend were doing
+      if: failure() && steps.plan.outputs.run == 'true'
+      run: |
+        echo "::group::Screen (accessibility text)"
+        maestro --device "$MAESTRO_DEVICE" hierarchy 2>/dev/null | grep -oE '"(accessibilityText|text|resource-id)" *: *"[^"]+"' | sort -u || true
+        echo "::endgroup::"
+        echo "::group::Backend log"
+        tail -150 "$RUNNER_TEMP/backend.log" || true
+        echo "::endgroup::"
+        echo "::group::Metro log"
+        tail -80 "$RUNNER_TEMP/metro.log" || true
+        echo "::endgroup::"
+        echo "::group::Simulator log (Archie)"
+        xcrun simctl spawn "$MAESTRO_DEVICE" log show --last 5m --style compact --predicate 'process == "Archie"' 2>/dev/null | tail -120 || true
+        echo "::endgroup::"
+
+    - name: Upload Maestro output
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: maestro-output
+        path: |
+          ~/.maestro/tests
+          ${{ runner.temp }}/*.log
+        retention-days: 7

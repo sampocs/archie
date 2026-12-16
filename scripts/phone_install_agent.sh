@@ -5,7 +5,7 @@
 # (scripts/install_ios.sh). A merge made while the Mac is closed therefore reaches the phone once the Mac is back.
 #
 # Everything it puts on the Mac lives in ~/.archie-mac (with a README listing it and an uninstall.sh that works
-# without the repo), apart from the launchd plist, which must live in ~/Library/LaunchAgents. docs/mac-footprint.md
+# without the repo), apart from the launchd plist, which must live in ~/Library/LaunchAgents. MAC_FOOTPRINT.md
 # has the full list. If the repo is deleted, the agent uninstalls itself on its next run.
 #
 # Usage, from any checkout of the repo on the Mac:
@@ -129,7 +129,7 @@ EOF
 setup() {
   mkdir -p "$MAC_DIR" "$(dirname "$PLIST")"
   cp "$0" "$AGENT_COPY"
-  cp "$REPO/docs/mac-footprint.md" "$MAC_DIR/README.md"
+  cp "$REPO/MAC_FOOTPRINT.md" "$MAC_DIR/README.md"
   write_uninstaller
 
   # launchd starts with a bare PATH; keep this shell's so node, npx and xcrun resolve as they do for you.

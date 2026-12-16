@@ -22,7 +22,7 @@ paired, cable or same Wi-Fi) and the Mac is plugged in, it builds that commit in
 made while the Mac is closed waits for the Mac; nothing has to be queued by hand. `install_ios.sh` records what it
 installed, so a manual install counts too. `scripts/phone_install_agent.sh status` shows what the phone has and what's
 pending; everything it keeps is in `~/.archie-mac/` (log: `phone-install.log`), each install posts a macOS notification,
-and `~/.archie-mac/uninstall.sh` removes it all. `docs/mac-footprint.md` lists everything the project puts on the Mac.
+and `~/.archie-mac/uninstall.sh` removes it all. `MAC_FOOTPRINT.md` lists everything the project puts on the Mac.
 
 ## M6
 

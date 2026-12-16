@@ -159,3 +159,4 @@ const styles = StyleSheet.create({
   navTitle: { flexShrink: 1, maxWidth: "50%", textAlign: "center" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
 });
+// Baseline e2e run for PR 91: not to merge.

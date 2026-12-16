@@ -1,0 +1,84 @@
+appId: com.sampocs.archie
+---
+# Run after run_card_changes.sh has saved a card set and seeded a chat about one of its cards holding a card-changes
+# proposal (that card edited, one card added). Spends nothing on models.
+# Relaunch (keeping the login) so the app syncs on start and pulls the cards and the chat the runner just seeded.
+- launchApp
+- tapOn:
+    id: "tab-review"
+- tapOn:
+    id: "review-search"
+- inputText: "revoke"
+# The saved cards arrive with the next sync, which can take a few seconds.
+- extendedWaitUntil:
+    visible:
+      id: "review-search-row-0"
+    timeout: 30000
+- tapOn:
+    id: "review-search-row-0"
+- extendedWaitUntil:
+    visible:
+      id: "card-page"
+    timeout: 10000
+# The card's page continues its chat, which ends in the card-changes block: the item's line, then one row at a time.
+- scrollUntilVisible:
+    element:
+      id: "card-changes-apply"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- assertVisible: ".*Cards · JWT vs session tokens.*"
+- assertVisible: "1 / 2"
+- assertVisible: "EDITED"
+- assertVisible: "Why can't a JWT be revoked early?"
+- assertVisible: ".*Keeps its review history.*"
+- assertVisible: "Apply 2"
+# See change opens the edit's diff: the old question struck out, the new one added.
+- tapOn:
+    id: "card-changes-see-change"
+- assertVisible:
+    id: "card-changes-diff"
+- assertVisible: ".*Question: Why is a JWT hard to revoke before it expires\\?.*"
+# Unticking a row drops it from Apply's count; ticking it again brings it back.
+- tapOn:
+    id: "card-changes-keep-0"
+- assertVisible: "Apply 1"
+- tapOn:
+    id: "card-changes-keep-0"
+- assertVisible: "Apply 2"
+# See all lists both rows, the new card with its badge.
+- tapOn:
+    id: "card-changes-see-all"
+- assertVisible:
+    id: "card-changes-list"
+- assertVisible: "NEW"
+- assertVisible: "What can cut a JWT's life short?"
+# Maestro counts the footer as visible even while the composer covers it, so centre it before tapping Apply.
+- scrollUntilVisible:
+    element:
+      id: "card-changes-apply"
+    direction: DOWN
+    centerElement: true
+    timeout: 10000
+- assertVisible: "One at a time"
+- tapOn:
+    id: "card-changes-apply"
+# The card's new version opens the card back up, so the block may move down: scroll back to its status.
+- scrollUntilVisible:
+    element:
+      id: "card-changes-status"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- assertVisible: "Applied · 1 edited, 1 added"
+- assertVisible:
+    id: "card-changes-open"
+- tapOn:
+    id: "card-changes-undo"
+- scrollUntilVisible:
+    element: "Undone"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- assertNotVisible:
+    id: "card-changes-undo"

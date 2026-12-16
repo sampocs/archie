@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { CARD_CHAT_SUGGESTIONS } from "@/ask/cardChat";
 import { ChatThread, useChatThread } from "@/ask/ChatThread";
 import { Composer } from "@/ask/Composer";
 import { useAskAvailable } from "@/ask/useAskAvailable";
@@ -211,6 +212,7 @@ function CardPage({
               onRemove={remove}
             />
           )}
+          {!hasChat && online && available !== false ? <Suggestions onSend={(text) => send(text, false)} /> : null}
           <ChatThread
             thread={{ ...thread, send }}
             online={online}
@@ -230,6 +232,31 @@ function CardPage({
       />
       {/* Outside the scroll view, so it pins to the screen's bottom rather than the end of the chat. */}
       {toast ? <Toast message={toast} onHide={hideToast} /> : null}
+    </View>
+  );
+}
+
+/** An empty chat's one-tap asks; each sends its text as if typed. */
+function Suggestions({ onSend }: { onSend: (text: string) => void }) {
+  const theme = useTheme();
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
+      {CARD_CHAT_SUGGESTIONS.map((text, index) => (
+        <Pressable
+          key={text}
+          testID={`card-chat-suggestion-${index}`}
+          accessibilityRole="button"
+          onPress={() => onSend(text)}
+          style={{
+            backgroundColor: theme.colors.press,
+            borderRadius: theme.radii.chip,
+            paddingHorizontal: theme.spacing.md,
+            paddingVertical: theme.spacing.xs,
+          }}
+        >
+          <Text variant="secondary">{text}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }

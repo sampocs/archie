@@ -101,8 +101,9 @@ export function CardChangesProposal({
     setBusy(true);
     send(sessionKey)
       .then((row) => {
-        haptic("success");
         // An Apply that found a card changed since answers `stale` and wrote nothing, so it doesn't count as applied.
+        if (row.status === "stale") return;
+        haptic("success");
         if (row.status === "applied" && navigation.isFocused()) onApplied?.();
       })
       .catch((error) => {
@@ -167,7 +168,8 @@ export function CardChangesProposal({
         {proposal.description}
       </Text>
       {mode === "pager" && total > 0 ? (
-        <ChangeFace row={proposal.changes[page]} index={page} kept={kept[page]} onToggle={() => toggle(page)} />
+        // Keyed by page, so an open See change closes on the next row.
+        <ChangeFace key={page} row={proposal.changes[page]} index={page} kept={kept[page]} onToggle={() => toggle(page)} />
       ) : null}
       {mode === "list" ? (
         <View testID="card-changes-list" style={{ gap: theme.spacing.md }}>

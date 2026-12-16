@@ -162,8 +162,9 @@ def _can_undo(
     card_id = uuid.UUID(entry[CARD_ID_KEY])
     if change == models.CardChange.REMOVED:
         card = db.get(models.Card, card_id)
-        is_retired = card is not None and card.user_id == user.id and card.deleted_at is not None
-        return is_retired and card is not None and card_rows.origin_is_live(db, card=card)
+        if card is None or card.user_id != user.id or card.deleted_at is None:
+            return False
+        return card_rows.origin_is_live(db, card=card)
 
     live = card_rows.owned_live_card(db, user_id=user.id, card_id=card_id)
     if change == models.CardChange.NEW:

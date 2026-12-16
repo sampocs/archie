@@ -101,14 +101,15 @@ class ItemIn(pydantic.BaseModel):
 
 
 class ChangeIn(pydantic.BaseModel):
-    """One row as the model gives it; which fields count depends on `change` (see `_checked_row`)."""
+    """One row as the model gives it; which fields count depends on `change` (see `_checked_row`), so every field but
+    `change` may be left out (the tool isn't strict, and a removed row needs only the card's id)."""
 
     change: models.CardChange
-    card_id: uuid.UUID | None
-    kind: models.CardKind | None
-    question: str = pydantic.Field(max_length=edit_tools.MAX_QUESTION_CHARACTERS)
-    answer: str = pydantic.Field(max_length=edit_tools.MAX_ANSWER_CHARACTERS)
-    detail: list[str]
+    card_id: uuid.UUID | None = None
+    kind: models.CardKind | None = None
+    question: str = pydantic.Field(default="", max_length=edit_tools.MAX_QUESTION_CHARACTERS)
+    answer: str = pydantic.Field(default="", max_length=edit_tools.MAX_ANSWER_CHARACTERS)
+    detail: list[str] = pydantic.Field(default_factory=list)
 
 
 class CardChangesIn(pydantic.BaseModel):
@@ -374,7 +375,8 @@ def _checked_row(db: sqlalchemy.orm.Session, *, user_id: int, item: Item, row: C
         raise edit_tools.ToolInputError(
             f"Row {number}: there is no card with id {row.card_id} among the owner's cards on {item.title}."
         )
-    now = {QUESTION_KEY: card.question, ANSWER_KEY: card.answer, DETAIL_KEY: _lines(card.detail)}
+    current_detail = card_rows.detail_lines(card.detail.split(card_rows.DETAIL_SEPARATOR))
+    now = {QUESTION_KEY: card.question, ANSWER_KEY: card.answer, DETAIL_KEY: current_detail}
     if row.change == models.CardChange.REMOVED:
         return _stored_row(row.change, card=card, text=now, before=None)
 
@@ -421,8 +423,3 @@ def _new_card_kind(item: Item, *, kind: models.CardKind | None, number: int) -> 
         allowed = ", ".join(allowed.value for allowed in card_set_tools.CARD_KINDS)
         raise edit_tools.ToolInputError(f"Row {number}: kind must be one of {allowed}.")
     return kind
-
-
-def _lines(detail: str) -> list[str]:
-    """A card's stored detail as its lines."""
-    return [line for line in detail.split(card_rows.DETAIL_SEPARATOR) if line]

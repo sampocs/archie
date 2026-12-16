@@ -33,15 +33,26 @@ type EditProposalCardProps = {
   online: boolean;
   // A newer proposal for the same target is in the live answer, so this one is about to be superseded.
   supersededLive?: boolean;
+  // False for a proposal in an earlier answer than the chat's latest suggestion: it shows how it ended, with no actions,
+  // so edits can't be applied or undone out of order.
+  latest?: boolean;
   onToast: (message: string) => void;
 };
 
 /**
- * One edit Ask proposed: what changes, as a diff, with Apply / Discard, then Applied · Undo or how it ended. A card
+ * One edit Ask proposed: what changes, as a diff, with Apply / Discard, then Applied · Undo or how it ended; only the
+ * chat's latest suggestion has actions, and an earlier one still open reads as replaced. A card
  * removal shows the card's question and answer instead of a diff, with a destructive Remove in Apply's place. Neither
  * writes the phone's rows: the server's answer is stored and the card row follows by sync.
  */
-export function EditProposalCard({ proposal: streamed, ready, online, supersededLive, onToast }: EditProposalCardProps) {
+export function EditProposalCard({
+  proposal: streamed,
+  ready,
+  online,
+  supersededLive,
+  latest = true,
+  onToast,
+}: EditProposalCardProps) {
   const theme = useTheme();
   const router = useRouter();
   const { sessionKey } = useSession();
@@ -53,7 +64,7 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
   const proposal = useProposalRow(streamed.id) ?? streamed;
   const isRemoval = proposal.targetKind === "card_removal";
   const { current } = useTargetVersions(proposal.targetKind, proposal.targetId);
-  const status = shownStatus(proposal, current, supersededLive);
+  const status = shownStatus(proposal, current, supersededLive || !latest);
   const removedCard = isRemoval ? parseCard(proposal.before) : null;
   const diff = useMemo(() => {
     if (isRemoval) return [];
@@ -156,7 +167,7 @@ export function EditProposalCard({ proposal: streamed, ready, online, superseded
           <Text testID={`edit-status-${id}`} tone="ink2">
             {statusLine(proposal.targetKind, status)}
           </Text>
-          {status === "applied" && online ? (
+          {status === "applied" && latest && online ? (
             <Pressable testID={`edit-undo-${id}`} hitSlop={8} disabled={busy} onPress={() => act("undo")}>
               <Text variant="headline">Undo</Text>
             </Pressable>

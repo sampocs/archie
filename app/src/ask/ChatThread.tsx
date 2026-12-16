@@ -142,6 +142,9 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
   const unansweredQuestion = unanswered ? messages.at(-1) : undefined;
   // Targets with a proposal in the live answer: older still-proposed ones for them are superseded.
   const liveTargets = new Set((pending?.live.proposals ?? []).map((wire) => `${wire.target_kind}:${wire.target_id}`));
+  // Only the latest answer with edit proposals keeps Apply, Discard and Undo, so edits can't be acted on out of order;
+  // once the live answer proposes, no stored one is the latest.
+  const latestProposals = (pending?.live.proposals.length ?? 0) > 0 ? null : latestProposalAnswer(turns, proposals);
   // A set in the live answer replaces every still-proposed stored one, as the server does when it saves it.
   const cardSetLive = (pending?.live.cardSets.length ?? 0) > 0;
 
@@ -167,6 +170,7 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
                 ready
                 online={online}
                 supersededLive={liveTargets.has(`${proposal.targetKind}:${proposal.targetId}`)}
+                latest={message.id === latestProposals}
                 onToast={onToast}
               />
             ))}
@@ -240,6 +244,11 @@ export function ChatThread({ thread, online, onToast }: ChatThreadProps) {
       ) : null}
     </>
   );
+}
+
+/** The id of the latest stored answer that proposed edits, or null when none did. */
+function latestProposalAnswer(turns: MessageRow[], proposals: Map<string, unknown[]>): string | null {
+  return turns.findLast((turn) => (proposals.get(turn.id) ?? []).length > 0)?.id ?? null;
 }
 
 /** Try again on a stored failed answer: send its question again, with the globe as it was. */

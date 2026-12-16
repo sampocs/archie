@@ -195,10 +195,14 @@ proposed ──Apply──▶ applied ──Undo──▶ undone
   - the **diff**: the content as lines (a summary as "Gist", its text, "Key ideas", each idea, "Rough numbers", each
     number; markdown by line; a card as "Question: …" / "Answer: …"), compared line by line; removed lines struck
     through in the missed colour with "−", added lines in the got-it colour with "+", unchanged runs folded to "⋯ N
-    unchanged" with one line of context either side;
+    unchanged" with one line of context either side; tapping a fold shows every line, and "Hide unchanged" folds
+    them again;
   - **Apply** (primary) and **Discard** (secondary) while proposed; "Applied" with **Undo** after; "Undone";
     "Discarded"; "Replaced by a newer suggestion"; "Changed since you asked. Ask again to redo it." The phone also
     shows the stale line before Apply is tapped when its own copy of the target has moved past `base_version`.
+  - Only the chat's latest answer with proposals has Apply, Discard and Undo, so edits aren't acted on out of order.
+    A proposal in an earlier answer shows how it ended without actions ("Applied" with no Undo); one still proposed
+    reads "Replaced by a newer suggestion". An earlier applied edit is still undone from Earlier versions.
   - While the answer streams, a proposal appears as soon as its `edit` event arrives, with Apply disabled until the
     answer is done; "Drafting an edit…" shows while a tool runs. Offline, the buttons are disabled and read "Needs a
     connection".

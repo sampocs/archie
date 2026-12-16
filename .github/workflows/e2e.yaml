@@ -24,7 +24,8 @@ jobs:
   Maestro:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e')
     runs-on: macos-26
-    timeout-minutes: 75
+    # A cold Metro bundle, the native build and a retried flow command can each take ten minutes or more here.
+    timeout-minutes: 120
 
     env:
       FLOWS: ${{ github.event.inputs.flows || 'affected' }}

@@ -158,6 +158,23 @@ jobs:
           make maestro-offline
         fi
 
+    # The uploaded output needs a download to read; the screen and the logs' tails are usually enough to see why.
+    - name: Show what the simulator and the backend were doing
+      if: failure() && steps.plan.outputs.run == 'true'
+      run: |
+        echo "::group::Screen (accessibility text)"
+        maestro --device "$MAESTRO_DEVICE" hierarchy 2>/dev/null | grep -oE '"(accessibilityText|text|resource-id)" *: *"[^"]+"' | sort -u || true
+        echo "::endgroup::"
+        echo "::group::Backend log"
+        tail -150 "$RUNNER_TEMP/backend.log" || true
+        echo "::endgroup::"
+        echo "::group::Metro log"
+        tail -80 "$RUNNER_TEMP/metro.log" || true
+        echo "::endgroup::"
+        echo "::group::Simulator log (Archie)"
+        xcrun simctl spawn "$MAESTRO_DEVICE" log show --last 5m --style compact --predicate 'process == "Archie"' 2>/dev/null | tail -120 || true
+        echo "::endgroup::"
+
     - name: Upload Maestro output
       if: failure()
       uses: actions/upload-artifact@v4

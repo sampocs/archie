@@ -152,10 +152,13 @@ jobs:
         printf '%s\n' 'appId: com.sampocs.archie' '---' '- launchApp' '- extendedWaitUntil:' '    visible:' \
           '      id: "apple-sign-in"' '    timeout: 300000' > "$RUNNER_TEMP/warm_up.yaml"
         for attempt in 1 2 3; do
-          maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml" && exit 0
+          maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml" && break
+          [ "$attempt" = 3 ] && exit 1
           echo "Warm-up launch $attempt didn't reach sign-in; relaunching."
         done
-        exit 1
+        # The first sign-in also builds the screens behind it (Metro bundles routes lazily), which made run 9's first
+        # flow miss its 30-second wait for Library; one sign-in here pays for that. Its result doesn't matter.
+        maestro --device "$MAESTRO_DEVICE" test maestro/login.yaml || true
 
     - name: Run flows
       if: steps.plan.outputs.run == 'true'

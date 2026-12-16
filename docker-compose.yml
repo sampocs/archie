@@ -1,5 +1,8 @@
 # Local Postgres (with pgvector, for later search) for development (database `archie`) and tests
-# (database `archie_test`). Port 5434 keeps it clear of other local projects' Postgres.
+# (database `archie_test`). Port 5434 keeps it clear of other local projects' Postgres. One fixed project name and the
+# main checkout's data folder (`ARCHIE_PG_DATA`, set by the Makefile) make every git worktree share this one server;
+# each worktree uses its own databases on it.
+name: archie
 services:
   postgres:
     image: pgvector/pgvector:pg16
@@ -10,7 +13,7 @@ services:
     ports:
       - "127.0.0.1:5434:5432"
     volumes:
-      - ./.data/postgres:/var/lib/postgresql/data
+      - ${ARCHIE_PG_DATA:-./.data/postgres}:/var/lib/postgresql/data
       - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U archie"]

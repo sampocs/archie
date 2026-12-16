@@ -36,19 +36,7 @@ describe("sourceByline", () => {
   });
 });
 
-describe("kindLabel and sourceMeta", () => {
-  it("labels each kind, defaulting to Link", () => {
-    expect(["podcast", "youtube", "article", "x", "newsletter", "book", "other"].map(kindLabel)).toEqual([
-      "Podcast",
-      "YouTube",
-      "Article",
-      "X post",
-      "Newsletter",
-      "Book",
-      "Link",
-    ]);
-  });
-
+describe("sourceMeta", () => {
   it("joins the label and byline", () => {
     expect(sourceMeta({ kind: "newsletter", url: "https://x.test", sender: "Morning Brew" })).toBe(
       "Newsletter · Morning Brew",

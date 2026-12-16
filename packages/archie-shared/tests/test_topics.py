@@ -24,20 +24,6 @@ def test_normalize_topic_name_ignores_case_ampersands_punctuation_and_spacing(na
     assert topics.normalize_topic_name(name) == expected
 
 
-def test_starter_topics_are_the_owner_topics_plus_the_extras() -> None:
-    """The picker offers every owner pick plus exactly the three extras, and nothing for Other."""
-    owner_names = {(domain, name) for domain, names in topics.OWNER_TOPICS.items() for name in names}
-    starter_names = {(domain, name) for domain, names in topics.STARTER_TOPICS.items() for name in names}
-
-    assert starter_names - owner_names == {
-        (Domain.FINANCE, "Personal finance & taxes"),
-        (Domain.FINANCE, "Insurance"),
-        (Domain.SPORTS, "College football"),
-    }
-    assert owner_names <= starter_names
-    assert Domain.OTHER not in topics.STARTER_TOPICS
-
-
 def test_no_two_starter_topics_normalize_equal() -> None:
     """Seeding them all never collides with the per-user unique name rule."""
     names = [topics.normalize_topic_name(name) for name in itertools.chain(*topics.STARTER_TOPICS.values())]

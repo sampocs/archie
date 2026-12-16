@@ -39,6 +39,16 @@ UI flows that drive the debug app on the iOS simulator against the local backend
 
 ## Running
 
+Run only what a change could break: `make maestro-affected` (or `python3 scripts/maestro_affected.py` to see the
+plan) maps changed files to flows by feature area and by the `testID`s they declare, runs free flows before paid
+ones, and picks nothing for backend-only changes. `make maestro MAESTRO_FLOWS="add_link favorites"` runs a chosen
+subset of the default group.
+
+In a git worktree, `make sim` and `make app-ios` give the worktree its own simulator and Metro port, and
+`make start-local` serves its own database on its own port (`make env-info` lists them); every target below then
+drives that simulator and backend, so several worktrees can run flows at once. The main checkout uses the booted
+simulator, port 8000 and Metro on 8081, as before.
+
 1. Boot an iOS simulator (e.g. iPhone 17 Pro) and install the debug build: `cd app && npx expo run:ios`. Leave Metro running.
 2. `make maestro` with the backend up in another terminal (`make start-local`). Runs `add_link`, `sign_out`, `source_page`, `library_queue`, `library_search`, `favorites`, `collections`, `takes`, `topics`, `finish_item`, `topic_picker` and `today_primer`.
    `source_page` and `today_primer` call Anthropic for real, so a run spends a few cents.

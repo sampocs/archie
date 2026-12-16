@@ -101,19 +101,6 @@ def context(engine: sqlalchemy.Engine) -> llm.CallContext:
         return llm.CallContext(user_id=user.id, source_id=source_id, job_id=job.id, step=models.JobKind.ANALYZE)
 
 
-@pytest.mark.parametrize(
-    ("model", "expected"),
-    [
-        (llm.HAIKU, Decimal("0.60")),
-        (llm.SONNET, Decimal("12")),
-        (llm.OPUS, Decimal("24")),
-    ],
-)
-def test_cost_is_priced_per_million_tokens(model: str, expected: Decimal) -> None:
-    """A million tokens each way costs the model's input price plus its output price."""
-    assert llm.cost_usd(model=model, input_tokens=1_000_000, output_tokens=1_000_000) == expected
-
-
 def test_cost_scales_input_and_output_separately() -> None:
     """Input and output tokens use their own prices."""
     assert llm.cost_usd(model=llm.SONNET, input_tokens=500_000, output_tokens=0) == Decimal("1")

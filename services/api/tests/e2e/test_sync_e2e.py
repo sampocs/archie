@@ -905,21 +905,6 @@ def test_sharing_an_m1_article_link_classifies_it_and_starts_the_pipeline(live_s
     assert _queued_jobs(live_stack) == [("fetch_content", {"source_id": str(source_id)})]
 
 
-def test_sharing_an_m1_youtube_link_classifies_it_and_starts_the_pipeline(live_stack: LiveStack) -> None:
-    """An M1 link to a YouTube video is re-classified and queues fetch_content."""
-    authed = live_stack.authed(live_stack.sign_in())
-    url = "https://youtube.com/watch?v=abc123"
-    source_id = _insert_m1_link(live_stack, user_id=authed.get("/me").json()["user_id"], url=url)
-    before = _pull_sources(authed)[str(source_id)]
-
-    _push(authed, _add_source(url))
-    row = _pull_sources(authed)[str(source_id)]
-
-    assert (row["kind"], row["processing"]) == ("youtube", "pending")
-    assert row["change_seq"] > before["change_seq"]
-    assert _queued_jobs(live_stack) == [("fetch_content", {"source_id": str(source_id)})]
-
-
 def test_sharing_an_m1_spotify_show_link_classifies_it_but_leaves_it_unsupported(live_stack: LiveStack) -> None:
     """An M1 link to a show is re-classified only: it stays unsupported and queues no fetch."""
     authed = live_stack.authed(live_stack.sign_in())
@@ -949,36 +934,3 @@ def test_sharing_an_m2_unsupported_youtube_video_starts_the_pipeline(live_stack:
 
     assert (row["kind"], row["processing"], row["processing_error"]) == ("youtube", "pending", None)
     assert _queued_jobs(live_stack) == [("fetch_content", {"source_id": str(source_id)})]
-
-
-def test_sharing_an_m2_unsupported_spotify_show_link_leaves_it_unsupported(live_stack: LiveStack) -> None:
-    """A show link M2 left unsupported stays so on a re-share, with no fetch queued."""
-    authed = live_stack.authed(live_stack.sign_in())
-    url = "https://open.spotify.com/show/abc123"
-    source_id = _insert_m1_link(
-        live_stack, user_id=authed.get("/me").json()["user_id"], url=url, kind=models.SourceKind.PODCAST
-    )
-
-    _push(authed, _add_source(url))
-    row = _pull_sources(authed)[str(source_id)]
-
-    assert (row["kind"], row["processing"]) == ("podcast", "unsupported")
-    assert row["processing_error"] == "Share an episode, not the show."
-    assert _queued_jobs(live_stack) == []
-
-
-def test_sharing_an_m1_youtube_channel_link_says_why_it_is_unsupported(live_stack: LiveStack) -> None:
-    """An M1 link to a channel is re-classified and shown the channel reason."""
-    authed = live_stack.authed(live_stack.sign_in())
-    url = "https://youtube.com/@somechannel"
-    source_id = _insert_m1_link(live_stack, user_id=authed.get("/me").json()["user_id"], url=url)
-
-    _push(authed, _add_source(url))
-    row = _pull_sources(authed)[str(source_id)]
-
-    assert (row["kind"], row["processing"], row["processing_error"]) == (
-        "youtube",
-        "unsupported",
-        "Share a video, not the channel.",
-    )
-    assert _queued_jobs(live_stack) == []

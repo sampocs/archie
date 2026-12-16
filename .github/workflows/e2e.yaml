@@ -109,10 +109,11 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
-        key: ios-debug-adhoc-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
+        key: ios-debug-adhoc-team-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
 
     # Ad-hoc signed, not unsigned: an unsigned app carries no entitlements, so the simulator's keychain refuses it and
-    # the app can't store its session key after the dev login.
+    # the app can't store its session key after the dev login. The team prefix must still resolve, because the app
+    # names its keychain group with it (src/auth/keychain.ts), so it is set by hand: there is no signing account here.
     - name: Build the debug app
       if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
       working-directory: app
@@ -120,7 +121,10 @@ jobs:
         npx expo prebuild --platform ios
         xcodebuild -workspace ios/Archie.xcworkspace -scheme Archie -configuration Debug -sdk iphonesimulator \
           -destination "id=$MAESTRO_DEVICE" -derivedDataPath ios/build \
-          CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= -quiet build
+          CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER= \
+          DEVELOPMENT_TEAM=3W3H65F89G AppIdentifierPrefix=3W3H65F89G. -quiet build
+        # Show the keychain group the build came out with, which the app's sign-in depends on.
+        grep -rho '[A-Z0-9]*\.\{0,1\}com\.sampocs\.archie\.shared' ios/build --include='Archie.app*.xcent' | sort -u || true
 
     - name: Save the native build
       if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'

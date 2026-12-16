@@ -37,6 +37,9 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
 - `scripts/phone_install_agent.sh setup|status|run|remove` — a launchd agent on the Mac that installs main's latest
   app change on the iPhone whenever the Mac is awake and the phone is reachable, so a merge made while the Mac is away
   reaches the phone once it's back. `status` says what the phone has and whether an install is pending
+- `docs/mac-footprint.md` — everything the project puts on the Mac outside the repo (background jobs, containers,
+  simulators, folders) and how to remove each. Anything new you install on the Mac gets a row there in the same PR,
+  and you tell Sam plainly what it is and how to remove it
 - Deploys: Railway project `archie`, declared in `.railway/railway.ts`. Pushes deploy after CI passes; `railway config plan` / `apply` change infrastructure (see `docs/deploy.md`)
 
 ## Testing

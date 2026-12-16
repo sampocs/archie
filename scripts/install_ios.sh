@@ -10,7 +10,7 @@ API_URL="${1:-https://archie-production-4856.up.railway.app}"
 TEAM_ID="3W3H65F89G"
 APP_PATH="ios/build/Build/Products/Release-iphoneos/Archie.app"
 BUILD_STAMP="ios/build/archie-build-stamp"
-INSTALLED_FILE="$HOME/Library/Application Support/archie-phone-install/installed-sha"
+INSTALLED_FILE="$HOME/.archie-mac/phone-installed-sha"
 
 cd "$(dirname "$0")/../app"
 

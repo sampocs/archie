@@ -22,8 +22,13 @@ appId: com.sampocs.archie
       visible: "Done"
     commands:
       - tapOn: "Done"
-# Closing the sheet deletes the email, so the card goes and the toast says it worked.
+# Closing the sheet deletes the email, so the card goes and the toast says it worked. The toast is brief, and a slow
+# simulator can take longer than it lasts to look (CI's took 90 seconds for the check above), so only the card's going
+# is required.
 - extendedWaitUntil:
     visible: ".*TLDR signup confirmed.*"
     timeout: 10000
-- assertNotVisible: ".*Confirm your TLDR signup.*"
+    optional: true
+- extendedWaitUntil:
+    notVisible: ".*Confirm your TLDR signup.*"
+    timeout: 30000

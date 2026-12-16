@@ -34,9 +34,11 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
   (every normal run strips it and refuses the network). Recorded keys and account ids are filtered out.
 - `make scaffold` — list remaining scaffold markers
 - `scripts/install_ios.sh [api-url]` — Release build against the Railway API, installed on the connected iPhone
-- `scripts/phone_install_agent.sh setup|status|run|remove` — a launchd agent on the Mac that installs main's latest
-  app change on the iPhone whenever the Mac is awake and the phone is reachable, so a merge made while the Mac is away
-  reaches the phone once it's back. `status` says what the phone has and whether an install is pending
+- `phone-install.conf` — registers the app with [phone-installer](https://github.com/sampocs/phone-installer), the
+  shared launchd job on the Mac that installs main's latest app change on the iPhone whenever the Mac is awake and
+  plugged in and the phone is reachable, one app build at a time, so a merge made while the Mac is away reaches the
+  phone once it's back. `~/.phone-installer/phone-installer status` says what the phone has and whether an install is
+  pending
 - `MAC_FOOTPRINT.md` — everything the project puts on the Mac outside the repo (background jobs, containers,
   simulators, folders) and how to remove each. Anything new you install on the Mac gets a row there in the same PR,
   and you tell Sam plainly what it is and how to remove it

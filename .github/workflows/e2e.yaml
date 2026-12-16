@@ -134,7 +134,9 @@ jobs:
       run: xcrun simctl install "$MAESTRO_DEVICE" app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
 
     # Metro builds the debug bundle on the app's first launch, which takes longer on a runner than the flows' 30-second
-    # wait for the sign-in screen; one launch up front, with a long wait, leaves it built for every flow.
+    # wait for the sign-in screen; launches up front, with a long wait, leave it built for every flow. The first build
+    # can take over 5 minutes, long enough for the app to give up on Metro and show "Could not connect to development
+    # server", but Metro finishes it anyway, so a relaunch picks it up.
     - name: Start Metro and the backend
       if: steps.plan.outputs.run == 'true'
       run: |
@@ -144,8 +146,12 @@ jobs:
         # Fail here, with the logs, rather than in the first flow.
         curl -fs http://localhost:8000/health >/dev/null || { tail -40 "$RUNNER_TEMP/backend.log"; exit 1; }
         printf '%s\n' 'appId: com.sampocs.archie' '---' '- launchApp' '- extendedWaitUntil:' '    visible:' \
-          '      id: "apple-sign-in"' '    timeout: 600000' > "$RUNNER_TEMP/warm_up.yaml"
-        maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml"
+          '      id: "apple-sign-in"' '    timeout: 300000' > "$RUNNER_TEMP/warm_up.yaml"
+        for attempt in 1 2 3; do
+          maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml" && exit 0
+          echo "Warm-up launch $attempt didn't reach sign-in; relaunching."
+        done
+        exit 1
 
     - name: Run flows
       if: steps.plan.outputs.run == 'true'

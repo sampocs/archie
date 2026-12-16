@@ -34,6 +34,9 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
   (every normal run strips it and refuses the network). Recorded keys and account ids are filtered out.
 - `make scaffold` — list remaining scaffold markers
 - `scripts/install_ios.sh [api-url]` — Release build against the Railway API, installed on the connected iPhone
+- `scripts/phone_install_agent.sh setup|status|run|remove` — a launchd agent on the Mac that installs main's latest
+  app change on the iPhone whenever the Mac is awake and the phone is reachable, so a merge made while the Mac is away
+  reaches the phone once it's back. `status` says what the phone has and whether an install is pending
 - Deploys: Railway project `archie`, declared in `.railway/railway.ts`. Pushes deploy after CI passes; `railway config plan` / `apply` change infrastructure (see `docs/deploy.md`)
 
 ## Testing

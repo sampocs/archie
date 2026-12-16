@@ -2,11 +2,15 @@
 # Builds the Release app against the deployed API and installs it on the first connected iPhone.
 # The phone must be unlocked and paired with this Mac (cable, or the same Wi-Fi once paired).
 # Usage: scripts/install_ios.sh [api-url]   (defaults to the Railway production domain)
+# ARCHIE_REUSE_BUILD=1 skips the build when the last one was of this same clean commit and API (a retried install).
+# On success it records the installed commit for scripts/phone_install_agent.sh, so manual installs count too.
 set -euo pipefail
 
 API_URL="${1:-https://archie-production-4856.up.railway.app}"
 TEAM_ID="3W3H65F89G"
 APP_PATH="ios/build/Build/Products/Release-iphoneos/Archie.app"
+BUILD_STAMP="ios/build/archie-build-stamp"
+INSTALLED_FILE="$HOME/Library/Application Support/archie-phone-install/installed-sha"
 
 cd "$(dirname "$0")/../app"
 
@@ -18,18 +22,34 @@ if [ -z "$DEVICE" ]; then
   exit 1
 fi
 
-# The API URL is baked into the native project's config at prebuild time (app.config.ts reads it into extra.apiUrl).
-EXPO_PUBLIC_API_URL="$API_URL" npx expo prebuild --platform ios --clean
+# A stamp only means something for a clean tree: uncommitted edits aren't part of the commit it names.
+COMMIT=$(git rev-parse HEAD)
+STAMP=""
+if [ -z "$(git status --porcelain)" ]; then
+  STAMP="$COMMIT $API_URL"
+fi
 
-EXPO_PUBLIC_API_URL="$API_URL" xcodebuild \
-  -workspace ios/Archie.xcworkspace \
-  -scheme Archie \
-  -configuration Release \
-  -destination "generic/platform=iOS" \
-  -derivedDataPath ios/build \
-  -allowProvisioningUpdates \
-  DEVELOPMENT_TEAM="$TEAM_ID" \
-  | tail -20
+if [ "${ARCHIE_REUSE_BUILD:-}" = "1" ] && [ -n "$STAMP" ] && [ -d "$APP_PATH" ] \
+  && [ "$(cat "$BUILD_STAMP" 2>/dev/null)" = "$STAMP" ]; then
+  echo "Reusing the build of ${COMMIT:0:7}"
+else
+  # The API URL is baked into the native project's config at prebuild time (app.config.ts reads it into extra.apiUrl).
+  EXPO_PUBLIC_API_URL="$API_URL" npx expo prebuild --platform ios --clean
+
+  EXPO_PUBLIC_API_URL="$API_URL" xcodebuild \
+    -workspace ios/Archie.xcworkspace \
+    -scheme Archie \
+    -configuration Release \
+    -destination "generic/platform=iOS" \
+    -derivedDataPath ios/build \
+    -allowProvisioningUpdates \
+    DEVELOPMENT_TEAM="$TEAM_ID" \
+    | tail -20
+  echo "$STAMP" >"$BUILD_STAMP"
+fi
 
 xcrun devicectl device install app --device "$DEVICE" "$APP_PATH"
 echo "Installed Archie (API: $API_URL) on $DEVICE"
+
+mkdir -p "$(dirname "$INSTALLED_FILE")"
+echo "$COMMIT" >"$INSTALLED_FILE"

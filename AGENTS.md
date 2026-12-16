@@ -13,13 +13,18 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
 
 - `make install` — `uv sync` the workspace
 - `make lint` — ruff check, ruff format check, mypy; `make format` fixes; `make tidy` does both
-- `make test` — all Python tests (Postgres tests skip without a database)
+- `make test` — all Python tests on up to 8 parallel workers (Postgres tests skip without a database)
 - `make db-up` / `make db-down` — local Postgres + pgvector on `127.0.0.1:5434` (dbs `archie`, `archie_test`)
-- `make test-db` — only the Postgres-backed tests, against `archie_test`
+- `make test-db` — only the Postgres-backed tests (about 40 seconds), against this worktree's test database; each
+  pytest-xdist worker makes its own copy (`archie_test_gw0`, ...)
 - `make start-api-local` / `make start-worker-local` — run against the local dev database
 - `make migrate-local` — apply migrations to the local dev database
 - `make start-local` — API + worker together, as the container runs them
 - `make reset-local-data` — empty the local dev database's synced data
+- `make maestro-affected` — only the Maestro flows this branch's changes could break (`FREE_ONLY=1` skips paid
+  ones; `python3 scripts/maestro_affected.py` prints the plan without running it). Prefer it to the full set.
+- `make env-info` — this worktree's databases, API and Metro ports and simulator; `make sim` creates and boots the
+  worktree's own simulator, `make app-ios` builds the debug app onto it against the worktree's backend
 - `make maestro` / `make maestro-offline` — Maestro flows on the booted simulator (see `maestro/README.md`); `make maestro-podcast` runs the podcast flow, which spends real API credits; `make maestro-newsletter` delivers a newsletter through the ingest endpoint; `make maestro-confirm` delivers a signup confirmation email and confirms it, spending nothing; `make maestro-allowlist` delivers a newsletter from an unknown sender, blocks it and re-delivers it, spending nothing; `make maestro-notes` imports two invented notes and saves a seeded chat's cards on one, spending nothing on models; `make maestro-review` runs the review flow, which spends a few cents; `make maestro-ask` runs the Ask flow, which spends a few cents; `make maestro-edit` runs the edits-through-chat flow, which spends a few cents; `make maestro-books` runs the books flow, which spends a few cents (one book primer); `make maestro-chat-cards` seeds a card-set proposal in a chat and saves it, spending nothing on models
 - `cd app && npm test` / `npm run typecheck` — app jest suite / `tsc --noEmit`
 - Re-recording a cassette: delete it, then `uv run pytest <test file> --record-mode=once -m postgres` with
@@ -32,6 +37,15 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
 - Deploys: Railway project `archie`, declared in `.railway/railway.ts`. Pushes deploy after CI passes; `railway config plan` / `apply` change infrastructure (see `docs/deploy.md`)
 
 ## Testing
+
+Pick the narrowest check that covers the change: jest and pytest for logic and the API (both are quick), then
+`make maestro-affected` for the screens it touched. Run the full Maestro set only for app-wide changes. Backend-only
+changes need no simulator: the Python e2e suite drives the API the way the phone does.
+
+Every git worktree gets its own dev and test databases on the one shared Postgres, its own API and Metro ports, and
+its own simulator (`Archie <worktree>`), all derived from the folder name, so parallel tasks can run the backend and
+Maestro at the same time. The main checkout keeps `archie`, `archie_test`, port 8000, Metro 8081 and the booted
+simulator.
 
 E2E first. Write a unit test only for logic that could plausibly be wrong — never a test that restates a
 constant or checks that a thin function calls another. Outside services are replayed from recorded real

@@ -7,9 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/opt/openjdk@17/bin:$HOME/.maestro/bin:$PATH"
 
-API=http://localhost:8000
+API="${ARCHIE_API_URL:-http://localhost:8000}"
 
-maestro test maestro/login.yaml
+maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test maestro/login.yaml
 
 # The key stays in a variable and is never printed.
 KEY=$(curl -fsS -X POST "$API/test/session" -H 'content-type: application/json' -d '{"apple_sub":"test-user"}' \
@@ -18,4 +18,4 @@ KEY=$(curl -fsS -X POST "$API/test/session" -H 'content-type: application/json' 
 # A failed analyze job for the test user; the phone asks /problems when Today gains focus and after its next sync.
 curl -fsS -X POST "$API/test/failed-job" -H "Authorization: Bearer $KEY" >/dev/null
 
-maestro test maestro/problems.yaml
+maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test maestro/problems.yaml

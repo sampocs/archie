@@ -1,5 +1,5 @@
-# git gtr worktree setup: every new worktree lives under ~/.worktrees/archie, gets the local secrets
-# and a synced uv environment.
+# git gtr worktree setup: every new worktree lives under ~/.worktrees/archie, gets the local secrets,
+# a synced uv environment and the app's node_modules (about 10 seconds).
 [worktrees]
 	dir = ~/.worktrees/archie
 
@@ -9,3 +9,4 @@
 
 [hooks]
 	postCreate = uv sync
+	postCreate = cd app && npm ci --silent

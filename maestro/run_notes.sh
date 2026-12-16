@@ -7,9 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/opt/openjdk@17/bin:$HOME/.maestro/bin:$PATH"
 
-API=http://localhost:8000
+API="${ARCHIE_API_URL:-http://localhost:8000}"
 
-maestro test maestro/newsletter_1_login.yaml
+maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test maestro/newsletter_1_login.yaml
 
 # The key stays in a variable and is never printed.
 KEY=$(curl -fsS -X POST "$API/test/session" -H 'content-type: application/json' -d '{"apple_sub":"test-user"}' \
@@ -41,4 +41,4 @@ PY
 )
 curl -fsS -X POST "$API/test/card-sets" -H "Authorization: Bearer $KEY" -H 'content-type: application/json' -d "$CARD_SET" >/dev/null
 
-maestro test maestro/notes.yaml
+maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test maestro/notes.yaml

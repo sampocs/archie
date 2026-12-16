@@ -14,15 +14,18 @@ possibly-live `DATABASE_URL`) names.
 from __future__ import annotations
 
 import _socket  # The real, unpatchable primitives `socket` wraps; see the postgres-marker branch below.
+import functools
 import gc
 import os
 import socket
 from collections.abc import Iterator
 from typing import NoReturn
 
+import alembic.migration
+import alembic.script
 import pytest
 import sqlalchemy
-from archie_db import migrate, session
+from archie_db import migrate, models, session
 from archie_shared import config
 from archie_testing import harness
 
@@ -47,12 +50,21 @@ NETWORK_REFUSED_MESSAGE = "Tests must not open network connections; replay a rec
 TEST_DATABASE_URL_ENV = "TEST_DATABASE_URL"
 POSTGRES_MARKER = "postgres"
 WORKER_MARKER = "worker"
+# Set by pytest-xdist in each worker process (`gw0`, `gw1`, ...).
+XDIST_WORKER_ENV = "PYTEST_XDIST_WORKER"
+# The database every Postgres server has, connected to only to create the per-worker test databases.
+_MAINTENANCE_DATABASE = "postgres"
 
 
 def pytest_configure(config: pytest.Config) -> None:
     """Register the marker for tests that talk to the local test Postgres."""
     config.addinivalue_line("markers", f"{POSTGRES_MARKER}: needs {TEST_DATABASE_URL_ENV} (make db-up)")
     config.addinivalue_line("markers", f"{WORKER_MARKER}: the live stack also runs the worker loop")
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Freeze everything imported while collecting, so each test's `gc.collect()` only walks what that test made."""
+    gc.freeze()
 
 
 @pytest.fixture(autouse=True)
@@ -80,61 +92,34 @@ def isolate_from_credentials_and_network(request: pytest.FixtureRequest, monkeyp
 
 @pytest.fixture
 def test_database_url(request: pytest.FixtureRequest) -> str:
-    """The local test Postgres URL; skips when unset and insists the test carries the marker."""
+    """This process's own test database; skips when unset and insists the test carries the marker.
+
+    Under pytest-xdist each worker gets its own database (`<name>_gw0`, ...), created on first use, so parallel
+    workers never empty each other's tables.
+    """
     if request.node.get_closest_marker(POSTGRES_MARKER) is None:
         pytest.fail(f"tests using Postgres must be marked @pytest.mark.{POSTGRES_MARKER}")
-    database_url = os.environ.get(TEST_DATABASE_URL_ENV)
-    if not database_url:
+    base_url = os.environ.get(TEST_DATABASE_URL_ENV)
+    if not base_url:
         pytest.skip(f"{TEST_DATABASE_URL_ENV} is unset; run `make db-up` and `make test-db`")
+
+    worker = os.environ.get(XDIST_WORKER_ENV)
+    database_url = _url_with_database_suffix(base_url, suffix=worker) if worker else base_url
+    _ensure_database_exists(database_url)
     return database_url
-
-
-# Emptied after every Postgres test so tests never see each other's rows.
-_TRUNCATE_TABLES = (
-    "newsletter_sender_identifiers",
-    "newsletter_senders",
-    "edit_proposals",
-    "card_versions",
-    "card_preferences",
-    "reviews",
-    "briefs",
-    "topic_primers",
-    "topics",
-    "transcript_chunks",
-    "podcast_shows",
-    "source_captures",
-    "source_artifacts",
-    "chunks",
-    "messages",
-    "conversations",
-    "cards",
-    "take_versions",
-    "takes",
-    "collection_items",
-    "collections",
-    "llm_calls",
-    "applied_actions",
-    "jobs",
-    "sources",
-    "sessions",
-    "users",
-)
 
 
 @pytest.fixture
 def migrated_database_url(test_database_url: str) -> Iterator[str]:
     """The test database migrated to the latest schema; every table is emptied after the test."""
-    migrate.upgrade(test_database_url)
+    _upgrade_unless_at_head(test_database_url)
     yield test_database_url
 
     # Test helpers open throwaway engines and drop them without `dispose()`. An engine sits in a reference cycle, so
     # its pooled connections only close when the cycle collector runs; collect now so they can't pile up across the
-    # suite past Postgres's connection limit (as they did in CI) or hold locks the truncate below waits on.
+    # suite past Postgres's connection limit (as they did in CI) or hold locks the cleanup below waits on.
     gc.collect()
-    engine = session.engine_for(test_database_url)
-    with engine.begin() as connection:
-        connection.execute(sqlalchemy.text(f"TRUNCATE {', '.join(_TRUNCATE_TABLES)} RESTART IDENTITY CASCADE"))
-    engine.dispose()
+    _empty_every_table(test_database_url)
 
 
 @pytest.fixture
@@ -155,3 +140,71 @@ def _refuse_network(*args: object, **kwargs: object) -> NoReturn:
     # Raise even where the real call would return an errno (`connect_ex`) or an OSError: a loud,
     # non-OSError failure can't be mistaken for a flaky connection and quietly retried.
     raise RuntimeError(NETWORK_REFUSED_MESSAGE)
+
+
+# Databases this process has already checked or created.
+_existing_databases: set[str] = set()
+
+
+def _url_with_database_suffix(database_url: str, *, suffix: str) -> str:
+    url = sqlalchemy.engine.make_url(database_url)
+    return url.set(database=f"{url.database}_{suffix}").render_as_string(hide_password=False)
+
+
+def _ensure_database_exists(database_url: str) -> None:
+    if database_url in _existing_databases:
+        return
+
+    url = sqlalchemy.engine.make_url(database_url)
+    engine = sqlalchemy.create_engine(url.set(database=_MAINTENANCE_DATABASE), isolation_level="AUTOCOMMIT")
+    with engine.connect() as connection:
+        exists = connection.execute(
+            sqlalchemy.text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": url.database}
+        ).scalar()
+        if not exists:
+            connection.execute(sqlalchemy.text(f'CREATE DATABASE "{url.database}"'))
+    engine.dispose()
+    _existing_databases.add(database_url)
+
+
+def _upgrade_unless_at_head(database_url: str) -> None:
+    # Alembic's upgrade loads every migration script (~100 ms) even with nothing to do; reading the stamped revision is
+    # one query. Migration tests move the database up and down, so the stamp is read every time, never cached.
+    engine = session.engine_for(database_url)
+    with engine.connect() as connection:
+        current = alembic.migration.MigrationContext.configure(connection).get_current_revision()
+    engine.dispose()
+    if current != _head_revision(database_url):
+        migrate.upgrade(database_url)
+
+
+@functools.cache
+def _head_revision(database_url: str) -> str | None:
+    return alembic.script.ScriptDirectory.from_config(migrate.alembic_config(database_url)).get_current_head()
+
+
+def _empty_every_table(database_url: str) -> None:
+    # DELETE is several times faster than TRUNCATE on tables this small (TRUNCATE swaps every table's files).
+    # `replica` skips the foreign-key triggers, so tables empty in any order despite the cards/chats cycle; identity
+    # columns restart so ids stay as predictable as after a fresh migration.
+    engine = session.engine_for(database_url)
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("SET LOCAL session_replication_role = replica"))
+        for table in models.Base.metadata.tables:
+            connection.execute(sqlalchemy.text(f"DELETE FROM {table}"))
+        for table, column in _identity_columns(connection):
+            connection.execute(
+                sqlalchemy.text("SELECT setval(pg_get_serial_sequence(:table, :column), 1, false)"),
+                {"table": table, "column": column},
+            )
+    engine.dispose()
+
+
+def _identity_columns(connection: sqlalchemy.Connection) -> list[tuple[str, str]]:
+    rows = connection.execute(
+        sqlalchemy.text(
+            "SELECT table_name, column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND is_identity = 'YES'"
+        )
+    )
+    return [(row.table_name, row.column_name) for row in rows]

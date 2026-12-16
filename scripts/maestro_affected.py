@@ -83,6 +83,8 @@ RUNNERS: dict[str, Runner] = {
     "offline_2_add": Runner(target="maestro-offline", paid=False),
     "offline_3_synced": Runner(target="maestro-offline", paid=False),
 }
+# Runner scripts whose make target is not `maestro-<script name>`.
+SCRIPT_TARGETS = {"run_confirm_email": "maestro-confirm", "run_sender_allowlist": "maestro-allowlist"}
 # Needs a Release build on the simulator, so it is only ever named, never run (see maestro/README.md).
 MANUAL_FLOWS = frozenset({"share_sheet"})
 # The shared preamble: a change to it is a change to every flow, so the smoke set stands in.
@@ -249,7 +251,7 @@ def _flows_for_maestro_file(*, path: str, flow_ids: dict[str, set[str]]) -> set[
         return {name}
 
     # A runner script (`run_notes.sh`): the flows its make target runs.
-    script_target = f"maestro-{name.removeprefix('run_').replace('_', '-')}"
+    script_target = SCRIPT_TARGETS.get(name, f"maestro-{name.removeprefix('run_').replace('_', '-')}")
     return {flow for flow, runner in RUNNERS.items() if runner.target == script_target}
 
 

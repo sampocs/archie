@@ -133,7 +133,7 @@ def _seed(live_stack: LiveStack, *, user_id: int) -> Seeded:
         db.flush()
         pipeline.write_artifact(
             db, source=sources[0], kind=models.ArtifactKind.SUMMARY,
-            content={"summary": {"gist": "Index funds beat most pickers.", "key_ideas": [], "numbers": []}, "cards": []},
+            content={"summary": {"gist": "Index funds win.", "key_ideas": [], "numbers": []}, "cards": []},
             model="m", prompt_version="p",
         )  # fmt: skip
         card = models.Card(
@@ -274,9 +274,13 @@ def test_the_tool_refuses_rows_that_dont_fit_the_item_and_its_cards(live_stack: 
         "Row 2 is new, so its card_id must be null": (
             source_item, [new_row, _row(models.CardChange.NEW, card_id=seeded.card_id, question="Q?", answer="A.")]
         ),
-        "Row 1: there is no card with id None": (source_item, [_row(models.CardChange.EDITED, question="Q", answer="A")]),
-        "Row 1 needs a question and an answer": (source_item, [_row(models.CardChange.NEW, question=" ", answer="A.")]),
-        "Row 1: kind must be one of": (source_item, [_row(models.CardChange.NEW, kind="take", question="Q", answer="A")]),
+        "Row 1: there is no card with id None": (
+            source_item, [_row(models.CardChange.EDITED, question="Q", answer="A")]
+        ),
+        "Row 1 needs a question and an answer": (source_item, [_row(models.CardChange.NEW, question=" ", answer="A")]),
+        "Row 1: kind must be one of": (
+            source_item, [_row(models.CardChange.NEW, kind="take", question="Q", answer="A")]
+        ),
         "Invalid input: changes:": (source_item, []),
     }  # fmt: skip
     for message, (item, rows) in refusals.items():

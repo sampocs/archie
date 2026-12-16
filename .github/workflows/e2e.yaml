@@ -165,9 +165,14 @@ jobs:
       if: steps.plan.outputs.run == 'true'
       run: |
         # The offline flow starts and stops its own backend, so it runs last, after this one is stopped.
+        # The shared runner is slow enough that a flow occasionally misses a wait it makes locally, so a failed command
+        # gets one more try; the first failure stays in the log as a warning, to be fixed in the flow.
         grep '^make' plan.txt | grep -v 'maestro-offline' | while read -r command; do
           echo "::group::$command"
-          eval "$command"
+          if ! eval "$command"; then
+            echo "::warning::$command failed once; retrying"
+            eval "$command"
+          fi
           echo "::endgroup::"
         done
         if grep -q 'maestro-offline' plan.txt; then

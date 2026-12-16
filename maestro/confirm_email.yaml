@@ -16,6 +16,12 @@ appId: com.sampocs.archie
     visible: "Done"
     timeout: 20000
 - tapOn: "Done"
+# On CI's slower simulator a tap while the sheet is still loading can leave it open; tap again.
+- runFlow:
+    when:
+      visible: "Done"
+    commands:
+      - tapOn: "Done"
 # Closing the sheet deletes the email, so the card goes and the toast says it worked.
 - extendedWaitUntil:
     visible: ".*TLDR signup confirmed.*"

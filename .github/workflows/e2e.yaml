@@ -40,13 +40,14 @@ jobs:
       with:
         fetch-depth: 0
 
-    # No uv cache: its post-job prune fails while the backend started below is still running from it, which failed
-    # run 10 after every flow had passed.
+    # v7, not v4: v4 uses the older cache API, whose restore answered 400 on every run. Its post-job prune
+    # fails while the backend started below still runs from uv, so the last step stops the backend first.
     - name: Install uv
-      uses: astral-sh/setup-uv@v4
+      uses: astral-sh/setup-uv@v7
       with:
         version: "latest"
-        enable-cache: false
+        enable-cache: true
+        cache-dependency-glob: "**/uv.lock"
 
     - uses: actions/setup-node@v4
       with:
@@ -208,3 +209,12 @@ jobs:
           ~/.maestro/tests
           ${{ runner.temp }}/*.log
         retention-days: 7
+
+    - name: Stop the backend and Metro
+      if: always()
+      run: |
+        pkill -f archie-launch || true
+        pkill -f archie-worker || true
+        pkill -f uvicorn || true
+        pkill -f "expo start" || true
+        sleep 3

@@ -203,6 +203,7 @@ def test_topics_topic_primers_and_sources_page_in_position_order(live_stack: Liv
         "card_versions",
         "edit_proposals",
         "card_set_proposals",
+        "card_change_proposals",
         "newsletter_senders",
     }
 

@@ -12,6 +12,7 @@ import sqlalchemy
 from archie_shared import config, logging
 
 from archie_api import deps, test_routes
+from archie_api.ask import card_change_routes as ask_card_change_routes
 from archie_api.ask import card_routes as ask_card_routes
 from archie_api.ask import routes as ask_routes
 from archie_api.auth import routes as auth_routes
@@ -52,6 +53,7 @@ def create_app() -> fastapi.FastAPI:
     app.include_router(search_routes.router)
     app.include_router(problems_routes.router)
     app.include_router(ask_card_routes.router)
+    app.include_router(ask_card_change_routes.router)
     app.include_router(ask_routes.router)
     app.include_router(edits_routes.router)
 

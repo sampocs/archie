@@ -27,7 +27,7 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
   the PR `e2e` or `gh workflow run e2e.yaml --ref <branch>` (see `maestro/README.md`); never the default path
 - `make env-info` — this worktree's databases, API and Metro ports and simulator; `make sim` creates and boots the
   worktree's own simulator, `make app-ios` builds the debug app onto it against the worktree's backend
-- `make maestro` / `make maestro-offline` — Maestro flows on the booted simulator (see `maestro/README.md`); `make maestro-podcast` runs the podcast flow, which spends real API credits; `make maestro-newsletter` delivers a newsletter through the ingest endpoint; `make maestro-confirm` delivers a signup confirmation email and confirms it, spending nothing; `make maestro-allowlist` delivers a newsletter from an unknown sender, blocks it and re-delivers it, spending nothing; `make maestro-notes` imports two invented notes and saves a seeded chat's cards on one, spending nothing on models; `make maestro-review` runs the review flow, which spends a few cents; `make maestro-ask` runs the Ask flow, which spends a few cents; `make maestro-edit` runs the edits-through-chat flow, which spends a few cents; `make maestro-books` runs the books flow, which spends a few cents (one book primer); `make maestro-chat-cards` seeds a card-set proposal in a chat and saves it, spending nothing on models
+- `make maestro` / `make maestro-offline` — Maestro flows on the booted simulator (see `maestro/README.md`); `make maestro-podcast` runs the podcast flow, which spends real API credits; `make maestro-newsletter` delivers a newsletter through the ingest endpoint; `make maestro-confirm` delivers a signup confirmation email and confirms it, spending nothing; `make maestro-allowlist` delivers a newsletter from an unknown sender, blocks it and re-delivers it, spending nothing; `make maestro-notes` imports two invented notes and saves a seeded chat's cards on one, spending nothing on models; `make maestro-review` runs the review flow, which spends a few cents; `make maestro-ask` runs the Ask flow, which spends a few cents; `make maestro-edit` runs the edits-through-chat flow, which spends a few cents; `make maestro-books` runs the books flow, which spends a few cents (one book primer); `make maestro-chat-cards` seeds a card-set proposal in a chat and saves it, spending nothing on models; `make maestro-card-changes` seeds a card-changes proposal in a card's chat, applies it and undoes it, spending nothing on models
 - `cd app && npm test` / `npm run typecheck` — app jest suite / `tsc --noEmit`
 - Re-recording a cassette: delete it, then `uv run pytest <test file> --record-mode=once -m postgres` with
   `TEST_DATABASE_URL` set (as `make test-db` does). Anthropic cassettes cost a few cents and need `ANTHROPIC_API_KEY`
@@ -36,6 +36,14 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
   (every normal run strips it and refuses the network). Recorded keys and account ids are filtered out.
 - `make scaffold` — list remaining scaffold markers
 - `scripts/install_ios.sh [api-url]` — Release build against the Railway API, installed on the connected iPhone
+- `phone-install.conf` — registers the app with [phone-installer](https://github.com/sampocs/phone-installer), the
+  shared launchd job on the Mac that installs main's latest app change on the iPhone whenever the Mac is awake and
+  plugged in and the phone is reachable, one app build at a time, so a merge made while the Mac is away reaches the
+  phone once it's back. `~/.phone-installer/phone-installer status` says what the phone has and whether an install is
+  pending
+- `MAC_FOOTPRINT.md` — everything the project puts on the Mac outside the repo (background jobs, containers,
+  simulators, folders) and how to remove each. Anything new you install on the Mac gets a row there in the same PR,
+  and you tell Sam plainly what it is and how to remove it
 - Deploys: Railway project `archie`, declared in `.railway/railway.ts`. Pushes deploy after CI passes; `railway config plan` / `apply` change infrastructure (see `docs/deploy.md`)
 
 ## Testing

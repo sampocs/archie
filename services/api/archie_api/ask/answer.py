@@ -2,11 +2,12 @@
 
 The server runs up to `MAX_ROUNDS` model requests: `search_library` (run here, results returned as citable
 `search_result` blocks), Anthropic's web search tool (run by Anthropic), the editing tools of `edit_tools` and
-`propose_cards` of `card_set_tools` (both run here). Text streams as `delta` events; each finished text block becomes a
-`block` carrying its paragraph's label, sent when the paragraph closes; a search shows as `searching`; an editing tool
-call shows as `editing` when it starts, and each proposed edit or card removal as an `edit` event; a `propose_cards`
-call shows as `drafting_cards` when it starts, and each proposed card set as a `cards` event. Proposals are stored with
-the answer.
+`propose_cards` of `card_set_tools` and `propose_card_changes` of `card_change_tools` (all run here). Text streams as
+`delta` events; each finished text block becomes a `block` carrying its paragraph's label, sent when the paragraph
+closes; a search shows as `searching`; an editing tool call (`propose_card_changes` included) shows as `editing` when it
+starts, each proposed edit or card removal as an `edit` event, and each proposed set of card changes as a
+`card_changes` event; a `propose_cards` call shows as `drafting_cards` when it starts, and each proposed card set as a
+`cards` event. Proposals are stored with the answer.
 Uncited paragraphs the model writes before a tool call (announcing its search) are streamed but not saved.
 The answer is stored when the tool loop ends — complete only if the model finished its turn (`end_turn` or a stop
 sequence), else failed with whatever text arrived: a refusal, a cut-off (`max_tokens`), no answer within `MAX_ROUNDS`,
@@ -37,7 +38,7 @@ from archie_db import changes, chat_names, models, search
 from archie_llm import embeddings, llm
 from archie_shared import logging
 
-from archie_api.ask import card_set_tools, citations, edit_tools, prompts
+from archie_api.ask import card_change_tools, card_set_tools, citations, edit_tools, prompts
 from archie_api.sync import conversation_actions
 
 # Room for read, propose a summary edit and its card edit, then answer.
@@ -54,7 +55,15 @@ _TOOL_CHOICE: anthropic.types.ToolChoiceParam = {"type": "auto"}
 # The last round may not call tools, so it has to answer.
 _LAST_ROUND_TOOL_CHOICE: anthropic.types.ToolChoiceParam = {"type": "none"}
 # The SDK's tool types don't cover these plain dicts, hence `Any`.
-_TOOLS: list[Any] = [prompts.SEARCH_LIBRARY_TOOL, prompts.WEB_SEARCH_TOOL, *edit_tools.TOOLS, *card_set_tools.TOOLS]
+_TOOLS: list[Any] = [
+    prompts.SEARCH_LIBRARY_TOOL,
+    prompts.WEB_SEARCH_TOOL,
+    *edit_tools.TOOLS,
+    *card_change_tools.TOOLS,
+    *card_set_tools.TOOLS,
+]
+# The tools that show as `editing` while the model writes their call.
+_EDITING_TOOL_NAMES = edit_tools.TOOL_NAMES | card_change_tools.TOOL_NAMES
 # The stop reasons of a model that finished its turn; any other (e.g. `max_tokens`) leaves the answer unfinished.
 _FINISHED_STOP_REASONS = frozenset({"end_turn", "stop_sequence"})
 # The `search_library` inputs that bound its results by day.
@@ -79,6 +88,7 @@ class EventName(StrEnum):
     EDIT = "edit"
     DRAFTING_CARDS = "drafting_cards"
     CARDS = "cards"
+    CARD_CHANGES = "card_changes"
     DONE = "done"
     ERROR = "error"
 
@@ -134,6 +144,7 @@ class _Progress:
     partial: str = ""
     proposals: list[edit_tools.Proposal] = field(default_factory=list)
     card_sets: list[card_set_tools.Proposal] = field(default_factory=list)
+    card_changes: list[card_change_tools.Proposal] = field(default_factory=list)
     message_id: uuid.UUID = field(default_factory=uuid.uuid4)
 
     @property
@@ -313,7 +324,7 @@ def _events_of(stream_event: Any, *, progress: _Progress, passages: dict[str, se
     if stream_event.type == "content_block_start" and stream_event.content_block.type != "text":
         yield from _blocks_of(progress.paragraphs.close(), progress=progress)
         block = stream_event.content_block
-        if block.type == "tool_use" and block.name in edit_tools.TOOL_NAMES:
+        if block.type == "tool_use" and block.name in _EDITING_TOOL_NAMES:
             yield Event(name=EventName.EDITING, data={"target_kind": None})
         elif block.type == "tool_use" and block.name in card_set_tools.TOOL_NAMES:
             yield Event(name=EventName.DRAFTING_CARDS, data={})
@@ -348,7 +359,19 @@ def _run_tool(
     passages: dict[str, search.ChunkHit],
     progress: _Progress,
 ) -> Generator[Event, None, dict[str, Any]]:
-    """One tool call's result block; a proposal is kept for the save and shown at once as an `edit` or `cards` event."""
+    """One tool call's result block; a proposal is kept for the save and shown at once as an `edit`, `card_changes` or
+    `cards` event."""
+    if tool_use.name in card_change_tools.TOOL_NAMES:
+        card_changes = card_change_tools.run(
+            engine, user_id=request.user_id, tool_use_id=tool_use.id, tool_input=tool_use.input
+        )
+        if card_changes.proposal is not None:
+            progress.card_changes.append(card_changes.proposal)
+            data = card_changes.proposal.to_event(
+                conversation_id=request.conversation_id, message_id=progress.message_id
+            )
+            yield Event(name=EventName.CARD_CHANGES, data=data)
+        return card_changes.result
     if tool_use.name in card_set_tools.TOOL_NAMES:
         card_set = card_set_tools.run(tool_use_id=tool_use.id, tool_input=tool_use.input, note_title=request.note_title)
         if card_set.proposal is not None:
@@ -490,8 +513,8 @@ def _save(engine: sqlalchemy.Engine, *, request: AnswerRequest, progress: _Progr
             )
         )
         db.flush()
-        # A failed answer keeps its proposals too: each edit is checked against its target again on Apply, and a card
-        # set holds everything Save needs.
+        # A failed answer keeps its proposals too: each edit and set of card changes is checked against its target
+        # again on Apply, and a card set holds everything Save needs.
         edit_tools.save_proposals(
             db,
             user_id=request.user_id,
@@ -505,6 +528,13 @@ def _save(engine: sqlalchemy.Engine, *, request: AnswerRequest, progress: _Progr
             conversation_id=request.conversation_id,
             message_id=message_id,
             proposals=progress.card_sets,
+        )
+        card_change_tools.save_proposals(
+            db,
+            user_id=request.user_id,
+            conversation_id=request.conversation_id,
+            message_id=message_id,
+            proposals=progress.card_changes,
         )
         question = db.get_one(models.Message, request.user_message_id)
         question.change_seq = changes.next_change_seq()

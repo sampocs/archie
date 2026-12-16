@@ -1,0 +1,207 @@
+import {
+  appliedLine,
+  applyLabel,
+  cardChangesBlock,
+  cardChangesValues,
+  CHANGE_BADGES,
+  changeDiff,
+  itemHref,
+  shownCardChangesStatus,
+  viewOfCardChangesRow,
+  viewOfCardChangesWire,
+  type CardChangesView,
+  type CardChangesWire,
+} from "./cardChanges";
+import { allKept, keptIndices, toggleKept } from "./cardSets";
+
+// A split: the card edited (keeps its history), one card added, and a duplicate removed.
+const edited = {
+  change: "edited",
+  card_id: "c1",
+  kind: "concept",
+  question: "Why is a JWT hard to revoke?",
+  answer: "Nothing is looked up.",
+  detail: ["The signature is trusted."],
+  before: { question: "Why is a JWT hard to revoke, and where does it live?", answer: "Nothing is looked up.", detail: [] },
+  base_version: 3,
+};
+const added = {
+  change: "new",
+  card_id: null,
+  kind: "mechanism",
+  question: "Where should a browser keep a JWT?",
+  answer: "An httpOnly cookie.",
+  detail: [],
+  before: null,
+  base_version: null,
+};
+const removed = {
+  change: "removed",
+  card_id: "c2",
+  kind: "concept",
+  question: "Can a JWT be revoked?",
+  answer: "Not before it expires.",
+  detail: [],
+  before: null,
+  base_version: 2,
+};
+
+const wire = (overrides: Partial<CardChangesWire> = {}): CardChangesWire => ({
+  id: "cc1",
+  conversation_id: "k1",
+  message_id: "m1",
+  item_kind: "source",
+  item_id: "s1",
+  title: "JWT vs session tokens",
+  description: "Split the card in two",
+  changes: [edited, added, removed],
+  status: "proposed",
+  kept: null,
+  applied: null,
+  created_at: "2026-12-16T10:00:00Z",
+  updated_at: "2026-12-16T10:00:00Z",
+  change_seq: 0,
+  ...overrides,
+});
+
+const view = (overrides: Partial<CardChangesWire> = {}): CardChangesView => viewOfCardChangesWire(wire(overrides))!;
+
+describe("reading a proposal", () => {
+  it("reads the wire's rows with their change, card, text and before", () => {
+    const read = view();
+    expect(read.itemKind).toBe("source");
+    expect(read.changes.map((row) => [row.change, row.cardId, row.kind])).toEqual([
+      ["edited", "c1", "concept"],
+      ["new", null, "mechanism"],
+      ["removed", "c2", "concept"],
+    ]);
+    expect(read.changes[0].detail).toEqual(["The signature is trusted."]);
+    expect(read.changes[0].before?.question).toBe("Why is a JWT hard to revoke, and where does it live?");
+    expect(read.changes[1].before).toBeNull();
+  });
+
+  it("stores what it pulled and reads the same proposal back from the row", () => {
+    const pulled = wire({ status: "applied", kept: [0, 1], applied: [{ index: 0, card_id: "c1", version: 4 }] });
+    const values = cardChangesValues(pulled);
+    expect(values.kept).toBe("[0,1]");
+    expect(JSON.parse(values.applied!)).toEqual(pulled.applied);
+
+    const fromRow = viewOfCardChangesRow({ id: pulled.id, ...values });
+    expect(fromRow).toEqual({ ...viewOfCardChangesWire(pulled), kept: [0, 1] });
+    expect(fromRow?.status).toBe("applied");
+  });
+
+  it("keeps a row's null kept and applied as null", () => {
+    const values = cardChangesValues(wire());
+    expect(values.kept).toBeNull();
+    expect(values.applied).toBeNull();
+    expect(viewOfCardChangesRow({ id: "cc1", ...values })?.kept).toBeNull();
+  });
+
+  it("reads a row with a missing detail as no lines", () => {
+    const { detail: _detail, ...noDetail } = added;
+    expect(view({ changes: [noDetail] }).changes[0].detail).toEqual([]);
+  });
+
+  it("reads a whole proposal it can't fully read as null, so kept indices never shift", () => {
+    expect(viewOfCardChangesWire(wire({ changes: [edited, { ...added, change: "merged" }] }))).toBeNull();
+    expect(viewOfCardChangesWire(wire({ changes: [edited, { change: "new" }] }))).toBeNull();
+    expect(viewOfCardChangesWire(wire({ item_kind: "collection" }))).toBeNull();
+    const values = cardChangesValues(wire());
+    expect(viewOfCardChangesRow({ id: "cc1", ...values, status: "archived" })).toBeNull();
+    expect(viewOfCardChangesRow({ id: "cc1", ...values, changes: "not json" })).toBeNull();
+  });
+
+  it("reads an unknown streamed status as open", () => {
+    expect(view({ status: "pondering" }).status).toBe("proposed");
+  });
+});
+
+describe("the block", () => {
+  it("is open while proposed, and replaced once the live answer holds newer card changes", () => {
+    expect(cardChangesBlock(view())).toEqual({ kind: "open" });
+    expect(shownCardChangesStatus(view(), true)).toBe("replaced");
+    expect(cardChangesBlock(view(), true)).toEqual({
+      kind: "collapsed",
+      left: "Card changes · JWT vs session tokens",
+      right: "Replaced",
+    });
+  });
+
+  it("keeps any decided status even when the live answer holds newer card changes", () => {
+    expect(shownCardChangesStatus(view({ status: "applied" }), true)).toBe("applied");
+    expect(cardChangesBlock(view({ status: "undone" }), true)).toEqual({ kind: "undone" });
+  });
+
+  it("collapses discarded and changed-since proposals to one line", () => {
+    expect(cardChangesBlock(view({ status: "discarded" }))).toMatchObject({ kind: "collapsed", right: "Discarded" });
+    expect(cardChangesBlock(view({ status: "stale" }))).toMatchObject({ kind: "collapsed", right: "Changed since" });
+    expect(cardChangesBlock(view({ status: "replaced" }))).toMatchObject({ kind: "collapsed", right: "Replaced" });
+  });
+
+  it("shows what Apply did to the kept rows once applied", () => {
+    expect(cardChangesBlock(view({ status: "applied", kept: [0, 1] }))).toEqual({
+      kind: "applied",
+      line: "Applied · 1 edited, 1 added",
+    });
+  });
+});
+
+describe("the applied line", () => {
+  it("names only the non-zero parts, edited then added then removed", () => {
+    expect(appliedLine(view({ kept: [0, 1, 2] }))).toBe("Applied · 1 edited, 1 added, 1 removed");
+    expect(appliedLine(view({ kept: [2] }))).toBe("Applied · 1 removed");
+    expect(appliedLine(view({ kept: [1, 0] }))).toBe("Applied · 1 edited, 1 added");
+  });
+
+  it("counts several rows of one change", () => {
+    expect(appliedLine(view({ changes: [added, added, removed], kept: [0, 1, 2] }))).toBe("Applied · 2 added, 1 removed");
+  });
+
+  it("counts every row when the phone doesn't know which were kept", () => {
+    expect(appliedLine(view({ kept: null }))).toBe("Applied · 1 edited, 1 added, 1 removed");
+  });
+
+  it("ignores kept indices past the rows, and says only Applied when none count", () => {
+    expect(appliedLine(view({ kept: [7] }))).toBe("Applied");
+  });
+});
+
+describe("Keep ticks and Apply", () => {
+  it("starts with every row kept; unticking drops it from Apply and from its count", () => {
+    const kept = allKept(view().changes.length);
+    expect(applyLabel(keptIndices(kept).length)).toBe("Apply 3");
+    const unticked = toggleKept(kept, 2);
+    expect(keptIndices(unticked)).toEqual([0, 1]);
+    expect(applyLabel(keptIndices(unticked).length)).toBe("Apply 2");
+  });
+
+  it("badges each change", () => {
+    expect(view().changes.map((row) => CHANGE_BADGES[row.change])).toEqual(["EDITED", "NEW", "REMOVED"]);
+  });
+});
+
+describe("See change", () => {
+  it("diffs an edited row's card before and after, question, answer and detail", () => {
+    expect(changeDiff(view().changes[0])).toEqual([
+      { kind: "removed", text: "Question: Why is a JWT hard to revoke, and where does it live?" },
+      { kind: "added", text: "Question: Why is a JWT hard to revoke?" },
+      { kind: "same", text: "Answer: Nothing is looked up." },
+      { kind: "added", text: "Detail:" },
+      { kind: "added", text: "The signature is trusted." },
+    ]);
+  });
+
+  it("has nothing to diff for a row without a before", () => {
+    expect(changeDiff(view().changes[1])).toEqual([]);
+  });
+});
+
+describe("opening the item", () => {
+  it("opens a source or take by its id, and a topic by the primer's topic once known", () => {
+    expect(itemHref("source", "s1", null)).toEqual({ pathname: "/source/[id]", params: { id: "s1" } });
+    expect(itemHref("take", "t1", null)).toEqual({ pathname: "/take/[id]", params: { id: "t1" } });
+    expect(itemHref("topic_primer", "p1", "topic1")).toEqual({ pathname: "/topic/[id]", params: { id: "topic1" } });
+    expect(itemHref("topic_primer", "p1", null)).toBeNull();
+  });
+});

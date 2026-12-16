@@ -242,6 +242,72 @@ describe("card-set events", () => {
   });
 });
 
+describe("card-changes events", () => {
+  const cardChanges = (overrides: { id: string; status?: string }) => ({
+    conversation_id: "k1",
+    message_id: "m1",
+    item_kind: "source",
+    item_id: "s1",
+    title: "JWT vs session tokens",
+    description: "Split the card in two",
+    changes: [{ change: "new", card_id: null, kind: "concept", question: "Q?", answer: "A.", detail: [], before: null, base_version: null }],
+    status: "proposed",
+    kept: null,
+    applied: null,
+    created_at: "x",
+    updated_at: "x",
+    change_seq: 0,
+    ...overrides,
+  });
+
+  it("drafting them shows as editing, and the card_changes event adds the proposal and stops it", () => {
+    const drafting = applyEvent(EMPTY_LIVE, { type: "editing", target_kind: null });
+    const proposed = applyEvent(drafting, { type: "card_changes", ...cardChanges({ id: "a" }) });
+    expect(proposed.editing).toBe(false);
+    expect(proposed.cardChanges).toEqual([cardChanges({ id: "a" })]);
+    expect(liveView(proposed).thinking).toBe("Thinking");
+  });
+
+  it("newer card changes replace the still-proposed ones, leave an applied one, and a repeated id isn't added twice", () => {
+    const withApplied = applyEvent(EMPTY_LIVE, { type: "card_changes", ...cardChanges({ id: "done", status: "applied" }) });
+    const two = applyEvent(applyEvent(withApplied, { type: "card_changes", ...cardChanges({ id: "a" }) }), {
+      type: "card_changes",
+      ...cardChanges({ id: "b" }),
+    });
+    expect(two.cardChanges.map((changes) => [changes.id, changes.status])).toEqual([
+      ["done", "applied"],
+      ["a", "replaced"],
+      ["b", "proposed"],
+    ]);
+
+    const repeated = applyEvent(applyEvent(EMPTY_LIVE, { type: "card_changes", ...cardChanges({ id: "a" }) }), {
+      type: "card_changes",
+      ...cardChanges({ id: "a" }),
+    });
+    expect(repeated.cardChanges.map((changes) => [changes.id, changes.status])).toEqual([["a", "proposed"]]);
+  });
+
+  it("leaves card sets and edits alone", () => {
+    const withSet = applyEvent(EMPTY_LIVE, {
+      type: "cards",
+      id: "cs",
+      conversation_id: "k1",
+      message_id: "m1",
+      title: "T",
+      cheat_sheet: "",
+      cards: [],
+      status: "proposed",
+      saved_source_id: null,
+      kept: null,
+      created_at: "x",
+      updated_at: "x",
+      change_seq: 0,
+    });
+    const after = applyEvent(withSet, { type: "card_changes", ...cardChanges({ id: "a" }) });
+    expect(after.cardSets.map((set) => set.status)).toEqual(["proposed"]);
+  });
+});
+
 describe("thinkingLabel", () => {
   const live = (overrides: Partial<LiveAnswer>): LiveAnswer => ({ ...EMPTY_LIVE, ...overrides });
 

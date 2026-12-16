@@ -78,6 +78,7 @@ RUNNERS: dict[str, Runner] = {
     "edit": Runner(target="maestro-edit", paid=True),
     "chat_cards": Runner(target="maestro-chat-cards", paid=False),
     "review_browse": Runner(target="maestro-chat-cards", paid=False),
+    "card_changes": Runner(target="maestro-card-changes", paid=False),
     "problems": Runner(target="maestro-problems", paid=False),
     "offline_1_login": Runner(target="maestro-offline", paid=False),
     "offline_2_add": Runner(target="maestro-offline", paid=False),
@@ -96,12 +97,12 @@ CORE_FLOWS = ("add_link", "library_queue", "sign_out")
 # App areas (`app/src/<area>/` and `app/src/app/<route>`) and the flows that exercise them.
 AREA_FLOWS: dict[str, tuple[str, ...]] = {
     "account": ("sign_out", "sender_allowlist"),
-    "ask": ("ask", "edit", "chat_cards", "notes"),
+    "ask": ("ask", "edit", "chat_cards", "card_changes", "notes"),
     "auth": ("sign_out", "topic_picker"),
     "books": ("books",),
     "brief": ("brief",),
     "capture": ("add_link", "collections", "takes", "books"),
-    "card": ("chat_cards",),
+    "card": ("chat_cards", "card_changes"),
     "collection": ("collections",),
     "collections": ("collections",),
     "edits": ("edit",),

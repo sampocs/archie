@@ -351,6 +351,26 @@ class CardSetStatus(StrEnum):
     DISCARDED = "discarded"
 
 
+class CardChange(StrEnum):
+    """What one row of a card-changes proposal does to the item's cards."""
+
+    EDITED = "edited"
+    NEW = "new"
+    REMOVED = "removed"
+
+
+class CardChangesStatus(StrEnum):
+    """Where a card-changes proposal stands: waiting for the owner, applied (then maybe undone), replaced by a later
+    one, set aside, or stale (the item or a card changed before Apply)."""
+
+    PROPOSED = "proposed"
+    APPLIED = "applied"
+    UNDONE = "undone"
+    DISCARDED = "discarded"
+    REPLACED = "replaced"
+    STALE = "stale"
+
+
 INGEST_TOKEN_LENGTH = 10
 _INGEST_TOKEN_ALPHABET = string.ascii_lowercase + string.digits
 
@@ -1140,6 +1160,43 @@ class CardSetProposal(Base):
         postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("sources.id", ondelete="SET NULL")
     )
     kept: Mapped[list[int] | None] = mapped_column(postgresql.JSONB)
+    created_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
+    updated_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
+    change_seq: Mapped[int] = mapped_column(sqlalchemy.BigInteger)
+
+
+class CardChangeProposal(Base):
+    """Several changes to one item's cards Ask proposed in a chat (edit, add, remove), applied and undone as one.
+
+    `item_kind` is a `SearchItemKind`; `item_id` the source, the take, or the topic primer current when proposed (no
+    foreign key: items are soft-deleted, and Apply checks the item is still live). `changes` holds the rows
+    `[{change, card_id, kind, question, answer, detail, before, base_version}]` (`change` a `CardChange`, `detail` a
+    list of lines); `kept` the row indices the owner applied, and `applied` per kept row `{index, card_id, version}`:
+    the card it touched and its version then.
+    """
+
+    __tablename__ = "card_change_proposals"
+    __table_args__ = (
+        sqlalchemy.Index("ix_card_change_proposals_user_id_change_seq", "user_id", "change_seq"),
+        sqlalchemy.Index("ix_card_change_proposals_conversation_id", "conversation_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(sqlalchemy.BigInteger, sqlalchemy.ForeignKey("users.id", ondelete="CASCADE"))
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("conversations.id", ondelete="CASCADE")
+    )
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("messages.id", ondelete="CASCADE")
+    )
+    item_kind: Mapped[str] = mapped_column(sqlalchemy.String(16))
+    item_id: Mapped[uuid.UUID] = mapped_column(postgresql.UUID(as_uuid=True))
+    title: Mapped[str] = mapped_column(sqlalchemy.Text)
+    description: Mapped[str] = mapped_column(sqlalchemy.Text)
+    changes: Mapped[list[dict[str, Any]]] = mapped_column(postgresql.JSONB)
+    status: Mapped[str] = mapped_column(sqlalchemy.String(16))
+    kept: Mapped[list[int] | None] = mapped_column(postgresql.JSONB)
+    applied: Mapped[list[dict[str, Any]] | None] = mapped_column(postgresql.JSONB)
     created_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
     updated_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
     change_seq: Mapped[int] = mapped_column(sqlalchemy.BigInteger)

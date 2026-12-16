@@ -96,6 +96,7 @@ export async function clearSession(): Promise<void> {
       tx.delete(schema.cardVersions).run();
       tx.delete(schema.editProposals).run();
       tx.delete(schema.cardSetProposals).run();
+      tx.delete(schema.cardChangeProposals).run();
       // The review log goes with the account; review settings stay with the device.
       tx.delete(schema.reviews).run();
       // The waiting-for-cards list is local-only, but it names this account's notes.

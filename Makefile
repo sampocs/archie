@@ -195,6 +195,10 @@ maestro-edit: reset-local-data
 maestro-chat-cards: reset-local-data
 	@maestro/run_chat_cards.sh
 
+# Card changes from a card's chat: seeds a card and a card-changes proposal on its item (no model), applies and undoes it.
+maestro-card-changes: reset-local-data
+	@maestro/run_card_changes.sh
+
 # Problems banner: seeds a failed summary job through the dev route, then checks Today's banner and its sheet.
 maestro-problems: reset-local-data
 	@maestro/run_problems.sh
@@ -217,4 +221,4 @@ app-ios: $(if $(DB_SUFFIX),sim)
 	@cd app && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 EXPO_PUBLIC_API_URL=$(if $(DB_SUFFIX),$(ARCHIE_API_URL)) \
 		npx expo run:ios --port $(METRO_PORT) $(if $(DB_SUFFIX),--device "$(SIM_NAME)")
 
-.PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-problems maestro-offline db-create env-info maestro-affected sim app-ios
+.PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-card-changes maestro-problems maestro-offline db-create env-info maestro-affected sim app-ios

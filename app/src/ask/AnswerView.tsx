@@ -22,7 +22,7 @@ type AnswerViewProps = {
   // The thinking row's label while the answer streams (null hides it), and when the question was sent (ms).
   thinking?: string | null;
   sentAt?: number;
-  // The edits and card sets the answer proposed, shown under the sections.
+  // The edits, card sets and card changes the answer proposed, shown under the sections.
   children?: ReactNode;
   failed?: boolean;
   onRetry?: () => void;

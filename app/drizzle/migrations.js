@@ -26,6 +26,7 @@ import m0021 from './0021_chat_about_card.sql';
 import m0022 from './0022_server_contact.sql';
 import m0023 from './0023_waiting_note_cards.sql';
 import m0024 from './0024_worthless_victor_mancha.sql';
+import m0025 from './0025_card_changes.sql';
 
   export default {
     journal,
@@ -54,7 +55,8 @@ m0020,
 m0021,
 m0022,
 m0023,
-m0024
+m0024,
+m0025
     }
   }
   

@@ -176,6 +176,13 @@
       "when": 1797217617341,
       "tag": "0024_worthless_victor_mancha",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797438927458,
+      "tag": "0025_card_changes",
+      "breakpoints": true
     }
   ]
 }

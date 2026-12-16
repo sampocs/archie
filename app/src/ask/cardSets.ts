@@ -132,13 +132,16 @@ export function keptIndices(kept: boolean[]): number[] {
 /** Each card set's Keep ticks, by set id; the screen holds them so the next question can carry them. */
 export type CardSetTicks = Record<string, boolean[]>;
 
+/** Anything with a Keep tick per row: a card set's cards, or card changes' rows (passed as `cards`). */
+export type TickedSet = { id: string; cards: readonly unknown[] };
+
 /**
  * A set's ticks as the owner left them; one never touched this visit (or whose cards changed) falls back to the ticks
  * an earlier question stored (`seededTicks`), then to every card kept.
  */
 export function ticksOf(
   ticks: CardSetTicks,
-  view: Pick<CardSetView, "id" | "cards">,
+  view: TickedSet,
   seeded: boolean[] | null = null,
 ): boolean[] {
   const stored = ticks[view.id];

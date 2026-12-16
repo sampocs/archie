@@ -1,5 +1,6 @@
 import type { EditProposalWire } from "@/edits/types";
 
+import type { CardChangesWire } from "./cardChanges";
 import type { CardSetChoice, CardSetWire } from "./cardSets";
 import {
   ANSWER_LABEL_TEXT,
@@ -41,6 +42,8 @@ export type LiveAnswer = {
   // Card sets Ask proposed so far, and whether it is drafting one now.
   cardSets: CardSetWire[];
   draftingCards: boolean;
+  // Card changes Ask proposed so far (drafting one shows as `editing`).
+  cardChanges: CardChangesWire[];
 };
 
 /** A question sent from this screen, with the answer streaming for it; `sentAt` (ms) starts the thinking clock. */
@@ -65,6 +68,7 @@ export const EMPTY_LIVE: LiveAnswer = {
   editing: false,
   cardSets: [],
   draftingCards: false,
+  cardChanges: [],
 };
 
 // No tool is running: what every event but a tool's start event leaves behind.
@@ -149,6 +153,14 @@ export function applyEvent(live: LiveAnswer, event: AskEvent): LiveAnswer {
         .filter((cardSet) => cardSet.id !== wire.id)
         .map((cardSet) => (cardSet.status === "proposed" ? { ...cardSet, status: "replaced" } : cardSet));
       return { ...live, draftingCards: false, cardSets: [...earlier, wire] };
+    }
+    case "card_changes": {
+      const { type: _type, ...wire } = event;
+      // As for card sets: a repeated event replaces its proposal, and newer card changes replace the still-proposed ones.
+      const earlier = live.cardChanges
+        .filter((changes) => changes.id !== wire.id)
+        .map((changes) => (changes.status === "proposed" ? { ...changes, status: "replaced" } : changes));
+      return { ...live, editing: false, cardChanges: [...earlier, wire] };
     }
   }
 }

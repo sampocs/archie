@@ -24,7 +24,8 @@ jobs:
   Maestro:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'e2e')
     runs-on: macos-26
-    timeout-minutes: 75
+    # A cold Metro bundle, the native build and a retried flow command can each take ten minutes or more here.
+    timeout-minutes: 120
 
     env:
       FLOWS: ${{ github.event.inputs.flows || 'affected' }}
@@ -39,12 +40,13 @@ jobs:
       with:
         fetch-depth: 0
 
+    # No uv cache: its post-job prune fails while the backend started below is still running from it, which failed
+    # run 10 after every flow had passed.
     - name: Install uv
       uses: astral-sh/setup-uv@v4
       with:
         version: "latest"
-        enable-cache: true
-        cache-dependency-glob: "**/uv.lock"
+        enable-cache: false
 
     - uses: actions/setup-node@v4
       with:
@@ -152,18 +154,26 @@ jobs:
         printf '%s\n' 'appId: com.sampocs.archie' '---' '- launchApp' '- extendedWaitUntil:' '    visible:' \
           '      id: "apple-sign-in"' '    timeout: 300000' > "$RUNNER_TEMP/warm_up.yaml"
         for attempt in 1 2 3; do
-          maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml" && exit 0
+          maestro --device "$MAESTRO_DEVICE" test "$RUNNER_TEMP/warm_up.yaml" && break
+          [ "$attempt" = 3 ] && exit 1
           echo "Warm-up launch $attempt didn't reach sign-in; relaunching."
         done
-        exit 1
+        # The first sign-in is slower than the rest (likely Metro bundling the screens behind it), and made run 9's first
+        # flow miss its 30-second wait for Library; one sign-in here pays for that. Its result doesn't matter.
+        maestro --device "$MAESTRO_DEVICE" test maestro/login.yaml || true
 
     - name: Run flows
       if: steps.plan.outputs.run == 'true'
       run: |
         # The offline flow starts and stops its own backend, so it runs last, after this one is stopped.
+        # The shared runner is slow enough that a flow occasionally misses a wait it makes locally, so a failed command
+        # gets one more try; the first failure stays in the log as a warning, to be fixed in the flow.
         grep '^make' plan.txt | grep -v 'maestro-offline' | while read -r command; do
           echo "::group::$command"
-          eval "$command"
+          if ! eval "$command"; then
+            echo "::warning::$command failed once; retrying"
+            eval "$command"
+          fi
           echo "::endgroup::"
         done
         if grep -q 'maestro-offline' plan.txt; then

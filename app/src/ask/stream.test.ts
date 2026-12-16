@@ -24,4 +24,11 @@ describe("SseParser", () => {
       { type: "cards", id: "cs1", title: "JWTs", status: "proposed" },
     ]);
   });
+
+  it("reads a card_changes event carrying the row", () => {
+    const parser = new SseParser();
+    const events = parser.push('event: card_changes\ndata: {"id": "cc1", "item_kind": "source", "status": "proposed"}\n\n');
+
+    expect(events).toEqual([{ type: "card_changes", id: "cc1", item_kind: "source", status: "proposed" }]);
+  });
 });

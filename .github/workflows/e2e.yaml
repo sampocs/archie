@@ -40,14 +40,13 @@ jobs:
       with:
         fetch-depth: 0
 
-    # v7, not v4: v4 uses the older cache API, whose restore answered 400 on every run. Its post-job prune
-    # fails while the backend started below still runs from uv, so the last step stops the backend first.
+    # No uv cache: a warm restore saves only ~5 seconds of a 9-second `uv sync` here, and its post-job prune failed a
+    # run while the backend still held files in it.
     - name: Install uv
       uses: astral-sh/setup-uv@v7
       with:
         version: "latest"
-        enable-cache: true
-        cache-dependency-glob: "**/uv.lock"
+        enable-cache: false
 
     - uses: actions/setup-node@v4
       with:

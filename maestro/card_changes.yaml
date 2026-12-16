@@ -46,7 +46,12 @@ appId: com.sampocs.archie
 - tapOn:
     id: "card-changes-keep-0"
 - assertVisible: "Apply 2"
-# See all lists both rows, the new card with its badge.
+# See all lists both rows, the new card with its badge. The open diff pushed the footer under the composer.
+- scrollUntilVisible:
+    element:
+      id: "card-changes-see-all"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "card-changes-see-all"
 - assertVisible:

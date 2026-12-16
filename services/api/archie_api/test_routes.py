@@ -13,7 +13,7 @@ from archie_db import changes, models, pipeline, user_topics
 from sqlalchemy import orm
 
 from archie_api import deps
-from archie_api.ask import card_routes, card_set_tools, citations, context
+from archie_api.ask import card_change_tools, card_routes, card_set_tools, citations, context, edit_tools
 from archie_api.auth import sessions
 from archie_api.sync import conversation_actions, schemas
 
@@ -21,6 +21,8 @@ router = fastapi.APIRouter(prefix="/test", tags=["test"])
 
 # The message the phone's Make cards button sends.
 MAKE_CARDS_MESSAGE = "Make cards"
+# The question a seeded card-changes chat asks: the text of the card chat's split chip.
+SPLIT_CARD_MESSAGE = "Split into two cards"
 
 
 class TestSessionRequest(pydantic.BaseModel):
@@ -177,6 +179,69 @@ def seed_card_set(
     db.commit()
     db.refresh(proposal)
     return schemas.CardSetProposalOut.model_validate(proposal)
+
+
+class SeedCardChangesRequest(pydantic.BaseModel):
+    """A ready-made card-changes proposal on a card's item, so Maestro needs no model: rows as the tool takes them."""
+
+    __test__ = False
+
+    card_id: uuid.UUID
+    description: str
+    changes: list[dict[str, Any]]
+
+
+@router.post("/card-changes")
+def seed_card_changes(
+    request: SeedCardChangesRequest,
+    db: Annotated[orm.Session, fastapi.Depends(deps.get_db)],
+    user: Annotated[models.User, fastapi.Depends(deps.current_user)],
+) -> schemas.CardChangeProposalOut:
+    """Make a chat about the card with one exchange whose answer carries the proposal on the card's item, as a real
+    answer would; the rows are checked as the tool checks them (422 when they don't pass)."""
+    changes.lock_user_writes(db, user.id)
+    card = db.get(models.Card, request.card_id)
+    item = _seed_card_item(card) if card is not None and card.user_id == user.id and card.deleted_at is None else None
+    if card is None or item is None:
+        raise fastapi.HTTPException(status_code=404, detail="card not found")
+    tool_input = {"item": item, "description": request.description, "changes": request.changes}
+    try:
+        proposal = card_change_tools.proposal_of(db, user_id=user.id, tool_input=tool_input)
+    except (edit_tools.ToolInputError, pydantic.ValidationError) as error:
+        raise fastapi.HTTPException(status_code=422, detail=edit_tools.error_text(error)) from error
+
+    conversation = models.Conversation(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        title=card.question[: models.CONVERSATION_TITLE_LENGTH],
+        about_kind=models.ConversationAboutKind.CARD.value,
+        about_card_id=card.id,
+        change_seq=changes.next_change_seq(),
+    )
+    db.add(conversation)
+    db.flush()
+    _seed_message(db, user=user, conversation=conversation, role=models.MessageRole.USER, text=SPLIT_CARD_MESSAGE)
+    answer = _seed_message(
+        db, user=user, conversation=conversation, role=models.MessageRole.ASSISTANT, text=proposal.description
+    )
+    row = card_change_tools.add_proposal(
+        db, user_id=user.id, conversation_id=conversation.id, message_id=answer.id, proposal=proposal
+    )
+
+    db.commit()
+    db.refresh(row)
+    return schemas.CardChangeProposalOut.model_validate(row)
+
+
+def _seed_card_item(card: models.Card) -> dict[str, str] | None:
+    """The tool's `item` for the source, take or topic primer a card came from; None for a chat's card."""
+    if card.source_id is not None:
+        return {"kind": models.SearchItemKind.SOURCE.value, "id": str(card.source_id)}
+    if card.take_id is not None:
+        return {"kind": models.SearchItemKind.TAKE.value, "id": str(card.take_id)}
+    if card.topic_primer_id is not None:
+        return {"kind": models.SearchItemKind.TOPIC_PRIMER.value, "id": str(card.topic_primer_id)}
+    return None
 
 
 def _seed_conversation(db: orm.Session, *, user: models.User, request: SeedCardSetRequest) -> models.Conversation:

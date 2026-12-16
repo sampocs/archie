@@ -43,6 +43,7 @@ class PulledTable(StrEnum):
     CARD_VERSIONS = "card_versions"
     EDIT_PROPOSALS = "edit_proposals"
     CARD_SET_PROPOSALS = "card_set_proposals"
+    CARD_CHANGE_PROPOSALS = "card_change_proposals"
     NEWSLETTER_SENDERS = "newsletter_senders"
 
 
@@ -56,7 +57,7 @@ class MergedPage[RowT: _Positioned]:
 
 
 def pull_changes(db: orm.Session, *, user_id: int, since: int, limit: int = PULL_PAGE_SIZE) -> schemas.PullResponse:
-    """Rows (deleted ones included) from the sixteen synced tables with a position above `since`, oldest first.
+    """Rows (deleted ones included) from the seventeen synced tables with a position above `since`, oldest first.
 
     Of the briefs, only the open one and those done in the last 7 days are sent.
     """
@@ -87,6 +88,9 @@ def pull_changes(db: orm.Session, *, user_id: int, since: int, limit: int = PULL
         PulledTable.CARD_SET_PROPOSALS: _changed_rows(
             db, models.CardSetProposal, user_id=user_id, since=since, limit=limit
         ),
+        PulledTable.CARD_CHANGE_PROPOSALS: _changed_rows(
+            db, models.CardChangeProposal, user_id=user_id, since=since, limit=limit
+        ),
         PulledTable.NEWSLETTER_SENDERS: _changed_rows(
             db, models.NewsletterSender, user_id=user_id, since=since, limit=limit
         ),
@@ -115,6 +119,10 @@ def pull_changes(db: orm.Session, *, user_id: int, since: int, limit: int = PULL
             ],
             card_set_proposals=[
                 schemas.CardSetProposalOut.model_validate(row) for row in page.rows[PulledTable.CARD_SET_PROPOSALS]
+            ],
+            card_change_proposals=[
+                schemas.CardChangeProposalOut.model_validate(row)
+                for row in page.rows[PulledTable.CARD_CHANGE_PROPOSALS]
             ],
             newsletter_senders=[
                 schemas.NewsletterSenderOut.model_validate(row) for row in page.rows[PulledTable.NEWSLETTER_SENDERS]
@@ -160,6 +168,7 @@ def _changed_rows[
         models.CardVersion,
         models.EditProposal,
         models.CardSetProposal,
+        models.CardChangeProposal,
         models.NewsletterSender,
     )
 ](

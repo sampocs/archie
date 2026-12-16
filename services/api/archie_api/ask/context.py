@@ -13,7 +13,7 @@ import sqlalchemy
 from archie_db import card_rows, models, pipeline, search, takes, versions
 from sqlalchemy import orm
 
-from archie_api.ask import card_set_tools
+from archie_api.ask import card_change_tools, card_set_tools
 
 HISTORY_MESSAGES = 20
 ABOUT_PRIMER_CHARACTERS = 2000
@@ -39,6 +39,14 @@ _CARD_SET_STATUS_NOTES: dict[models.CardSetStatus, str] = {
     models.CardSetStatus.REPLACED: "replaced by a later proposal",
     models.CardSetStatus.DISCARDED: "the owner discarded it",
 }
+_CARD_CHANGES_STATUS_NOTES: dict[models.CardChangesStatus, str] = {
+    models.CardChangesStatus.PROPOSED: "waiting for the owner to apply it",
+    models.CardChangesStatus.APPLIED: "the owner applied it",
+    models.CardChangesStatus.UNDONE: "the owner applied it, then undid it",
+    models.CardChangesStatus.DISCARDED: "the owner discarded it",
+    models.CardChangesStatus.REPLACED: "replaced by a later proposal",
+    models.CardChangesStatus.STALE: "it went stale: the item or a card changed before it was applied",
+}
 _CITED_ITEM_KEYS = (("source", "source_id"), ("topic_primer", "topic_primer_id"), ("take", "take_id"))
 # A question's `segments` hold at most one segment, under this key: the Keep ticks it was sent with.
 CARD_SET_CHOICE_KEY = "card_set_choice"
@@ -57,7 +65,8 @@ class HistoryMessage:
     text: str
     status: models.MessageStatus
     notes: tuple[str, ...] = ()
-    # It proposed an edit or a card set: kept in history even if it failed, so a follow-up can build on the proposal.
+    # It proposed an edit, card changes or a card set: kept in history even if it failed, so a follow-up can build on
+    # the proposal.
     proposed: bool = False
 
 
@@ -99,7 +108,8 @@ def history(db: orm.Session, *, conversation_id: uuid.UUID) -> History:
     """Earlier exchanges that finished, or failed after proposing an edit or card set, as API turns, oldest first.
 
     A question sent with Keep ticks opens with the line saying which cards the owner kept and dropped, as its turn did.
-    Each answer's notes (the items it cited, the edits and card sets it proposed, with what became of each) open the
+    Each answer's notes (the items it cited, the edits, card changes and card sets it proposed, with what became of
+    each) open the
     next question's turn inside an `<app_record>` block, never the answer's own turn, so a follow-up like "and fix that
     card too" or "change card 2" can find its target without the model seeing itself write the notes. The last
     answer's notes come back as `trailing_notes`, for the question being asked now.
@@ -119,10 +129,17 @@ def history(db: orm.Session, *, conversation_id: uuid.UUID) -> History:
         .where(models.CardSetProposal.conversation_id == conversation_id)
         .order_by(models.CardSetProposal.created_at)
     ).all()
+    card_changes = db.scalars(
+        sqlalchemy.select(models.CardChangeProposal)
+        .where(models.CardChangeProposal.conversation_id == conversation_id)
+        .order_by(models.CardChangeProposal.created_at)
+    ).all()
     card_sets_by_id = {card_set.id: card_set for card_set in card_sets}
     proposal_notes: dict[uuid.UUID, list[str]] = {}
     for proposal in proposals:
         proposal_notes.setdefault(proposal.message_id, []).append(proposal_note(proposal))
+    for card_change in card_changes:
+        proposal_notes.setdefault(card_change.message_id, []).append(card_changes_note(card_change))
     for card_set in card_sets:
         proposal_notes.setdefault(card_set.message_id, []).append(card_set_note(card_set))
 
@@ -164,6 +181,41 @@ def proposal_note(proposal: models.EditProposal) -> str:
         )
     note = _EDIT_STATUS_NOTES[status]
     return f"[edit proposed: {proposal.description} — {proposal.target_kind} {proposal.target_id} — {note}]"
+
+
+def card_changes_note(proposal: models.CardChangeProposal) -> str:
+    """A `[card changes proposed: …]` line with its item and what the owner did with it, then its numbered rows (an
+    edited or new card with its answer and detail lines, a removed card by its question), so the model can re-propose
+    it with one change ("change the second one")."""
+    status = models.CardChangesStatus(proposal.status)
+    # Apply records the kept rows; when the owner unticked some, the model must know which ones happened.
+    kept = proposal.kept or []
+    kept_rows = _spoken_list([str(index + 1) for index in kept]) if kept else ""
+    partly = f" (rows {kept_rows} only)" if 0 < len(kept) < len(proposal.changes) else ""
+    note = f"{_CARD_CHANGES_STATUS_NOTES[status]}{partly}"
+    header = f"[card changes proposed: {proposal.description} — {proposal.item_kind} {proposal.item_id} — {note}]"
+    return "\n".join([header, *(_card_change_line(number, row) for number, row in enumerate(proposal.changes, 1))])
+
+
+def _card_change_line(number: int, row: dict[str, Any]) -> str:
+    """One numbered row of a card-changes note."""
+    change = models.CardChange(row[card_change_tools.CHANGE_KEY])
+    question = row[card_change_tools.QUESTION_KEY]
+    if change == models.CardChange.REMOVED:
+        return f"{number}. REMOVED card {row[card_change_tools.CARD_ID_KEY]} Q: {question}"
+
+    label = (
+        f"NEW ({row[card_change_tools.KIND_KEY]})"
+        if change == models.CardChange.NEW
+        else f"EDITED card {row[card_change_tools.CARD_ID_KEY]}"
+    )
+    return "\n".join(
+        [
+            f"{number}. {label} Q: {question}",
+            f"   A: {row[card_change_tools.ANSWER_KEY]}",
+            *(f"   - {line}" for line in row[card_change_tools.DETAIL_KEY]),
+        ]
+    )
 
 
 def card_set_note(card_set: models.CardSetProposal) -> str:
@@ -323,14 +375,27 @@ def _card_text(db: orm.Session, *, card_id: uuid.UUID) -> str | None:
     lines = [f"A review card (card id {card.id})", f"Question: {card.question}", f"Answer: {card.answer}"]
     lines += [f"- {line}" for line in card.detail.splitlines() if line.strip()]
     origin = card_rows.origin_title(db, card=card)
+    item = _card_item_tag(card)
     if origin is not None:
-        lines.append(f"It came from: {origin}")
+        lines.append(f"It came from: {origin} ({item})" if item else f"It came from: {origin}")
     lines.append(
         "The owner is here to change or understand this card. To change it, read it with read_item and then "
         "propose_card_edit; you already have its id, so there is no need for find_cards to find it. To check whether "
-        "the owner already has a card like it, call find_cards with like_card_id set to its id."
+        "the owner already has a card like it, call find_cards with like_card_id set to its id. To split it, merge it "
+        "with another card or add cards beside it, call propose_card_changes on the item it came from."
     )
     return "\n".join(lines)
+
+
+def _card_item_tag(card: models.Card) -> str | None:
+    """The item a card came from as `<kind> id <id>`, as propose_card_changes names it; None for a chat's card."""
+    if card.source_id is not None:
+        return f"source id {card.source_id}"
+    if card.take_id is not None:
+        return f"take id {card.take_id}"
+    if card.topic_primer_id is not None:
+        return f"topic_primer id {card.topic_primer_id}"
+    return None
 
 
 def _current_primer(db: orm.Session, *, primer_id: uuid.UUID) -> models.TopicPrimer | None:

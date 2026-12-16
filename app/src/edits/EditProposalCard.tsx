@@ -178,7 +178,8 @@ export function EditProposalCard({
   );
 }
 
-function DiffRow({ line, onExpand }: { line: ShownLine; onExpand: () => void }) {
+/** One line of a diff: unchanged, − removed (struck, in red) or + added (green), or a folded gap that expands. */
+export function DiffRow({ line, onExpand }: { line: ShownLine; onExpand: () => void }) {
   const theme = useTheme();
   if (line.kind === "gap") {
     return (

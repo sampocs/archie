@@ -1,0 +1,229 @@
+import type * as schema from "@/db/schema";
+import { editLines } from "@/edits/content";
+import { lineDiff, type DiffLine } from "@/edits/diff";
+import type { PulledCardChangeProposal } from "@/sync/engine";
+
+export type CardChange = "edited" | "new" | "removed";
+export type CardChangesStatus = "proposed" | "applied" | "undone" | "discarded" | "replaced" | "stale";
+export type CardChangesItemKind = "source" | "take" | "topic_primer";
+export type CardChangesRow = typeof schema.cardChangeProposals.$inferSelect;
+
+// The `card_changes` event's data is the row as the pull sends it.
+export type CardChangesWire = PulledCardChangeProposal;
+
+/** A card's text as a row shows it; detail is a list of lines on the wire. */
+export type ChangedCardText = { question: string; answer: string; detail: string[] };
+
+/**
+ * One row of a card-changes proposal. An edited row carries the card's text `before` it; a removed row's text is the
+ * card as it is now. `kind` is set only for a new card.
+ */
+export type CardChangeView = ChangedCardText & {
+  change: CardChange;
+  cardId: string | null;
+  kind: string | null;
+  before: ChangedCardText | null;
+};
+
+/** What the chat shows of a card-changes proposal, the same whether it came from the stream or from the phone's rows. */
+export type CardChangesView = {
+  id: string;
+  itemKind: CardChangesItemKind;
+  itemId: string;
+  title: string;
+  description: string;
+  changes: CardChangeView[];
+  status: CardChangesStatus;
+  kept: number[] | null;
+};
+
+const STATUSES = new Set<string>(["proposed", "applied", "undone", "discarded", "replaced", "stale"]);
+const CHANGES = new Set<string>(["edited", "new", "removed"]);
+const ITEM_KINDS = new Set<string>(["source", "take", "topic_primer"]);
+
+/** The mono badge on each row. */
+export const CHANGE_BADGES: Record<CardChange, string> = { edited: "EDITED", new: "NEW", removed: "REMOVED" };
+
+/**
+ * A stored proposal for the chat. One a newer server wrote that this phone can't read whole (an unknown status, item
+ * kind or row) reads as null: dropping a row would shift the indices Apply sends.
+ */
+export function viewOfCardChangesRow(row: CardChangesRow): CardChangesView | null {
+  if (!STATUSES.has(row.status)) return null;
+  return viewOf({
+    id: row.id,
+    itemKind: row.itemKind,
+    itemId: row.itemId,
+    title: row.title,
+    description: row.description,
+    changes: parseJson(row.changes),
+    status: row.status as CardChangesStatus,
+    kept: parseKept(row.kept),
+  });
+}
+
+/** A just-streamed proposal (always open); null when this phone can't read it whole, as for a stored row. */
+export function viewOfCardChangesWire(wire: CardChangesWire): CardChangesView | null {
+  return viewOf({
+    id: wire.id,
+    itemKind: wire.item_kind,
+    itemId: wire.item_id,
+    title: wire.title,
+    description: wire.description,
+    changes: wire.changes,
+    status: STATUSES.has(wire.status) ? (wire.status as CardChangesStatus) : "proposed",
+    kept: wire.kept,
+  });
+}
+
+/** The columns of a pulled (or just-returned) proposal, for an upsert. */
+export function cardChangesValues(row: PulledCardChangeProposal): Omit<CardChangesRow, "id"> {
+  return {
+    conversationId: row.conversation_id,
+    messageId: row.message_id,
+    itemKind: row.item_kind,
+    itemId: row.item_id,
+    title: row.title,
+    description: row.description,
+    changes: JSON.stringify(row.changes),
+    status: row.status,
+    kept: row.kept === null ? null : JSON.stringify(row.kept),
+    applied: row.applied === null ? null : JSON.stringify(row.applied),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * The status the block shows. A still-proposed stored proposal reads as replaced once the live answer holds newer card
+ * changes (`replacedLive`), as the server marks it when it saves that one; any other stored status wins.
+ */
+export function shownCardChangesStatus(view: Pick<CardChangesView, "status">, replacedLive = false): CardChangesStatus {
+  return view.status === "proposed" && replacedLive ? "replaced" : view.status;
+}
+
+/** What a card-changes block shows: the rows to decide on, the applied line, Undone, or one collapsed line. */
+export type CardChangesBlock =
+  | { kind: "open" }
+  | { kind: "applied"; line: string }
+  | { kind: "undone" }
+  | { kind: "collapsed"; left: string; right: string };
+
+const COLLAPSED_RIGHT: Record<"discarded" | "replaced" | "stale", string> = {
+  discarded: "Discarded",
+  replaced: "Replaced",
+  stale: "Changed since",
+};
+
+/** The block for a proposal as it now stands (see `shownCardChangesStatus`). */
+export function cardChangesBlock(view: CardChangesView, replacedLive = false): CardChangesBlock {
+  const status = shownCardChangesStatus(view, replacedLive);
+  switch (status) {
+    case "proposed":
+      return { kind: "open" };
+    case "applied":
+      return { kind: "applied", line: appliedLine(view) };
+    case "undone":
+      return { kind: "undone" };
+    case "discarded":
+    case "replaced":
+    case "stale":
+      return { kind: "collapsed", left: `Card changes · ${view.title}`, right: COLLAPSED_RIGHT[status] };
+  }
+}
+
+// The applied line's parts, in the order it names them.
+const APPLIED_WORDS = [
+  ["edited", "edited"],
+  ["new", "added"],
+  ["removed", "removed"],
+] as const;
+
+/**
+ * "Applied · 1 edited, 1 added": what Apply did to the kept rows (every row when the phone doesn't know which), only
+ * the non-zero parts, edited then added then removed.
+ */
+export function appliedLine(view: Pick<CardChangesView, "changes" | "kept">): string {
+  const kept = view.kept ?? view.changes.map((_, index) => index);
+  const count = (change: CardChange) => kept.filter((index) => view.changes[index]?.change === change).length;
+  const parts = APPLIED_WORDS.map(([change, word]) => ({ count: count(change), word }))
+    .filter((part) => part.count > 0)
+    .map((part) => `${part.count} ${part.word}`);
+  return parts.length > 0 ? `Applied · ${parts.join(", ")}` : "Applied";
+}
+
+/** "Apply 2": the kept rows Apply would write. */
+export function applyLabel(keptCount: number): string {
+  return `Apply ${keptCount}`;
+}
+
+/** An edited row's change as the edit diff shows a card's: question, answer and detail lines, before then after. */
+export function changeDiff(row: CardChangeView): DiffLine[] {
+  if (row.before === null) return [];
+  return lineDiff(cardLines(row.before), cardLines(row));
+}
+
+/** Where the item's header opens it; a topic needs its topic id, looked up from the primer (null until known). */
+export function itemHref(
+  kind: CardChangesItemKind,
+  itemId: string,
+  topicId: string | null,
+): { pathname: "/source/[id]" | "/take/[id]" | "/topic/[id]"; params: { id: string } } | null {
+  switch (kind) {
+    case "source":
+      return { pathname: "/source/[id]", params: { id: itemId } };
+    case "take":
+      return { pathname: "/take/[id]", params: { id: itemId } };
+    case "topic_primer":
+      return topicId === null ? null : { pathname: "/topic/[id]", params: { id: topicId } };
+  }
+}
+
+function cardLines(card: ChangedCardText): string[] {
+  return editLines("card", { question: card.question, answer: card.answer, detail: card.detail.join("\n") });
+}
+
+type LooseView = Omit<CardChangesView, "itemKind" | "changes"> & { itemKind: string; changes: unknown };
+
+function viewOf(loose: LooseView): CardChangesView | null {
+  if (!ITEM_KINDS.has(loose.itemKind) || !Array.isArray(loose.changes)) return null;
+  const changes = loose.changes.map(parseChange);
+  if (changes.some((change) => change === null)) return null;
+  return { ...loose, itemKind: loose.itemKind as CardChangesItemKind, changes: changes as CardChangeView[] };
+}
+
+function parseChange(value: unknown): CardChangeView | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const text = parseText(record);
+  if (typeof record.change !== "string" || !CHANGES.has(record.change) || text === null) return null;
+  return {
+    change: record.change as CardChange,
+    cardId: typeof record.card_id === "string" ? record.card_id : null,
+    kind: typeof record.kind === "string" ? record.kind : null,
+    ...text,
+    before: parseText(record.before),
+  };
+}
+
+function parseText(value: unknown): ChangedCardText | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { question, answer, detail } = value as Record<string, unknown>;
+  if (typeof question !== "string" || typeof answer !== "string") return null;
+  const lines = Array.isArray(detail) ? detail.filter((line): line is string => typeof line === "string") : [];
+  return { question, answer, detail: lines };
+}
+
+function parseKept(json: string | null): number[] | null {
+  if (json === null) return null;
+  const parsed = parseJson(json);
+  return Array.isArray(parsed) ? parsed.filter((index): index is number => typeof index === "number") : null;
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}

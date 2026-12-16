@@ -1,8 +1,9 @@
 import { apiFetch } from "@/api/client";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
-import type { PulledCardSetProposal } from "@/sync/engine";
+import type { PulledCardChangeProposal, PulledCardSetProposal } from "@/sync/engine";
 
+import { cardChangesValues } from "./cardChanges";
 import { cardSetValues } from "./cardSets";
 
 /**
@@ -37,6 +38,51 @@ function storeAnswer(body: unknown): PulledCardSetProposal {
   db.insert(schema.cardSetProposals)
     .values({ id: row.id, ...values })
     .onConflictDoUpdate({ target: schema.cardSetProposals.id, set: values })
+    .run();
+  return row;
+}
+
+/**
+ * Applies the kept rows of a card-changes proposal (indices into its rows), all or nothing. The answer is stored at once
+ * so the block shows Applied (or Changed since, when a card moved on) before a pull; the cards follow with the pull.
+ */
+export async function applyCardChanges(input: {
+  proposalId: string;
+  kept: number[];
+  sessionKey: string;
+}): Promise<PulledCardChangeProposal> {
+  return storeCardChanges(
+    await apiFetch(`/ask/card-changes/${input.proposalId}/apply`, {
+      method: "POST",
+      sessionKey: input.sessionKey,
+      body: { kept: input.kept },
+    }),
+  );
+}
+
+/** Undoes an applied card-changes proposal, all or nothing (a 409 when a card changed since); stored at once. */
+export async function undoCardChanges(input: { proposalId: string; sessionKey: string }): Promise<PulledCardChangeProposal> {
+  return storeCardChanges(
+    await apiFetch(`/ask/card-changes/${input.proposalId}/undo`, { method: "POST", sessionKey: input.sessionKey }),
+  );
+}
+
+/** Discards an open card-changes proposal; stored at once. */
+export async function discardCardChanges(input: {
+  proposalId: string;
+  sessionKey: string;
+}): Promise<PulledCardChangeProposal> {
+  return storeCardChanges(
+    await apiFetch(`/ask/card-changes/${input.proposalId}/discard`, { method: "POST", sessionKey: input.sessionKey }),
+  );
+}
+
+function storeCardChanges(body: unknown): PulledCardChangeProposal {
+  const row = body as PulledCardChangeProposal;
+  const values = cardChangesValues(row);
+  db.insert(schema.cardChangeProposals)
+    .values({ id: row.id, ...values })
+    .onConflictDoUpdate({ target: schema.cardChangeProposals.id, set: values })
     .run();
   return row;
 }

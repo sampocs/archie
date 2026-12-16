@@ -20,7 +20,7 @@ import httpx
 import pytest
 import sqlalchemy
 import sqlalchemy.orm
-from archie_api.ask import answer, context
+from archie_api.ask import answer, card_change_tools, context
 from archie_db import card_rows, changes, models, pipeline, session
 from archie_testing import recording
 from archie_testing.harness import LiveStack
@@ -837,6 +837,48 @@ def test_saving_in_one_note_chat_leaves_the_worker_cards_and_other_chats_cards_l
 
     live = {card["question"] for card in _rows(owner)["cards"] if card["deleted_at"] is None}
     assert live == {"A worker question?", added["question"], *(card["question"] for card in CARDS)}
+
+
+def test_saving_a_set_in_a_note_chat_keeps_cards_a_card_changes_proposal_there_added(
+    live_stack: LiveStack, owner: httpx.Client
+) -> None:
+    """A card an applied card-changes proposal added in the chat isn't the set's to retire when a later Save leaves it
+    out."""
+    note_id = _seed_note(owner)
+    user_id = int(owner.get("/me").json()["user_id"])
+    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    conversation_id = uuid.UUID(first["conversation_id"])
+    added = "What does an LST earn?"
+    with _db(live_stack) as db:
+        changes.lock_user_writes(db, user_id)
+        message = models.Message(
+            id=uuid.uuid4(), user_id=user_id, conversation_id=conversation_id,
+            role=models.MessageRole.ASSISTANT.value, text="Adding a card.", segments=None, web_search=False,
+            status=models.MessageStatus.COMPLETE.value, change_seq=changes.next_change_seq(),
+        )  # fmt: skip
+        db.add(message)
+        db.flush()
+        proposal = card_change_tools.proposal_of(
+            db,
+            user_id=user_id,
+            tool_input={
+                "item": {"kind": "source", "id": note_id},
+                "description": "Add a card",
+                "changes": [{"change": "new", "question": added, "answer": "Staking rewards."}],
+            },
+        )
+        row = card_change_tools.add_proposal(
+            db, user_id=user_id, conversation_id=conversation_id, message_id=message.id, proposal=proposal
+        )
+        db.commit()
+        proposal_id = str(row.id)
+    assert owner.post(f"/ask/card-changes/{proposal_id}/apply", json={"kept": [0]}).status_code == 200
+    second = _seed(owner, conversation_id=str(conversation_id), title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+
+    assert _save(owner, second["id"], [0]).status_code == 200
+
+    live = {card["question"] for card in _rows(owner)["cards"] if card["deleted_at"] is None}
+    assert added in live
 
 
 def test_a_notes_set_refusals(live_stack: LiveStack, owner: httpx.Client) -> None:

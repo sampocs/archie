@@ -53,7 +53,7 @@ _NULLABLE_STRING: dict[str, Any] = {"anyOf": [{"type": "string"}, {"type": "null
 _DESCRIPTION: dict[str, Any] = {"type": "string", "description": "One short line telling the owner what changes."}
 
 
-def _object(properties: dict[str, Any]) -> dict[str, Any]:
+def strict_object(properties: dict[str, Any]) -> dict[str, Any]:
     """A strict-mode object schema: every property required, nothing else allowed."""
     return {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}
 
@@ -67,7 +67,7 @@ READ_ITEM_TOOL: dict[str, Any] = {
         "`pending` is an edit you already proposed in this chat, against this version, that the owner hasn't applied: "
         "build on it."
     ),
-    "input_schema": _object(
+    "input_schema": strict_object(
         {"kind": {"type": "string", "enum": [kind.value for kind in models.EditTarget]}, "id": {"type": "string"}}
     ),
     "strict": True,
@@ -80,7 +80,7 @@ FIND_CARDS_TOOL: dict[str, Any] = {
         "out), or a mix; give at least one. Returns up to 10 cards, closest first, each with its id, where it came "
         "from (`from`, null if from nowhere in particular), how many times the owner reviewed it and when last."
     ),
-    "input_schema": _object(
+    "input_schema": strict_object(
         {
             "query": {
                 "type": "string",
@@ -88,7 +88,7 @@ FIND_CARDS_TOOL: dict[str, Any] = {
             },
             "item": {
                 "anyOf": [
-                    _object(
+                    strict_object(
                         {
                             "kind": {"type": "string", "enum": [kind.value for kind in models.SearchItemKind]},
                             "id": {"type": "string"},
@@ -109,16 +109,19 @@ PROPOSE_SUMMARY_EDIT_TOOL: dict[str, Any] = {
         "didn't ask to change copied exactly, timestamps included. The owner sees a diff and taps Apply; nothing "
         "changes before that."
     ),
-    "input_schema": _object(
+    "input_schema": strict_object(
         {
             "source_id": {"type": "string"},
             "description": _DESCRIPTION,
             "gist": {"type": "string"},
             "key_ideas": {
                 "type": "array",
-                "items": _object({"timestamp": _NULLABLE_STRING, "idea": {"type": "string"}}),
+                "items": strict_object({"timestamp": _NULLABLE_STRING, "idea": {"type": "string"}}),
             },
-            "numbers": {"type": "array", "items": _object({"timestamp": _NULLABLE_STRING, "fact": {"type": "string"}})},
+            "numbers": {
+                "type": "array",
+                "items": strict_object({"timestamp": _NULLABLE_STRING, "fact": {"type": "string"}}),
+            },
         }
     ),
     "strict": True,
@@ -131,14 +134,14 @@ PROPOSE_TEXT_EDIT_TOOL: dict[str, Any] = {
         "appear exactly once; an empty replace deletes it. The owner sees a diff and taps Apply; nothing changes "
         "before that."
     ),
-    "input_schema": _object(
+    "input_schema": strict_object(
         {
             "kind": {"type": "string", "enum": [kind.value for kind in _TEXT_KINDS]},
             "id": {"type": "string"},
             "description": _DESCRIPTION,
             "replacements": {
                 "type": "array",
-                "items": _object({"find": {"type": "string"}, "replace": {"type": "string"}}),
+                "items": strict_object({"find": {"type": "string"}, "replace": {"type": "string"}}),
             },
         }
     ),
@@ -152,7 +155,7 @@ PROPOSE_CARD_EDIT_TOOL: dict[str, Any] = {
         "newlines); copy them when the owner didn't ask to change them, and an empty list for none. The card keeps "
         "its review schedule. The owner sees a diff and taps Apply; nothing changes before that."
     ),
-    "input_schema": _object(
+    "input_schema": strict_object(
         {
             "card_id": {"type": "string"},
             "description": _DESCRIPTION,
@@ -170,7 +173,7 @@ PROPOSE_CARD_REMOVAL_TOOL: dict[str, Any] = {
         "repeats, which stays (null if none). The owner sees the card and taps Remove, and can undo it; nothing "
         "changes before that."
     ),
-    "input_schema": _object(
+    "input_schema": strict_object(
         {"card_id": {"type": "string"}, "description": _DESCRIPTION, "keep_card_id": _NULLABLE_STRING}
     ),
     "strict": True,

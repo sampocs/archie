@@ -74,15 +74,6 @@ network or read `.env` (root `conftest.py`); Postgres tests are marked `@pytest.
 - Explicit checks over try/except; never catch generic `Exception` without a reason.
 - Secrets come from the environment only. Never print secrets or `.env` values.
 
-## Scaffold convention
-
-The repo was seeded with exemplar code whose job is to set the conventions above. Files headed
-`# SCAFFOLD(exemplar):` exist only to show style; inline `# SCAFFOLD:` marks a stub inside a real file.
-Each marker says what replaces it. `make scaffold` lists what's left. **When real code lands in an
-area, delete the exemplar files and stubs it supersedes in the same PR** — match their style, then
-remove them. Never build real logic on top of a marked file. Unmarked code (tooling, config, logging,
-DB session, migrations) is real foundation and stays.
-
 ## Worktree policy
 
 When starting new changes from `main` in a **local Claude Code or Codex session**, always make them in a

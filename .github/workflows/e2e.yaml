@@ -111,7 +111,7 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
-        key: ios-debug-adhoc-team-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
+        key: ios-debug-adhoc-team-v2-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
 
     # When the app itself must be rebuilt (a native input changed), most of its ~20 minutes is compiling the same
     # pods as last time. ccache keeps those object files and CocoaPods keeps its downloads, each restored from the

@@ -53,7 +53,8 @@ It never runs unasked; the local simulator stays the usual path.
 In a git worktree, `make sim` and `make app-ios` give the worktree its own simulator and Metro port, and
 `make start-local` serves its own database on its own port (`make env-info` lists them); every target below then
 drives that simulator and backend, so several worktrees can run flows at once. The main checkout uses the booted
-simulator, port 8000 and Metro on 8081, as before.
+simulator, port 8000 and Metro on 8081, as before. Build a worktree's app with `make app-ios`, not a bare `npx expo run:ios --port`: from
+Xcode 27 only the Makefile's xcconfig gets the worktree's Metro port into the app.
 
 1. Boot an iOS simulator (e.g. iPhone 17 Pro) and install the debug build: `cd app && npx expo run:ios`. Leave Metro running.
 2. `make maestro` with the backend up in another terminal (`make start-local`). Runs `add_link`, `sign_out`, `source_page`, `library_queue`, `library_search`, `favorites`, `collections`, `takes`, `topics`, `finish_item`, `topic_picker` and `today_primer`.

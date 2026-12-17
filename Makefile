@@ -217,8 +217,28 @@ sim:
 	@xcrun simctl bootstatus "$(SIM_NAME)" -b >/dev/null && echo "$(SIM_NAME) booted"
 
 # The debug app on this worktree's simulator, with Metro on this worktree's port and the API at this worktree's backend.
+# `--port` reaches xcodebuild only as an environment variable, which Xcode 27 no longer turns into a build setting, so
+# the app's Info.plist got an empty RCTMetroPort and looked for Metro on 8081. An xcconfig makes the port a real build
+# setting for every target; it lives in .expo (gitignored, outside ios/) so `expo prebuild` leaves it alone.
+APP_XCCONFIG := $(CURDIR)/app/.expo/app-ios.xcconfig
+# `npm ci` deletes the sqlite3.{c,h} that expo-sqlite's podspec copies into node_modules only at `pod install`, so the
+# next build picks up the SDK's sqlite3.h and fails with "cannot find 'exsqlite3_errmsg'". When node_modules is newer
+# than the last build, pod install runs again and this checkout's own clang module cache (one built against the wrong
+# header stays stale) is emptied. A per-checkout cache also means clearing it never breaks another worktree's build.
+MODULE_CACHE := $(CURDIR)/app/.expo/ModuleCache
+MODULE_CACHE_STAMP := $(CURDIR)/app/.expo/module-cache.stamp
+
 app-ios: $(if $(DB_SUFFIX),sim)
+	@mkdir -p app/.expo
+	@if [ ! -e "$(MODULE_CACHE_STAMP)" ] || [ app/node_modules/.package-lock.json -nt "$(MODULE_CACHE_STAMP)" ]; then \
+		echo "node_modules changed: clearing this checkout's module cache and re-running pod install"; \
+		rm -rf "$(MODULE_CACHE)"; \
+		if [ -d app/ios ]; then cd app/ios && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install >/dev/null; fi; \
+	fi
+	@touch "$(MODULE_CACHE_STAMP)"
+	@printf 'RCT_METRO_PORT = %s\nMODULE_CACHE_DIR = %s\n' "$(METRO_PORT)" "$(MODULE_CACHE)" > "$(APP_XCCONFIG)"
 	@cd app && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 EXPO_PUBLIC_API_URL=$(if $(DB_SUFFIX),$(ARCHIE_API_URL)) \
+		XCODE_XCCONFIG_FILE="$(APP_XCCONFIG)" \
 		npx expo run:ios --port $(METRO_PORT) $(if $(DB_SUFFIX),--device "$(SIM_NAME)")
 
 .PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-card-changes maestro-problems maestro-offline db-create env-info maestro-affected sim app-ios

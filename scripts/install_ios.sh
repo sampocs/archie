@@ -38,11 +38,13 @@ else
   # The API URL is baked into the native project's config at prebuild time (app.config.ts reads it into extra.apiUrl).
   EXPO_PUBLIC_API_URL="$API_URL" npx expo prebuild --platform ios --clean
 
+  # Building for the phone itself, not a generic device, lets -allowProvisioningUpdates register a new phone with
+  # the team and add it to the signing profile; a generic build keeps reusing a profile that lacks it.
   EXPO_PUBLIC_API_URL="$API_URL" xcodebuild \
     -workspace ios/Archie.xcworkspace \
     -scheme Archie \
     -configuration Release \
-    -destination "generic/platform=iOS" \
+    -destination "id=$DEVICE" \
     -derivedDataPath ios/build \
     -allowProvisioningUpdates \
     DEVELOPMENT_TEAM="$TEAM_ID" \

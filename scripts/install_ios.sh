@@ -15,8 +15,10 @@ BUILD_STAMP="ios/build/archie-build-stamp"
 cd "$(dirname "$0")/../app"
 
 # Find the phone first, so a missing device fails before a multi-minute build.
-DEVICE=$(xcrun devicectl list devices | grep iPhone | grep -wE "connected|available" \
-  | grep -oE "[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}" | head -1 || true)
+# Xcode 27 lists simulators too and identifies a phone by its UDID (00008160-000C7D343688000A), so keep physical
+# devices and accept both ID formats; states are whole words because "unavailable" contains "available".
+DEVICE=$(xcrun devicectl list devices --hide-headers | grep -w physical | grep iPhone | grep -wE "connected|available" \
+  | grep -oE "[0-9A-F]{8}-[0-9A-F]{16}|[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}" | head -1 || true)
 if [ -z "$DEVICE" ]; then
   echo "No available iPhone found. Unlock it, plug it in, and trust this Mac." >&2
   exit 1

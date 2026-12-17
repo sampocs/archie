@@ -220,12 +220,24 @@ sim:
 # `--port` reaches xcodebuild only as an environment variable, which Xcode 27 no longer turns into a build setting, so
 # the app's Info.plist got an empty RCTMetroPort and looked for Metro on 8081. An xcconfig makes the port a real build
 # setting for every target; it lives in .expo (gitignored, outside ios/) so `expo prebuild` leaves it alone.
-METRO_XCCONFIG := $(CURDIR)/app/.expo/metro-port.xcconfig
+APP_XCCONFIG := $(CURDIR)/app/.expo/app-ios.xcconfig
+# Each checkout keeps its own clang module cache. With Xcode 27, the shared one under DerivedData goes stale once
+# `npm ci` rewrites node_modules (expo-sqlite then fails with "cannot find 'exsqlite3_errmsg'"), and clearing the shared
+# one breaks other worktrees' builds mid-run. This one is emptied, with the app's own build folder, whenever node_modules
+# is newer than the last build that used it.
+MODULE_CACHE := $(CURDIR)/app/.expo/ModuleCache
+MODULE_CACHE_STAMP := $(CURDIR)/app/.expo/module-cache.stamp
 
 app-ios: $(if $(DB_SUFFIX),sim)
-	@mkdir -p app/.expo && printf 'RCT_METRO_PORT = %s\n' "$(METRO_PORT)" > "$(METRO_XCCONFIG)"
+	@mkdir -p app/.expo
+	@if [ ! -e "$(MODULE_CACHE_STAMP)" ] || [ app/node_modules/.package-lock.json -nt "$(MODULE_CACHE_STAMP)" ]; then \
+		echo "node_modules changed: clearing this checkout's module cache and app build"; \
+		rm -rf "$(MODULE_CACHE)" app/ios/build; \
+	fi
+	@touch "$(MODULE_CACHE_STAMP)"
+	@printf 'RCT_METRO_PORT = %s\nMODULE_CACHE_DIR = %s\n' "$(METRO_PORT)" "$(MODULE_CACHE)" > "$(APP_XCCONFIG)"
 	@cd app && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 EXPO_PUBLIC_API_URL=$(if $(DB_SUFFIX),$(ARCHIE_API_URL)) \
-		XCODE_XCCONFIG_FILE="$(METRO_XCCONFIG)" \
+		XCODE_XCCONFIG_FILE="$(APP_XCCONFIG)" \
 		npx expo run:ios --port $(METRO_PORT) $(if $(DB_SUFFIX),--device "$(SIM_NAME)")
 
 .PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-card-changes maestro-problems maestro-offline db-create env-info maestro-affected sim app-ios

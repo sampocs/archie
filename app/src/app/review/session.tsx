@@ -199,7 +199,10 @@ export default function ReviewSessionScreen() {
             accessibilityRole="button"
             accessibilityLabel="End review"
             onPress={close}
-            hitSlop={12}
+            hitSlop={8}
+            // A full 44 pt box (hitSlop alone on a 15 pt glyph missed real taps by the screen's corner); the negative
+            // margins keep the ✕ where it was and the header its height.
+            style={({ pressed }) => [styles.close, { opacity: pressed ? 0.4 : 1 }]}
           >
             <Text variant="headline" tone="ink2" style={{ fontSize: 20 }}>
               ✕
@@ -399,6 +402,7 @@ function Empty({ onBack }: { onBack: () => void }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
+  close: { width: 44, height: 44, marginVertical: -12, marginLeft: -15, alignItems: "center", justifyContent: "center" },
   bar: { height: PROGRESS_BAR_HEIGHT, borderRadius: 2, overflow: "hidden" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },
 });

@@ -111,7 +111,7 @@ jobs:
       uses: actions/cache/restore@v4
       with:
         path: app/ios/build/Build/Products/Debug-iphonesimulator/Archie.app
-        key: ios-debug-adhoc-team-v3-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
+        key: ios-debug-adhoc-team-v4-${{ hashFiles('app/package-lock.json', 'app/app.config.ts', 'app/plugins/**', 'app/modules/**', 'app/targets/**') }}
 
     # When the app itself must be rebuilt (a native input changed), most of its ~20 minutes is compiling the same
     # pods as last time. ccache keeps those object files and CocoaPods keeps its downloads, each restored from the
@@ -132,19 +132,33 @@ jobs:
     - name: Build the debug app
       if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
       working-directory: app
-      env:
-        # React Native's Podfile points the compilers at ccache when this is set at `pod install` (inside prebuild).
-        USE_CCACHE: "1"
-        CCACHE_MAXSIZE: 3G
       run: |
+        # React Native's own ccache switch (USE_CCACHE at pod install) stored nothing here: its wrapper reads the cache
+        # settings from the environment, which Xcode doesn't pass on to compiles. These wrappers carry their settings
+        # themselves, and CC and CXX on the command line override every target.
         brew install ccache
-        export CCACHE_DIR="$HOME/.ccache-e2e"
+        export CCACHE_CONFIGPATH="$RUNNER_TEMP/ccache.conf"
+        cat > "$CCACHE_CONFIGPATH" <<CONF
+        cache_dir = $HOME/.ccache-e2e
+        max_size = 3G
+        # React Native's settings (scripts/xcode/ccache.conf): Xcode's builds need these for objects to be reused.
+        sloppiness = clang_index_store,file_stat_matches,include_file_ctime,include_file_mtime,ivfsoverlay,pch_defines,modules,system_headers,time_macros
+        file_clone = true
+        depend_mode = true
+        inode_cache = true
+        CONF
+        for compiler in clang clang++; do
+          printf '#!/bin/sh\nexport CCACHE_CONFIGPATH="%s"\nexec %s %s "$@"\n' \
+            "$CCACHE_CONFIGPATH" "$(command -v ccache)" "$(xcrun -f "$compiler")" > "$RUNNER_TEMP/ccache-$compiler"
+          chmod +x "$RUNNER_TEMP/ccache-$compiler"
+        done
         ccache --zero-stats
         npx expo prebuild --platform ios
         xcodebuild -workspace ios/Archie.xcworkspace -scheme Archie -configuration Debug -sdk iphonesimulator \
           -destination "id=$MAESTRO_DEVICE" -derivedDataPath ios/build \
           CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER= \
-          DEVELOPMENT_TEAM=3W3H65F89G AppIdentifierPrefix=3W3H65F89G. -quiet build
+          DEVELOPMENT_TEAM=3W3H65F89G AppIdentifierPrefix=3W3H65F89G. \
+          CC="$RUNNER_TEMP/ccache-clang" CXX="$RUNNER_TEMP/ccache-clang++" -quiet build
         # Show the keychain group the build came out with, which the app's sign-in depends on.
         grep -rho '[A-Z0-9]*\.\{0,1\}com\.sampocs\.archie\.shared' ios/build --include='Archie.app*.xcent' | sort -u || true
         ccache --show-stats

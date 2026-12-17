@@ -217,8 +217,15 @@ sim:
 	@xcrun simctl bootstatus "$(SIM_NAME)" -b >/dev/null && echo "$(SIM_NAME) booted"
 
 # The debug app on this worktree's simulator, with Metro on this worktree's port and the API at this worktree's backend.
+# `--port` reaches xcodebuild only as an environment variable, which Xcode 27 no longer turns into a build setting, so
+# the app's Info.plist got an empty RCTMetroPort and looked for Metro on 8081. An xcconfig makes the port a real build
+# setting for every target; it lives in .expo (gitignored, outside ios/) so `expo prebuild` leaves it alone.
+METRO_XCCONFIG := $(CURDIR)/app/.expo/metro-port.xcconfig
+
 app-ios: $(if $(DB_SUFFIX),sim)
+	@mkdir -p app/.expo && printf 'RCT_METRO_PORT = %s\n' "$(METRO_PORT)" > "$(METRO_XCCONFIG)"
 	@cd app && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 EXPO_PUBLIC_API_URL=$(if $(DB_SUFFIX),$(ARCHIE_API_URL)) \
+		XCODE_XCCONFIG_FILE="$(METRO_XCCONFIG)" \
 		npx expo run:ios --port $(METRO_PORT) $(if $(DB_SUFFIX),--device "$(SIM_NAME)")
 
 .PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-card-changes maestro-problems maestro-offline db-create env-info maestro-affected sim app-ios

@@ -25,7 +25,7 @@ import { haptic } from "@/ui/haptics";
 import { MoreMenu } from "@/ui/NativeMenu";
 import { Toast } from "@/ui/Toast";
 
-type Params = { id: string; q?: string; web?: string; aboutKind?: AboutKind; aboutId?: string; aboutTitle?: string; fromNote?: string };
+type Params = { id: string; q?: string; aboutKind?: AboutKind; aboutId?: string; aboutTitle?: string; fromNote?: string };
 
 export default function ChatScreen() {
   const theme = useTheme();
@@ -57,8 +57,8 @@ export default function ChatScreen() {
   useEffect(() => {
     if (sentFirst.current || !params.q || messages.length > 0) return;
     sentFirst.current = true;
-    send(params.q, params.web === "1");
-  }, [params.q, params.web, messages.length, send]);
+    send(params.q, false);
+  }, [params.q, messages.length, send]);
 
   // The opening screen passes the title along; reopening a chat later derives it from the item the chat is about.
   const aboutTitle = useMemo(
@@ -152,7 +152,7 @@ export default function ChatScreen() {
                 disabled={!online}
                 disabledLabel="Ask needs a connection"
                 sendDisabled={(pending !== null && !pending.live.failed) || unanswered === "waiting"}
-                onSend={send}
+                onSend={(text) => send(text, false)}
               />
             )}
           </View>

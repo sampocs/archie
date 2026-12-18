@@ -75,56 +75,20 @@ export function CardSetProposal({
 }: CardSetProposalProps) {
   const theme = useTheme();
   const router = useRouter();
-  const navigation = useNavigation();
-  const { fromNote, aboutTitle } = useLocalSearchParams<{ fromNote?: string; aboutTitle?: string }>();
-  const { sessionKey } = useSession();
+  const { fromNote } = useLocalSearchParams<{ fromNote?: string }>();
   // The stored row wins once the phone has it: it carries what Save or Discard did.
   const cardSet = useCardSetRow(streamed.id) ?? streamed;
   const block = cardSetBlock(cardSet, replacedLive);
   const [page, setPage] = useState(0);
   const [mode, setMode] = useCardSetMode();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, keptCount, save, discard } = useCardSetDecision(cardSet, kept, onToast);
   const id = cardSet.id;
 
   // A set that is over without a save: "Earlier proposal · Replaced" or "Cheat sheet · … · Discarded" ("Cards · … ·
   // Discarded" for a note's set).
   if (block.kind === "collapsed") {
     return <CollapsedLine testID={`card-set-${id}`} statusTestID="card-set-status" left={block.left} right={block.right} />;
-  }
-
-  function act(send: (sessionKey: string) => Promise<unknown>, done: (() => void) | null): void {
-    if (!sessionKey || busy) return;
-    setBusy(true);
-    send(sessionKey)
-      .then(() => {
-        haptic("success");
-        done?.();
-      })
-      .catch((error) => {
-        if (error instanceof UnauthorizedError) {
-          void clearSession();
-          return;
-        }
-        // A 409 means the server already moved the set on; the sync below brings its state.
-        if (isNotFound(error)) onToast(CARD_SET_GONE);
-        else if (!isConflict(error)) onToast(NETWORK_FAILED);
-      })
-      .finally(() => {
-        setBusy(false);
-        requestSync();
-      });
-  }
-
-  const keptCount = keptIndices(kept).length;
-
-  // A chat opened by a note's Done exists to make that note's cards, so saving them closes the chat and the note
-  // together and the app-wide toast follows to the screen below. If the owner left the chat while it saved, nothing
-  // is closed under them, but the toast still shows wherever they are.
-  function afterSave(count: number): void {
-    if (!fromNote || hasCheatSheet(cardSet)) return onToast(savedToast(cardSet));
-    setPendingRefreshToast({ sourceId: fromNote, title: aboutTitle ?? "your note", cardCount: count });
-    if (navigation.isFocused()) router.dismiss(2);
   }
 
   const sheet = (
@@ -193,18 +157,73 @@ export function CardSetProposal({
           label={saveLabel(keptCount, updating)}
           actionDisabled={keptCount === 0}
           disabled={!ready || busy}
-          onAction={() =>
-            act(
-              (key) => saveCardSet({ proposalId: id, kept: keptIndices(kept), sessionKey: key }),
-              () => afterSave(keptCount),
-            )
-          }
-          onDiscard={() => act((key) => discardCardSet({ proposalId: id, sessionKey: key }), null)}
+          onAction={save}
+          onDiscard={discard}
         />
       </View>
       {sheet}
     </Card>
   );
+}
+
+/**
+ * Save and Discard for a proposed set, shared by its block and the Save beside Update cards at the end of the chat.
+ * Save sends the kept cards; a chat opened by a note's Done closes with the note once its cards are saved.
+ */
+export function useCardSetDecision(
+  cardSet: CardSetView,
+  kept: boolean[],
+  onToast: (message: string) => void,
+): { busy: boolean; keptCount: number; save: () => void; discard: () => void } {
+  const router = useRouter();
+  const navigation = useNavigation();
+  const { fromNote, aboutTitle } = useLocalSearchParams<{ fromNote?: string; aboutTitle?: string }>();
+  const { sessionKey } = useSession();
+  const [busy, setBusy] = useState(false);
+  const keptCount = keptIndices(kept).length;
+
+  function act(send: (sessionKey: string) => Promise<unknown>, done: (() => void) | null): void {
+    if (!sessionKey || busy) return;
+    setBusy(true);
+    send(sessionKey)
+      .then(() => {
+        haptic("success");
+        done?.();
+      })
+      .catch((error) => {
+        if (error instanceof UnauthorizedError) {
+          void clearSession();
+          return;
+        }
+        // A 409 means the server already moved the set on; the sync below brings its state.
+        if (isNotFound(error)) onToast(CARD_SET_GONE);
+        else if (!isConflict(error)) onToast(NETWORK_FAILED);
+      })
+      .finally(() => {
+        setBusy(false);
+        requestSync();
+      });
+  }
+
+  // A chat opened by a note's Done exists to make that note's cards, so saving them closes the chat and the note
+  // together and the app-wide toast follows to the screen below. If the owner left the chat while it saved, nothing
+  // is closed under them, but the toast still shows wherever they are.
+  function afterSave(count: number): void {
+    if (!fromNote || hasCheatSheet(cardSet)) return onToast(savedToast(cardSet));
+    setPendingRefreshToast({ sourceId: fromNote, title: aboutTitle ?? "your note", cardCount: count });
+    if (navigation.isFocused()) router.dismiss(2);
+  }
+
+  return {
+    busy,
+    keptCount,
+    save: () =>
+      act(
+        (key) => saveCardSet({ proposalId: cardSet.id, kept: keptIndices(kept), sessionKey: key }),
+        () => afterSave(keptCount),
+      ),
+    discard: () => act((key) => discardCardSet({ proposalId: cardSet.id, sessionKey: key }), null),
+  };
 }
 
 /** One card of the pager, tappable as a whole to flip Keep: CARD n with its tick, the question, then the answer under a dashed rule. */

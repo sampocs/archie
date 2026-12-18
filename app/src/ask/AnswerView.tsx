@@ -6,7 +6,6 @@ import { Linking, Pressable, View } from "react-native";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { timestampUrl } from "@/item/timestampLink";
-import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { Markdown } from "@/ui/Markdown";
@@ -26,8 +25,8 @@ type AnswerViewProps = {
   children?: ReactNode;
   failed?: boolean;
   onRetry?: () => void;
-  // Set only for a complete stored answer.
-  onMakeCards?: () => void;
+  // Make cards, or Update cards and Save, under the chat's last finished answer.
+  footer?: ReactNode;
   // Drops the "Background" kicker from uncited sections, for an answer that carries proposals.
   quietLabels?: boolean;
   index: number;
@@ -42,7 +41,7 @@ export function AnswerView({
   children,
   failed,
   onRetry,
-  onMakeCards,
+  footer,
   quietLabels = false,
   index,
 }: AnswerViewProps) {
@@ -90,9 +89,7 @@ export function AnswerView({
           </Text>
         </Pressable>
       ) : null}
-      {onMakeCards ? (
-        <Button testID={`answer-make-cards-${index}`} variant="secondary" label="Make cards" onPress={onMakeCards} />
-      ) : null}
+      {footer}
     </View>
   );
 }

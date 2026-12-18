@@ -17,6 +17,7 @@ import {
   choiceLine,
   MAKE_CARDS_MESSAGE,
   seededTicks,
+  UPDATE_CARDS_MESSAGE,
   shownCardSetStatus,
   storedChoice,
   ticksOf,
@@ -25,7 +26,8 @@ import {
   type CardSetView,
   type TickedSet,
 } from "./cardSets";
-import { makeCardsAnswerId } from "./makeCards";
+import { MakeCardsButton, UpdateCardsRow } from "./EndCardsRow";
+import { endCards } from "./makeCards";
 import { groupSections, liveView, STILL_ANSWERING, unansweredState } from "./sections";
 import { parseSegments, type AboutKind, type MessageRow } from "./types";
 import { useConversationCardChanges } from "./useCardChanges";
@@ -43,6 +45,8 @@ export type ChatThreadState = {
   unanswered: "waiting" | "failed" | null;
   // While a card set waits on a decision, the composer invites changes to it.
   openCardSet: boolean;
+  // The latest stored set still waiting on Save or Discard, which Update cards and the end-of-chat Save act on.
+  openStoredSet: CardSetView | null;
   messages: MessageRow[];
   cardSets: Map<string, CardSetView[]>;
   ticksFor: (view: Pick<CardSetView, "id" | "cards">) => boolean[];
@@ -127,6 +131,7 @@ export function useChatThread(input: {
     send,
     unanswered,
     openCardSet,
+    openStoredSet,
     messages,
     cardSets,
     ticksFor,
@@ -158,6 +163,7 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
     pending,
     send,
     unanswered,
+    openStoredSet,
     messages,
     cardSets,
     ticksFor,
@@ -171,13 +177,29 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
     aboutKnown,
   } = thread;
   const turns = useMemo(() => messages.filter((message) => message.id !== pending?.userMessageId), [messages, pending]);
-  const makeCardsOn = makeCardsAnswerId({
+  const endOffer = endCards({
     turns,
     hasCardSet: (id) => cardSets.has(id),
     aboutKind,
     questionInFlight: pending !== null || unanswered !== null,
+    openSet: openStoredSet !== null,
   });
-  const offerMakeCards = aboutKnown ? makeCardsOn : null;
+  const offerEnd = aboutKnown ? endOffer : null;
+  const endFooter = (index: number) => {
+    if (offerEnd?.update && openStoredSet) {
+      return (
+        <UpdateCardsRow
+          index={index}
+          openSet={openStoredSet}
+          kept={ticksFor(openStoredSet)}
+          online={online}
+          onUpdate={() => send(UPDATE_CARDS_MESSAGE, false)}
+          onToast={onToast}
+        />
+      );
+    }
+    return <MakeCardsButton index={index} onPress={() => send(MAKE_CARDS_MESSAGE, false)} />;
+  };
   const unansweredQuestion = unanswered ? messages.at(-1) : undefined;
   // Targets with a proposal in the live answer: older still-proposed ones for them are superseded.
   const liveTargets = new Set((pending?.live.proposals ?? []).map((wire) => `${wire.target_kind}:${wire.target_id}`));
@@ -218,7 +240,7 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
             quietLabels={(proposals.get(message.id) ?? []).length > 0 || cardSets.has(message.id) || cardChanges.has(message.id)}
             failed={message.status === "failed"}
             onRetry={() => retry(turns, index, send)}
-            onMakeCards={message.id === offerMakeCards ? () => send(MAKE_CARDS_MESSAGE, false) : undefined}
+            footer={message.id === offerEnd?.answerId ? endFooter(index) : undefined}
           >
             {(proposals.get(message.id) ?? []).map((proposal) => (
               <EditProposalCard
@@ -315,7 +337,7 @@ function latestProposalAnswer(turns: MessageRow[], proposals: Map<string, unknow
   return turns.findLast((turn) => (proposals.get(turn.id) ?? []).length > 0)?.id ?? null;
 }
 
-/** Try again on a stored failed answer: send its question again, with the globe as it was. */
+/** Try again on a stored failed answer: send its question again, with the web search it was sent with (older builds' globe). */
 function retry(
   turns: { role: string; text: string; webSearch: number }[],
   answerIndex: number,

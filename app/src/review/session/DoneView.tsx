@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { type ReviewData } from "@/review/eligibility";
 import { goOverSummaryLine, goOverTitle, type StillWrong } from "@/review/goOver";
 import { doneSummaryLine, elapsedMinutes } from "@/review/sessionFlow";
-import { aheadSummary, minutesFor, moreWaiting, nextReview } from "@/review/summary";
+import { aheadSummary, minutesFor, moreWaiting } from "@/review/summary";
 import { gradedCount, type Tally } from "@/review/tally";
 import type { CardRow } from "@/review/types";
 import { CountTag } from "@/review/ui/CountTag";
@@ -43,12 +43,7 @@ export function DoneView({ tally, startedAt, data, dailyLimit, worth, pass, onGo
   const finishedAt = useMemo(() => new Date(), []);
   const summary =
     pass === null
-      ? doneSummaryLine(
-          gradedCount(tally),
-          elapsedMinutes(startedAt, finishedAt),
-          nextReview(data, finishedAt),
-          finishedAt,
-        )
+      ? doneSummaryLine(gradedCount(tally), elapsedMinutes(startedAt, finishedAt))
       : goOverSummaryLine(pass.wentOver, elapsedMinutes(pass.startedAt, finishedAt), worth.length);
   const ahead = aheadSummary(data, finishedAt);
   const waiting = moreWaiting(data, finishedAt, dailyLimit);

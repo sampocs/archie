@@ -6,7 +6,6 @@ import type { DueLoad } from "./balance";
 import { applyGrade, knewItState } from "./schedule";
 import { cardsWord } from "./labels";
 import { SESSION_MODES, type SessionMode } from "./session";
-import { dayWord } from "./summary";
 import { type CardRow, type FsrsFields, fsrsFieldsOf, type GradedBy, type ReviewGrade } from "./types";
 
 export const OFFLINE_REASON = "Offline · grading yourself · syncs later";
@@ -168,18 +167,7 @@ export function elapsedMinutes(startedAt: Date, now: Date): number {
   return Math.max(1, Math.ceil((now.getTime() - startedAt.getTime()) / 60_000));
 }
 
-/** "8 cards in 4 minutes. Next review tomorrow: 5 cards." (the second sentence only when something comes due). */
-export function doneSummaryLine(
-  graded: number,
-  minutes: number,
-  next: { at: Date; count: number } | null,
-  now: Date,
-): string {
-  const done = `${cardsWord(graded)} in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
-  return next === null ? done : `${done} ${nextReviewSentence(next, now)}`;
-}
-
-/** "Next review tomorrow: 5 cards." */
-export function nextReviewSentence(next: { at: Date; count: number }, now: Date): string {
-  return `Next review ${dayWord(next.at, now)}: ${cardsWord(next.count)}.`;
+/** "8 cards in 4 minutes." */
+export function doneSummaryLine(graded: number, minutes: number): string {
+  return `${cardsWord(graded)} in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
 }

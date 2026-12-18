@@ -12,7 +12,6 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { allCorrectLine } from "@/review/goOver";
-import { nextReviewSentence } from "@/review/sessionFlow";
 import { type Tally } from "@/review/tally";
 import { TallyBar } from "@/review/ui/TallyBar";
 import { Button } from "@/theme/components/Button";
@@ -28,19 +27,12 @@ const BURST_REACH = 44;
 const BURST_DELAY_MS = 120;
 const BURST_MS = 650;
 
-type AllCorrectViewProps = {
-  tally: Tally;
-  passes: number;
-  next: { at: Date; count: number } | null;
-  now: Date;
-};
+type AllCorrectViewProps = { tally: Tally; passes: number };
 
 /** The end of a go-over run with nothing left missed or partly: a check that pops in, then only Back to Today. */
-export function AllCorrectView({ tally, passes, next, now }: AllCorrectViewProps) {
+export function AllCorrectView({ tally, passes }: AllCorrectViewProps) {
   const theme = useTheme();
   const router = useRouter();
-  const cards = allCorrectLine(tally.gotIt, passes);
-  const line = next === null ? cards : `${cards} ${nextReviewSentence(next, now)}`;
 
   useEffect(() => haptic("success"), []);
 
@@ -50,7 +42,7 @@ export function AllCorrectView({ tally, passes, next, now }: AllCorrectViewProps
         <Burst />
         <Text variant="largeTitle">All correct.</Text>
         <Text testID="all-correct-summary" tone="ink2" style={{ textAlign: "center" }}>
-          {line}
+          {allCorrectLine(tally.gotIt, passes)}
         </Text>
         <View style={{ alignSelf: "stretch" }}>
           <TallyBar tally={tally} />

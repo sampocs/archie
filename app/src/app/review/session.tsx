@@ -29,7 +29,6 @@ import { gradedCount, tallyOf, type TallyEntry } from "@/review/tally";
 import type { CardRow, ReviewGrade } from "@/review/types";
 import { useGrader } from "@/review/useGrader";
 import { useRecorder } from "@/review/useRecorder";
-import { nextReview } from "@/review/summary";
 import { readReviewData, useReviewData } from "@/review/useReviewData";
 import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
@@ -276,7 +275,7 @@ export default function ReviewSessionScreen() {
         {ids.length === 0 ? (
           <Empty onBack={router.back} />
         ) : done && finishedPass !== null && worth.length === 0 ? (
-          <AllCorrectView tally={tally} passes={passes.length} next={nextReview(data, new Date())} now={new Date()} />
+          <AllCorrectView tally={tally} passes={passes.length} />
         ) : done ? (
           <DoneView
             // A fresh Done per pass, so its finish time is the pass's own.

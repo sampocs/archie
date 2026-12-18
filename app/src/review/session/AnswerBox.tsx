@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import type { RecorderStatus } from "@/review/useRecorder";
 import { Card } from "@/theme/components/Card";
@@ -10,6 +11,7 @@ import { useTheme } from "@/theme/useTheme";
 // The grade endpoint takes up to 4000 characters.
 const MAX_ANSWER_LENGTH = 4000;
 const ROUND_BUTTON = 36;
+const MIC_ICON_SIZE = 20;
 const MIN_BOX_HEIGHT = 210;
 // About six lines: past this the answer scrolls inside the box, so a long transcript can't push the box and its
 // ↑ under the keyboard, where neither can be reached.
@@ -74,13 +76,18 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
                 styles.round,
                 {
                   backgroundColor: micStatus === "recording" ? theme.signals.missed : theme.colors.press,
-                  opacity: micStatus === "transcribing" ? 0.4 : 1,
                 },
               ]}
             >
-              <Text style={micStatus === "recording" ? { color: "#FFFFFF" } : undefined}>
-                {micStatus === "recording" ? "■" : micStatus === "transcribing" ? "…" : "🎙"}
-              </Text>
+              {micStatus === "transcribing" ? (
+                <ActivityIndicator color={theme.colors.ink2} />
+              ) : (
+                <Ionicons
+                  name={micStatus === "recording" ? "stop" : "mic-outline"}
+                  size={MIC_ICON_SIZE}
+                  color={micStatus === "recording" ? "#FFFFFF" : theme.colors.ink}
+                />
+              )}
             </Pressable>
           ) : null}
           <Pressable

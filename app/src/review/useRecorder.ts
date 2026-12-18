@@ -20,7 +20,7 @@ type RecorderArgs = {
   onError: (message: string) => void;
 };
 
-/** The 🎙 button: the first tap records, the next (or the 2-minute limit) stops and transcribes what was said. */
+/** The mic button: the first tap records, the next (or the 2-minute limit) stops and transcribes what was said. */
 export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArgs) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [status, setStatus] = useState<RecorderStatus>("idle");

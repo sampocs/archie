@@ -48,7 +48,7 @@ export function CardChangesBar({ changes, kept, online, onView, onToast, onAppli
       }}
     >
       <Text variant="secondary" tone="onChrome" numberOfLines={1} style={{ flex: 1, fontFamily: fontFamily.semibold }}>
-        {`▤ ${waitingLine(changes.changes.length)}`}
+        {`▤ ${waitingLine(keptCount)}`}
       </Text>
       {online ? (
         <Pressable

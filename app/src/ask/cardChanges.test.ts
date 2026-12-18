@@ -10,6 +10,7 @@ import {
   openCardChanges,
   shownCardChangesStatus,
   skippedLine,
+  waitingLine,
   viewOfCardChangesRow,
   viewOfCardChangesWire,
   type CardChangesView,
@@ -215,6 +216,14 @@ describe("skipping a row", () => {
     expect(skippedLine("removed", 1)).toBe("Card 2 won't be removed");
     expect(skippedLine("new", 0)).toBe("Card 1 won't be added");
     expect(skippedLine("edited", 2)).toBe("Card 3 won't be changed");
+  });
+});
+
+describe("the waiting bar's line", () => {
+  it("counts the rows not skipped, to match Apply", () => {
+    expect(waitingLine(2)).toBe("2 card changes waiting");
+    expect(waitingLine(1)).toBe("1 card change waiting");
+    expect(waitingLine(0)).toBe("Card changes all skipped");
   });
 });
 

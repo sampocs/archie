@@ -179,9 +179,13 @@ export function skippedLine(change: CardChange, index: number): string {
   return `Card ${index + 1} ${SKIPPED_WORDS[change]}`;
 }
 
-/** The bar above the composer while an open proposal is scrolled out of view: "2 card changes waiting". */
-export function waitingLine(count: number): string {
-  return count === 1 ? "1 card change waiting" : `${count} card changes waiting`;
+/**
+ * The bar above the composer while an open proposal is scrolled out of view: "2 card changes waiting", counting only
+ * the rows not skipped, so it matches the Apply beside it.
+ */
+export function waitingLine(keptCount: number): string {
+  if (keptCount === 0) return "Card changes all skipped";
+  return keptCount === 1 ? "1 card change waiting" : `${keptCount} card changes waiting`;
 }
 
 /**

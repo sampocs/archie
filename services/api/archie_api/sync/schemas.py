@@ -336,7 +336,8 @@ class ConversationOut(pydantic.BaseModel):
 
 
 class MessageOut(pydantic.BaseModel):
-    """One chat message as the phone stores it; a question's `segments` are null or its one `card_set_choice`."""
+    """One chat message as the phone stores it; a question's `segments` are null, or hold its `card_set_choice` and
+    `card_pick`."""
 
     model_config = pydantic.ConfigDict(from_attributes=True)
 

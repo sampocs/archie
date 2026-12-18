@@ -182,6 +182,7 @@ def _ask(
     *,
     about: dict[str, str] | None = None,
     card_set_choice: dict[str, Any] | None = None,
+    card_pick: dict[str, list[str]] | None = None,
 ) -> list[tuple[str, dict[str, Any]]]:
     payload = {
         "user_message_id": str(uuid.uuid4()),
@@ -189,6 +190,7 @@ def _ask(
         "web_search": False,
         "about": about,
         "card_set_choice": card_set_choice,
+        "card_pick": card_pick,
     }
     path = f"/ask/conversations/{conversation_id}/messages"
     with authed.stream("POST", path, json=payload, timeout=180) as response:
@@ -356,6 +358,72 @@ def test_keep_ticks_that_dont_fit_the_open_set_are_ignored_and_the_question_stil
         f"The owner kept none of the cards of the proposed set and dropped {dropped} and 3 (“{CARDS[2]['question']}”)."
     )
     assert asked_turns[-1][-1]["content"].endswith(f"</app_record>\n\n{line}\n\nNone of these")
+
+
+def _saved_card_ids(authed: httpx.Client) -> tuple[str, list[str]]:
+    """Saves the seeded set's three cards into a note; returns the note's id and the cards' ids in `CARDS` order."""
+    proposal = _seed(authed)
+    assert _save(authed, proposal["id"], [0, 1, 2]).status_code == 200
+    by_question = {card["question"]: card for card in _rows(authed)["cards"]}
+    ids = [by_question[card["question"]]["id"] for card in CARDS]
+    return by_question[CARDS[0]["question"]]["source_id"], ids
+
+
+def test_cards_picked_in_review_reach_the_model_and_stay_in_its_history(
+    live_stack: LiveStack, owner: httpx.Client, asked_turns: list[list[dict[str, Any]]]
+) -> None:
+    """A question asked from review's card sheet names the ticked cards, then the unticked ones, each with its id, ahead
+    of the owner's words; it stores what the sheet showed for the phone, and later turns rebuild the same lines."""
+    note_id, ids = _saved_card_ids(owner)
+    conversation_id = uuid.uuid4()
+    text = "Merge these two into one card"
+
+    _ask(
+        owner, conversation_id, text, about={"kind": "source", "id": note_id},
+        card_pick={"shown": ids, "picked": [ids[2], ids[0]]},
+    )  # fmt: skip
+
+    lines = "\n".join(
+        [
+            f"The owner asked this from review, with these cards ticked to change (all on source id {note_id}):",
+            f"- card id {ids[0]}: {CARDS[0]['question']}",
+            f"- card id {ids[2]}: {CARDS[2]['question']}",
+            "The item's other cards, left unticked (change them only if the owner asks):",
+            f"- card id {ids[1]}: {CARDS[1]['question']}",
+        ]
+    )
+    assert asked_turns[-1][-1]["content"] == f"{lines}\n\n{text}"
+    assert _question_segments(owner, text) == [[{"card_pick": {"shown": ids, "picked": [ids[0], ids[2]]}}]]
+
+    user_id = int(owner.get("/me").json()["user_id"])
+    _add_answer(live_stack, user_id=user_id, conversation_id=conversation_id, text="Here is the merged card.")
+    with _db(live_stack) as db:
+        turns = context.history(db, conversation_id=conversation_id).turns
+    assert turns == [
+        {"role": "user", "content": f"{lines}\n\n{text}"},
+        {"role": "assistant", "content": "Here is the merged card."},
+    ]
+
+
+def test_picked_cards_that_dont_fit_are_ignored_and_the_question_still_goes(
+    live_stack: LiveStack, owner: httpx.Client, asked_turns: list[list[dict[str, Any]]]
+) -> None:
+    """Nothing ticked, a ticked card the sheet didn't show, a card named twice, another user's card or an unknown id
+    leave the question as typed, with nothing stored."""
+    _, ids = _saved_card_ids(owner)
+    _, theirs = _saved_card_ids(live_stack.authed(live_stack.sign_in(apple_sub="stranger")))
+    ignored = [
+        {"shown": ids, "picked": []},
+        {"shown": ids[:2], "picked": [ids[2]]},
+        {"shown": [ids[0], ids[0]], "picked": [ids[0]]},
+        {"shown": [ids[0], theirs[0]], "picked": [ids[0]]},
+        {"shown": [ids[0], str(uuid.uuid4())], "picked": [ids[0]]},
+    ]
+    for number, pick in enumerate(ignored):
+        text = f"Ignored pick {number}"
+        _ask(owner, uuid.uuid4(), text, card_pick=pick)
+        assert asked_turns[-1][-1]["content"] == text, pick
+        assert _question_segments(owner, text) == [None], pick
 
 
 def test_keep_ticks_must_be_integers(owner: httpx.Client) -> None:

@@ -6,6 +6,7 @@ import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { Pressable, View } from "react-native";
 
 import { aboutTitleOf } from "@/ask/aboutTitle";
+import { pickParam } from "@/ask/cardPick";
 import { CardChangesBar } from "@/ask/CardChangesBar";
 import { backLabelOf } from "@/ask/chatChrome";
 import { ChatThread, useChatThread } from "@/ask/ChatThread";
@@ -27,13 +28,22 @@ import { haptic } from "@/ui/haptics";
 import { MoreMenu } from "@/ui/NativeMenu";
 import { Toast } from "@/ui/Toast";
 
-type Params = { id: string; q?: string; aboutKind?: AboutKind; aboutId?: string; aboutTitle?: string; fromNote?: string };
+type Params = {
+  id: string;
+  q?: string;
+  aboutKind?: AboutKind;
+  aboutId?: string;
+  aboutTitle?: string;
+  fromNote?: string;
+  // The cards review's card sheet showed and ticked (JSON), which the opening question `q` is about.
+  pick?: string;
+};
 
 export default function ChatScreen() {
   const theme = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<Params>();
-  const { conversation, messages, conversationLoaded } = useChat(params.id);
+  const { conversation, messages, loaded, conversationLoaded } = useChat(params.id);
   const available = useAskAvailable();
   const network = Network.useNetworkState();
   const online = network.isConnected !== false && network.isInternetReachable !== false;
@@ -55,13 +65,18 @@ export default function ChatScreen() {
   // Stable, so a re-render (a pull landing) doesn't restart the toast's timer.
   const hideToast = useCallback(() => setToast(null), []);
 
-  // A question typed on the Ask tab is sent once, when the screen opens.
+  // A question typed on the Ask tab, or in review's card sheet, is sent once, when the screen opens. One from the card
+  // sheet may go into a chat that already has messages (the chat its cards came from).
   const sentFirst = useRef(false);
+  const pick = useMemo(() => pickParam(params.pick), [params.pick]);
   useEffect(() => {
-    if (sentFirst.current || !params.q || messages.length > 0) return;
+    if (sentFirst.current || !params.q) return;
+    if (messages.length > 0 && !pick) return;
+    // Wait for the chat's messages, so a question into an existing chat lands after them.
+    if (pick && !loaded) return;
     sentFirst.current = true;
-    send(params.q, false);
-  }, [params.q, messages.length, send]);
+    send(params.q, false, pick);
+  }, [params.q, messages.length, pick, loaded, send]);
 
   // The opening screen passes the title along; reopening a chat later derives it from the item the chat is about.
   const aboutTitle = useMemo(

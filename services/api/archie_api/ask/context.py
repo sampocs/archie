@@ -50,6 +50,8 @@ _CARD_CHANGES_STATUS_NOTES: dict[models.CardChangesStatus, str] = {
 _CITED_ITEM_KEYS = (("source", "source_id"), ("topic_primer", "topic_primer_id"), ("take", "take_id"))
 # A question's `segments` hold at most one segment, under this key: the Keep ticks it was sent with.
 CARD_SET_CHOICE_KEY = "card_set_choice"
+# The cards ticked in review's "All N cards" sheet, which a question asked from there carries in its own segment.
+CARD_PICK_KEY = "card_pick"
 # Marks a failed answer that wrote no text (but proposed something) so its turn isn't empty: the API rejects one.
 CUT_OFF_ANSWER = "(This answer was cut off.)"
 # Stands in for a complete answer that wrote no text (it only proposed something): the API rejects an empty turn.
@@ -90,6 +92,20 @@ class CardSetChoice:
         """The question's stored `segments`; the phone reads `kept` and `card_count` for its "Kept 3 of 5" line."""
         choice = {"proposal_id": str(self.proposal_id), "kept": list(self.kept), "card_count": self.card_count}
         return [{CARD_SET_CHOICE_KEY: choice}]
+
+
+@dataclass(frozen=True)
+class CardPick:
+    """The cards a question asked from review's card sheet was about: every card the sheet showed, in its order, and
+    the ones the owner ticked to change."""
+
+    shown: tuple[uuid.UUID, ...]
+    picked: tuple[uuid.UUID, ...]
+
+    def to_segments(self) -> list[dict[str, Any]]:
+        """The question's stored segment; the phone lists `shown`, ticking each `picked` card, above the question."""
+        pick = {"shown": [str(card_id) for card_id in self.shown], "picked": [str(card_id) for card_id in self.picked]}
+        return [{CARD_PICK_KEY: pick}]
 
 
 def owner_zone(name: str | None) -> datetime.tzinfo:
@@ -135,6 +151,12 @@ def history(db: orm.Session, *, conversation_id: uuid.UUID) -> History:
         .order_by(models.CardChangeProposal.created_at)
     ).all()
     card_sets_by_id = {card_set.id: card_set for card_set in card_sets}
+    pick_card_ids = {card_id for row in stored for card_id in _stored_pick_ids(row)}
+    cards_by_id = (
+        {card.id: card for card in db.scalars(sqlalchemy.select(models.Card).where(models.Card.id.in_(pick_card_ids)))}
+        if pick_card_ids
+        else {}
+    )
     proposal_notes: dict[uuid.UUID, list[str]] = {}
     for proposal in proposals:
         proposal_notes.setdefault(proposal.message_id, []).append(proposal_note(proposal))
@@ -147,7 +169,7 @@ def history(db: orm.Session, *, conversation_id: uuid.UUID) -> History:
         [
             HistoryMessage(
                 role=models.MessageRole(row.role),
-                text=_stored_question(row, card_sets_by_id=card_sets_by_id),
+                text=_stored_question(row, card_sets_by_id=card_sets_by_id, cards_by_id=cards_by_id),
                 status=models.MessageStatus(row.status),
                 notes=(*citation_notes(row.segments), *proposal_notes.get(row.id, [])),
                 proposed=row.id in proposal_notes,
@@ -241,10 +263,13 @@ def card_set_note(card_set: models.CardSetProposal) -> str:
     return "\n".join([note, *cheat_sheet, *cards])
 
 
-def question_content(text: str, *, choice_line: str | None, notes: Sequence[str] = ()) -> str:
+def question_content(
+    text: str, *, choice_line: str | None, pick_lines: str | None = None, notes: Sequence[str] = ()
+) -> str:
     """A question as the model reads it: the app's record of the answer before it (`notes`), the line about the owner's
-    Keep ticks, if any, then the owner's words."""
-    return _with_app_record(f"{choice_line}\n\n{text}" if choice_line else text, notes=notes)
+    Keep ticks and the cards they picked in review, if any, then the owner's words."""
+    lead = [line for line in (choice_line, pick_lines) if line]
+    return _with_app_record("\n\n".join([*lead, text]), notes=notes)
 
 
 def choice_line(*, kept: Sequence[int], card_set: models.CardSetProposal) -> str:
@@ -264,6 +289,42 @@ def choice_line(*, kept: Sequence[int], card_set: models.CardSetProposal) -> str
         cards_word = "card" if len(kept_numbers) == 1 else "cards"
         kept_part = f"{cards_word} {_spoken_list([str(number) for number in kept_numbers])}"
     return f"The owner kept {kept_part} of the proposed set and dropped {_spoken_list(dropped)}."
+
+
+def pick_lines(*, pick: CardPick, cards_by_id: dict[uuid.UUID, models.Card]) -> str:
+    """What the model reads before a question asked from review's card sheet: the cards the owner ticked to change and
+    the ones they left, each with its id and question, so it can propose changes without searching for them."""
+    picked = [cards_by_id[card_id] for card_id in pick.picked if card_id in cards_by_id]
+    left = [cards_by_id[card_id] for card_id in pick.shown if card_id in cards_by_id and card_id not in pick.picked]
+    item = _card_item_tag(picked[0]) if picked else None
+    on_item = f" (all on {item})" if item else ""
+    lines = [f"The owner asked this from review, with these cards ticked to change{on_item}:"]
+    lines += [_pick_line(card) for card in picked]
+    if left:
+        lines.append("The item's other cards, left unticked (change them only if the owner asks):")
+        lines += [_pick_line(card) for card in left]
+    return "\n".join(lines)
+
+
+def _pick_line(card: models.Card) -> str:
+    gone = " (since removed)" if card.deleted_at is not None else ""
+    return f"- card id {card.id}{gone}: {card.question}"
+
+
+def stored_pick(segments: list[dict[str, Any]] | None) -> CardPick | None:
+    """The cards stored on a question asked from review's card sheet, or None."""
+    pick = next((segment[CARD_PICK_KEY] for segment in segments or [] if CARD_PICK_KEY in segment), None)
+    if pick is None:
+        return None
+    return CardPick(
+        shown=tuple(uuid.UUID(card_id) for card_id in pick["shown"]),
+        picked=tuple(uuid.UUID(card_id) for card_id in pick["picked"]),
+    )
+
+
+def _stored_pick_ids(row: models.Message) -> tuple[uuid.UUID, ...]:
+    pick = stored_pick(row.segments) if row.role == models.MessageRole.USER else None
+    return pick.shown if pick is not None else ()
 
 
 def stored_choice(segments: list[dict[str, Any]] | None) -> CardSetChoice | None:
@@ -426,13 +487,25 @@ def _source_text(db: orm.Session, *, source_id: uuid.UUID) -> str:
     return "\n".join(lines)
 
 
-def _stored_question(row: models.Message, *, card_sets_by_id: dict[uuid.UUID, models.CardSetProposal]) -> str:
-    """A question's text as its turn read it (with its Keep-ticks line); any other message's text as stored."""
-    choice = stored_choice(row.segments) if row.role == models.MessageRole.USER else None
-    card_set = card_sets_by_id.get(choice.proposal_id) if choice is not None else None
-    if choice is None or card_set is None:
+def _stored_question(
+    row: models.Message,
+    *,
+    card_sets_by_id: dict[uuid.UUID, models.CardSetProposal],
+    cards_by_id: dict[uuid.UUID, models.Card],
+) -> str:
+    """A question's text as its turn read it (with its Keep-ticks and picked-cards lines); any other message's text as
+    stored."""
+    if row.role != models.MessageRole.USER:
         return row.text
-    return question_content(row.text, choice_line=choice_line(kept=choice.kept, card_set=card_set))
+
+    choice = stored_choice(row.segments)
+    card_set = card_sets_by_id.get(choice.proposal_id) if choice is not None else None
+    line = choice_line(kept=choice.kept, card_set=card_set) if choice is not None and card_set is not None else None
+    pick = stored_pick(row.segments)
+    picked = pick_lines(pick=pick, cards_by_id=cards_by_id) if pick is not None else None
+    if line is None and picked is None:
+        return row.text
+    return question_content(row.text, choice_line=line, pick_lines=picked)
 
 
 def _answer_content(answer: HistoryMessage) -> str:

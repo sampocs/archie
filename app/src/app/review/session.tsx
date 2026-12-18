@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import type { CardPick } from "@/ask/cardPick";
 import { openChat } from "@/ask/openChat";
 import { useSession } from "@/auth/session";
 import { dropCard } from "@/db/actions";
@@ -196,13 +197,16 @@ export default function ReviewSessionScreen() {
     );
   }
 
-  function openChatFromSet(): void {
+  // The chat asks `text` as it opens, listing the ticked cards above it: a new chat about the item, or the chat the
+  // cards came from.
+  function askFromSet(text: string, pick: CardPick): void {
     const chat = cardSet?.chat;
     if (!chat) return;
+    const asked = { q: text, pick: JSON.stringify(pick) };
     leaveCardSet(() =>
       chat.kind === "about"
-        ? openChat(router, chat.about)
-        : router.push({ pathname: "/ask/[id]", params: { id: chat.id } }),
+        ? openChat(router, chat.about, asked)
+        : router.push({ pathname: "/ask/[id]", params: { id: chat.id, ...asked } }),
     );
   }
 
@@ -316,7 +320,7 @@ export default function ReviewSessionScreen() {
           onClose={closeCardSet}
           onDismiss={onCardSetDismissed}
           onOpenCard={openCardFromSet}
-          onOpenChat={openChatFromSet}
+          onAsk={askFromSet}
         />
       ) : null}
       {toast ? <Toast message={toast} onHide={hideToast} /> : null}

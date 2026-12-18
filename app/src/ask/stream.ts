@@ -11,6 +11,8 @@ export type AskBody = {
   timezone: string;
   // The open card set's Keep ticks, when some card is unticked; the server ignores ticks that no longer fit the set.
   card_set_choice: { proposal_id: string; kept: number[] } | null;
+  // The cards a question asked from review's card sheet is about; the server ignores ids that aren't the owner's.
+  card_pick: { shown: string[]; picked: string[] } | null;
 };
 
 const EVENT_TYPES = new Set(["delta", "block", "searching", "done", "error", "editing", "edit", "drafting_cards", "cards", "card_changes"]);

@@ -133,9 +133,8 @@ jobs:
       if: steps.plan.outputs.run == 'true' && steps.native.outputs.cache-hit != 'true'
       working-directory: app
       run: |
-        # React Native's own ccache switch (USE_CCACHE at pod install) stored nothing here: its wrapper reads the cache
-        # settings from the environment, which Xcode doesn't pass on to compiles. These wrappers carry their settings
-        # themselves, and CC and CXX on the command line override every target.
+        # React Native's own ccache switch (USE_CCACHE at pod install) stored nothing on this runner, so these wrappers
+        # carry their ccache config themselves, and CC and CXX on the command line override every target.
         brew install ccache
         export CCACHE_CONFIGPATH="$RUNNER_TEMP/ccache.conf"
         cat > "$CCACHE_CONFIGPATH" <<CONF

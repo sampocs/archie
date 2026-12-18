@@ -73,6 +73,7 @@ _GMAIL_FORWARDING_SUBJECT = "Forwarding Confirmation"
 # The `vf-` link confirms; the `uf-` link next to it cancels and is never taken.
 _GMAIL_CONFIRM_URL = re.compile(r"https://mail-settings\.google\.com/mail/vf-[^\s<>\"]+")
 _HTTPS_PREFIX = "https://"
+_HTTP_PREFIX = "http://"
 _ANCHOR_TAG = "a"
 _HREF_ATTRIBUTE = "href"
 _IMAGE_TAG = "img"
@@ -95,7 +96,7 @@ class ParsedEmail:
     text: str
     # Set when this is a signup confirmation: the https link that confirms it (see `_confirm_url`).
     confirm_url: str | None
-    # Every https `<img src>` of the HTML part, de-duplicated, in document order, capped (see `_image_urls`).
+    # Every http(s) `<img src>` of the HTML part as https, de-duplicated, in document order, capped (see `_image_urls`).
     image_urls: list[str]
 
 
@@ -246,8 +247,8 @@ class _LinkFinder(html.parser.HTMLParser):
 
 
 def _image_urls(html_text: str) -> list[str]:
-    """The https image sources worth loading: stripped, unique, at most `MAX_IMAGE_URL_LENGTH` long, and the first
-    `MAX_IMAGE_URLS` of them."""
+    """The web image sources worth loading, as https: stripped, unique, at most `MAX_IMAGE_URL_LENGTH` long, and the
+    first `MAX_IMAGE_URLS` of them."""
     finder = _ImageFinder()
     finder.feed(html_text)
     finder.close()
@@ -255,7 +256,7 @@ def _image_urls(html_text: str) -> list[str]:
 
 
 class _ImageFinder(html.parser.HTMLParser):
-    """Collects each `<img>`'s https `src` in document order, without repeats, up to `MAX_IMAGE_URLS`."""
+    """Collects each `<img>`'s http(s) `src`, as https, in document order, without repeats, up to `MAX_IMAGE_URLS`."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -265,10 +266,21 @@ class _ImageFinder(html.parser.HTMLParser):
         if tag != _IMAGE_TAG or len(self.urls) >= MAX_IMAGE_URLS:
             return
 
-        source = (dict(attrs).get(_SRC_ATTRIBUTE) or "").strip()
-        # Relative, http, data and cid sources can't be a sender's per-recipient pixel over https, so they are skipped.
+        source = _as_https((dict(attrs).get(_SRC_ATTRIBUTE) or "").strip())
+        # Relative, data and cid sources load nothing from the sender, so they are skipped.
         if source.startswith(_HTTPS_PREFIX) and len(source) <= MAX_IMAGE_URL_LENGTH and source not in self.urls:
             self.urls.append(source)
+
+
+def _as_https(source: str) -> str:
+    """`source` with an `http://` scheme upgraded to https, as browsers upgrade mixed content.
+
+    Some senders' open pixels are plain http (TLDR's, on an Amazon SES tracking domain), and the worker only fetches
+    https. TLDR's tracking host answers the same path over https (checked 2026-12-18); one that doesn't just logs a miss.
+    """
+    if source[: len(_HTTP_PREFIX)].lower() == _HTTP_PREFIX:
+        return _HTTPS_PREFIX + source[len(_HTTP_PREFIX) :]
+    return source
 
 
 def _body_text(message: email.message.Message, *, subtype: str) -> str:

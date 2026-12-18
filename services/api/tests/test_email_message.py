@@ -209,10 +209,10 @@ def _email_with_body(body: str | None) -> bytes:
     return message.as_bytes()
 
 
-def test_image_urls_keep_only_https_sources_unique_and_in_document_order() -> None:
-    """Relative, http, data and cid sources and a repeat are dropped; whitespace around a source is stripped."""
+def test_image_urls_keep_only_web_sources_unique_and_in_document_order() -> None:
+    """Relative, data and cid sources and a repeat are dropped; whitespace around a source is stripped."""
     body = (
-        '<img src="https://a.example/1.gif"><img src="/relative.gif"><img src="http://b.example/2.gif">'
+        '<img src="https://a.example/1.gif"><img src="/relative.gif">'
         '<img src="data:image/gif;base64,R0lGOD"><img src="cid:logo@example"><img alt="no source">'
         '<img src="  https://c.example/3.gif  "><img src="https://a.example/1.gif">'
     )
@@ -220,6 +220,18 @@ def test_image_urls_keep_only_https_sources_unique_and_in_document_order() -> No
     parsed = email_message.parse(_email_with_body(body))
 
     assert parsed.image_urls == ["https://a.example/1.gif", "https://c.example/3.gif"]
+
+
+def test_an_http_image_is_loaded_over_https() -> None:
+    """TLDR's open pixel is an http:// image: it is kept as https, and its https twin is then a repeat."""
+    body = (
+        '<img src="http://tracking.example/CI0/open-pixel">'
+        '<img src="HTTP://b.example/2.gif"><img src="https://b.example/2.gif">'
+    )
+
+    parsed = email_message.parse(_email_with_body(body))
+
+    assert parsed.image_urls == ["https://tracking.example/CI0/open-pixel", "https://b.example/2.gif"]
 
 
 def test_image_urls_are_capped_at_forty_and_a_source_over_2048_characters_is_skipped() -> None:

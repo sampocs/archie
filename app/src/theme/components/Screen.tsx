@@ -1,8 +1,9 @@
-import { ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { ComponentRef, ReactNode, Ref, useContext, useEffect, useRef, useState } from "react";
 import {
   GestureResponderEvent,
   Keyboard,
   KeyboardAvoidingView,
+  LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -34,6 +35,10 @@ type ScreenProps = {
   // Pinned between the header and the scrolling content, e.g. a reading-progress bar.
   subheader?: ReactNode;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  // For a page that scrolls itself (a chat's bar scrolling back to its proposal) and tracks what is in view.
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  onScrollLayout?: (event: LayoutChangeEvent) => void;
+  onContentSizeChange?: (width: number, height: number) => void;
   // Presented as a modal sheet: the sheet already sits below the status bar, so no top safe-area inset.
   sheet?: boolean;
 };
@@ -55,6 +60,9 @@ export function Screen({
   composer,
   subheader,
   onScroll,
+  scrollRef,
+  onScrollLayout,
+  onContentSizeChange,
   sheet,
 }: ScreenProps) {
   const theme = useTheme();
@@ -112,6 +120,9 @@ export function Screen({
       )}
       {subheader}
       <ScrollView
+        ref={scrollRef}
+        onLayout={onScrollLayout}
+        onContentSizeChange={onContentSizeChange}
         onScroll={onScroll}
         scrollEventThrottle={onScroll ? SCROLL_EVENT_THROTTLE_MS : undefined}
         contentContainerStyle={composer ? styles.grow : contentStyle}

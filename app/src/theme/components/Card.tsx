@@ -1,14 +1,16 @@
+import type { ComponentRef, Ref } from "react";
 import { StyleSheet, View, ViewProps } from "react-native";
 
 import { useTheme } from "../useTheme";
 
 // Light: hairline + 2px soft shadow. Dark: no shadow; a 1pt `cardEdge` border carries the edge instead.
-export function Card({ style, ...rest }: ViewProps) {
+export function Card({ style, ref, ...rest }: ViewProps & { ref?: Ref<ComponentRef<typeof View>> }) {
   const theme = useTheme();
   const isLight = theme.scheme === "light";
 
   return (
     <View
+      ref={ref}
       {...rest}
       style={[
         {

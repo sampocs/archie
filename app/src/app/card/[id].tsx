@@ -5,7 +5,9 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { CardChangesBar } from "@/ask/CardChangesBar";
 import { ChatThread, useChatThread } from "@/ask/ChatThread";
+import { ChangesBarContext, useChangesBar } from "@/ask/useChangesBar";
 import { Composer } from "@/ask/Composer";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 import { useCardChat } from "@/ask/useCardChat";
@@ -87,6 +89,7 @@ function CardPage({
   const { messages, loaded: messagesLoaded } = useChat(conversationId);
   const about = useMemo(() => ({ kind: "card" as const, id: cardId }), [cardId]);
   const thread = useChatThread({ conversationId, messages, about });
+  const bar = useChangesBar();
   const available = useAskAvailable();
   const network = Network.useNetworkState();
   const online = network.isConnected !== false && network.isInternetReachable !== false;
@@ -174,26 +177,39 @@ function CardPage({
         title="Card"
         nav={{ title: "Card", backLabel }}
         onBack={router.back}
+        {...bar.screen}
         headerRight={
           <MoreMenu testID="card-more" items={menuItems} />
         }
         footer={
-          available === false ? (
-            <Text testID="ask-unavailable" tone="ink2">
-              Ask isn't available on this account
-            </Text>
-          ) : (
-            <Composer
-              placeholder="Ask to change this card…"
-              disabled={!online}
-              disabledLabel="Ask needs a connection"
-              sendDisabled={(thread.pending !== null && !thread.pending.live.failed) || thread.unanswered === "waiting"}
-              onSend={(text) => send(text, false)}
-            />
-          )
+          <View style={{ gap: theme.spacing.sm }}>
+            {thread.openChanges && bar.offScreen ? (
+              <CardChangesBar
+                changes={thread.openChanges}
+                kept={thread.changeTicksFor({ id: thread.openChanges.id, cards: thread.openChanges.changes })}
+                online={online}
+                onView={bar.scrollToProposal}
+                onToast={setToast}
+                onApplied={backAfterCardChanges}
+              />
+            ) : null}
+            {available === false ? (
+              <Text testID="ask-unavailable" tone="ink2">
+                Ask isn't available on this account
+              </Text>
+            ) : (
+              <Composer
+                placeholder="Ask to change this card…"
+                disabled={!online}
+                disabledLabel="Ask needs a connection"
+                sendDisabled={(thread.pending !== null && !thread.pending.live.failed) || thread.unanswered === "waiting"}
+                onSend={(text) => send(text, false)}
+              />
+            )}
+          </View>
         }
       >
-        <View testID="card-page" style={{ gap: theme.spacing.lg }}>
+        <View ref={bar.rootRef} onLayout={bar.onRootLayout} testID="card-page" style={{ gap: theme.spacing.lg }}>
           <Pressable
             testID="card-page-card"
             accessibilityRole={hasChat ? "button" : undefined}
@@ -211,12 +227,14 @@ function CardPage({
               onRemove={remove}
             />
           )}
-          <ChatThread
-            thread={{ ...thread, send }}
-            online={online}
-            onToast={setToast}
-            onCardChangesApplied={backAfterCardChanges}
-          />
+          <ChangesBarContext.Provider value={bar.register}>
+            <ChatThread
+              thread={{ ...thread, send }}
+              online={online}
+              onToast={setToast}
+              onCardChangesApplied={backAfterCardChanges}
+            />
+          </ChangesBarContext.Provider>
         </View>
       </Screen>
       <VersionsSheet

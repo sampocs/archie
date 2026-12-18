@@ -198,6 +198,8 @@ class SeedCardChangesRequest(pydantic.BaseModel):
     card_id: uuid.UUID
     description: str
     changes: list[dict[str, Any]]
+    # The answer's text above the proposal (the description when omitted); a long one lets a flow scroll past it.
+    answer: str | None = None
 
 
 @router.post("/card-changes")
@@ -230,8 +232,9 @@ def seed_card_changes(
     db.add(conversation)
     db.flush()
     _seed_message(db, user=user, conversation=conversation, role=models.MessageRole.USER, text=SPLIT_CARD_MESSAGE)
+    answer_text = request.answer if request.answer is not None else proposal.description
     answer = _seed_message(
-        db, user=user, conversation=conversation, role=models.MessageRole.ASSISTANT, text=proposal.description
+        db, user=user, conversation=conversation, role=models.MessageRole.ASSISTANT, text=answer_text
     )
     row = card_change_tools.add_proposal(
         db, user_id=user.id, conversation_id=conversation.id, message_id=answer.id, proposal=proposal

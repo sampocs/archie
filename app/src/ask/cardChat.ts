@@ -18,6 +18,3 @@ export function latestCardChat(conversations: ConversationRow[], cardId: string)
 export function isFallbackIdTaken(conversations: ConversationRow[], cardId: string, fallbackId: string): boolean {
   return conversations.some((conversation) => conversation.aboutCardId === cardId && conversation.id === fallbackId);
 }
-
-/** What an empty card chat offers to send with one tap: the asks that make card changes on the card's item. */
-export const CARD_CHAT_SUGGESTIONS = ["Split into two cards", "Add a related card"] as const;

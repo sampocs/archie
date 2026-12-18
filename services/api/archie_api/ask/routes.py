@@ -3,8 +3,9 @@
 The first question creates the chat (titled after the question, cut to 60 characters, until `name_chat` names it;
 `about` ties it to an item).
 A question sent while a card set is open with some cards unticked carries those Keep ticks (`card_set_choice`): they
-are stored on the question and the model reads them as a line before it. The question is stored before the stream
-starts. Only whitelisted users may ask: answers spend the owner's keys.
+are stored on the question and the model reads them as a line before it. A question asked from review's card sheet
+carries the cards it showed and the ones ticked to change (`card_pick`), stored and read the same way. The question
+is stored before the stream starts. Only whitelisted users may ask: answers spend the owner's keys.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 import datetime
 import uuid
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 import fastapi
 import fastapi.responses
@@ -28,6 +29,7 @@ from archie_api.sync import conversation_actions
 
 MAX_QUESTION_LENGTH = 4000
 MAX_TIMEZONE_LENGTH = 64
+MAX_PICK_CARDS = 100
 
 router = fastapi.APIRouter(prefix="/ask", tags=["ask"])
 
@@ -46,6 +48,13 @@ class CardSetChoiceIn(pydantic.BaseModel):
     kept: list[pydantic.StrictInt] = pydantic.Field(max_length=100)
 
 
+class CardPickIn(pydantic.BaseModel):
+    """The cards review's card sheet showed (in its order) and the ones the owner ticked to change."""
+
+    shown: list[uuid.UUID] = pydantic.Field(max_length=MAX_PICK_CARDS)
+    picked: list[uuid.UUID] = pydantic.Field(max_length=MAX_PICK_CARDS)
+
+
 class AskRequest(pydantic.BaseModel):
     """A question; the phone makes its id so the question it shows is the one the server stores."""
 
@@ -56,6 +65,7 @@ class AskRequest(pydantic.BaseModel):
     # The phone's IANA zone (e.g. "America/New_York"); unknown or missing means UTC.
     timezone: str | None = pydantic.Field(default=None, max_length=MAX_TIMEZONE_LENGTH)
     card_set_choice: CardSetChoiceIn | None = None
+    card_pick: CardPickIn | None = None
 
 
 @router.post("/conversations/{conversation_id}/messages")
@@ -80,9 +90,13 @@ def ask(
         raise fastapi.HTTPException(status_code=409, detail="message id already used")
     conversation = _conversation(db, user=user, conversation_id=conversation_id, question=question, about=body.about)
     choice = _card_set_choice(db, conversation=conversation, choice=body.card_set_choice)
+    pick = _card_pick(db, user=user, pick=body.card_pick)
     earlier = context.history(db, conversation_id=conversation.id)
     turn_text = context.question_content(
-        question, choice_line=choice.line if choice else None, notes=earlier.trailing_notes
+        question,
+        choice_line=choice.line if choice else None,
+        pick_lines=pick.lines if pick else None,
+        notes=earlier.trailing_notes,
     )
     day_zone = context.owner_zone(body.timezone)
     request = answer.AnswerRequest(
@@ -111,7 +125,7 @@ def ask(
             conversation_id=conversation.id,
             role=models.MessageRole.USER.value,
             text=question,
-            segments=choice.stored.to_segments() if choice else None,
+            segments=_segments(choice=choice, pick=pick),
             web_search=body.web_search,
             status=models.MessageStatus.COMPLETE.value,
             change_seq=changes.next_change_seq(),
@@ -164,6 +178,40 @@ def _card_set_choice(
 
     stored = context.CardSetChoice(proposal_id=card_set.id, kept=tuple(kept), card_count=card_count)
     return _Choice(stored=stored, line=context.choice_line(kept=kept, card_set=card_set))
+
+
+@dataclass(frozen=True)
+class _Pick:
+    """Picked cards that apply: what the question stores, and the lines the model reads before it."""
+
+    stored: context.CardPick
+    lines: str
+
+
+def _card_pick(db: orm.Session, *, user: models.User, pick: CardPickIn | None) -> _Pick | None:
+    """The picked cards, if every shown card is named once and is the owner's, and at least one shown card is ticked.
+
+    As with Keep ticks, anything else is ignored rather than refused, so the question still goes.
+    """
+    if pick is None or not pick.picked:
+        return None
+    shown = tuple(dict.fromkeys(pick.shown))
+    picked = set(pick.picked)
+    if len(shown) != len(pick.shown) or len(picked) != len(pick.picked) or not picked <= set(shown):
+        return None
+    cards = db.scalars(sqlalchemy.select(models.Card).where(models.Card.id.in_(shown))).all()
+    cards_by_id = {card.id: card for card in cards if card.user_id == user.id}
+    if len(cards_by_id) != len(shown):
+        return None
+
+    stored = context.CardPick(shown=shown, picked=tuple(card_id for card_id in shown if card_id in picked))
+    return _Pick(stored=stored, lines=context.pick_lines(pick=stored, cards_by_id=cards_by_id))
+
+
+def _segments(*, choice: _Choice | None, pick: _Pick | None) -> list[dict[str, Any]] | None:
+    """A question's stored segments: its Keep ticks and its picked cards, each one segment; None with neither."""
+    segments = [*(choice.stored.to_segments() if choice else []), *(pick.stored.to_segments() if pick else [])]
+    return segments or None
 
 
 def _conversation(

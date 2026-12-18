@@ -31,6 +31,9 @@ export function opensByGoingBack(fromNote: string | undefined, itemId: string): 
 /** What "Make cards" under an answer sends: the same as typing it, so Ask makes the set with the whole chat in view. */
 export const MAKE_CARDS_MESSAGE = "Make cards";
 
+/** What "Update cards" sends while a set is open: Ask brings that set up to date with the chat since it was proposed. */
+export const UPDATE_CARDS_MESSAGE = "Update cards";
+
 const STATUSES = new Set<string>(["proposed", "saved", "replaced", "discarded"]);
 
 /** A stored card set for the chat; a row of an unknown status (a newer server) reads as null. */

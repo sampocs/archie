@@ -22,7 +22,7 @@ export function openChat(
       aboutId: about.id,
       aboutTitle: about.title,
       ...(fromNote ? { fromNote: about.id } : {}),
-      ...(question ? { q: question, web: "0" } : {}),
+      ...(question ? { q: question } : {}),
     },
   });
 }

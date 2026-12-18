@@ -23,7 +23,7 @@ from archie_shared.domains import Domain
 
 from archie_worker import keys, prompts
 
-MAX_OUTPUT_TOKENS = 400
+MAX_OUTPUT_TOKENS = 2000
 
 
 @dataclass(frozen=True)

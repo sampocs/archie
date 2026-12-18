@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { importClaudeChat } from "@/ask/api";
 import { ClaudeChatReader, type ReadFailure } from "@/ask/ClaudeChatReader";
+import { ClaudeImportIllustration } from "@/ask/ClaudeImportHero";
 import type { ImportedChat } from "@/ask/claudeShare";
 import { ThinkingRow } from "@/ask/ThinkingRow";
 import { useChat } from "@/ask/useChats";
@@ -94,6 +95,10 @@ export default function ImportClaudeChatScreen() {
           onFailure={(failure) => setPhase({ name: "failed", message: FAILURE_MESSAGES[failure] })}
         />
       ) : null}
+
+      <View style={{ paddingVertical: theme.spacing.lg }}>
+        <ClaudeImportIllustration />
+      </View>
 
       {!share ? (
         <Text testID="import-failed" variant="secondary" tone="ink2">

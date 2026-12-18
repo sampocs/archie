@@ -80,6 +80,7 @@ RUNNERS: dict[str, Runner] = {
     "review_browse": Runner(target="maestro-chat-cards", paid=False),
     "chat_cards_update": Runner(target="maestro-chat-cards", paid=False),
     "card_changes": Runner(target="maestro-card-changes", paid=False),
+    "claude_import": Runner(target="maestro-claude-import", paid=False),
     "problems": Runner(target="maestro-problems", paid=False),
     "offline_1_login": Runner(target="maestro-offline", paid=False),
     "offline_2_add": Runner(target="maestro-offline", paid=False),
@@ -98,7 +99,7 @@ CORE_FLOWS = ("add_link", "library_queue", "sign_out")
 # App areas (`app/src/<area>/` and `app/src/app/<route>`) and the flows that exercise them.
 AREA_FLOWS: dict[str, tuple[str, ...]] = {
     "account": ("sign_out", "sender_allowlist"),
-    "ask": ("ask", "edit", "chat_cards", "card_changes", "notes"),
+    "ask": ("ask", "edit", "chat_cards", "card_changes", "notes", "claude_import"),
     "auth": ("sign_out", "topic_picker"),
     "books": ("books",),
     "brief": ("brief",),
@@ -115,7 +116,7 @@ AREA_FLOWS: dict[str, tuple[str, ...]] = {
     "problems": ("problems",),
     "review": ("review", "chat_cards"),
     "settings": ("sign_out", "sender_allowlist"),
-    "share": ("share_sheet", "add_link"),
+    "share": ("share_sheet", "add_link", "claude_import"),
     "sign-in": ("sign_out",),
     "source": ("source_page", "finish_item"),
     "summary": ("source_page",),
@@ -125,7 +126,7 @@ AREA_FLOWS: dict[str, tuple[str, ...]] = {
     "topic": ("topics",),
     "topic-picker": ("topic_picker",),
     "topics": ("topics", "topic_picker"),
-    "add": ("add_link", "collections", "takes", "books"),
+    "add": ("add_link", "collections", "takes", "books", "claude_import"),
     # Pure logic with its own jest coverage and no screen of its own.
     "widget": (),
 }

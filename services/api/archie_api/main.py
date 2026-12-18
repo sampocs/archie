@@ -14,6 +14,7 @@ from archie_shared import config, logging
 from archie_api import deps, test_routes
 from archie_api.ask import card_change_routes as ask_card_change_routes
 from archie_api.ask import card_routes as ask_card_routes
+from archie_api.ask import import_routes as ask_import_routes
 from archie_api.ask import routes as ask_routes
 from archie_api.auth import routes as auth_routes
 from archie_api.books import routes as books_routes
@@ -55,6 +56,7 @@ def create_app() -> fastapi.FastAPI:
     app.include_router(ask_card_routes.router)
     app.include_router(ask_card_change_routes.router)
     app.include_router(ask_routes.router)
+    app.include_router(ask_import_routes.router)
     app.include_router(edits_routes.router)
 
     if _test_routes_enabled():

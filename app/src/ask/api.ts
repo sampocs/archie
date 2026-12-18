@@ -5,6 +5,7 @@ import type { PulledCardChangeProposal, PulledCardSetProposal } from "@/sync/eng
 
 import { cardChangesValues } from "./cardChanges";
 import { cardSetValues } from "./cardSets";
+import type { ImportedChat } from "./claudeShare";
 
 /**
  * Saves a proposed card set with the cards the owner kept (indices into its cards), into the chat's Library item. The
@@ -85,4 +86,20 @@ function storeCardChanges(body: unknown): PulledCardChangeProposal {
     .onConflictDoUpdate({ target: schema.cardChangeProposals.id, set: values })
     .run();
   return row;
+}
+
+/**
+ * Saves a chat read from a Claude share link as an Ask chat under `conversationId`; it reaches the phone with the next
+ * pull, like any chat.
+ */
+export async function importClaudeChat(input: {
+  conversationId: string;
+  chat: ImportedChat;
+  sessionKey: string;
+}): Promise<void> {
+  await apiFetch("/ask/imports", {
+    method: "POST",
+    sessionKey: input.sessionKey,
+    body: { conversation_id: input.conversationId, title: input.chat.title, messages: input.chat.messages },
+  });
 }

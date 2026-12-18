@@ -96,7 +96,8 @@ export default function ImportClaudeChatScreen() {
         />
       ) : null}
 
-      <View style={{ paddingVertical: theme.spacing.lg }}>
+      {/* Pushed down toward the middle: the screen holds only this and one line under it. */}
+      <View style={{ paddingTop: theme.spacing.xl * 2, paddingBottom: theme.spacing.lg }}>
         <ClaudeImportIllustration />
       </View>
 

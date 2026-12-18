@@ -56,7 +56,8 @@ export function ClaudeChatReader({ shareId, onChat, onFailure }: Props) {
   }
 
   return (
-    <View style={{ width: 0, height: 0, overflow: "hidden" }} pointerEvents="none">
+    // Out of the layout flow, so the screen's gaps don't count it and nothing moves when it goes.
+    <View style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }} pointerEvents="none">
       <WebView
         source={{ uri: claudeSharePageUrl(shareId) }}
         injectedJavaScript={readScript(shareId)}

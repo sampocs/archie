@@ -85,21 +85,20 @@ export function ClaudeImportIllustration() {
         </Text>
       </View>
 
-      {/* A small stack of cards: one tinted card tilted behind the front one. */}
-      <View style={{ width: "78%", marginTop: theme.spacing.sm }}>
+      {/* A small stack of cards: a narrower tinted card peeking out above the front one. */}
+      <View style={{ width: "78%", marginTop: theme.spacing.md }}>
         <View
           style={[
             card,
             {
               position: "absolute",
-              top: -6,
-              left: 10,
-              right: -10,
-              bottom: 6,
+              top: -8,
+              left: 14,
+              right: 14,
+              bottom: 8,
               backgroundColor: `${ai}${TINT}`,
               borderColor: `${ai}${RING}`,
               shadowOpacity: 0,
-              transform: [{ rotate: "3deg" }],
             },
           ]}
         />

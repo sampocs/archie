@@ -345,7 +345,13 @@ def test_an_allowed_sender_with_images_queues_one_single_attempt_load_images_job
 
     [source] = _source_rows(live_stack)
     [job] = _load_images_jobs(live_stack)
-    assert job.payload == {"urls": ["https://pixel.example/open/abc123.gif", "https://cdn.example/hero.png"]}
+    assert job.payload == {
+        "urls": [
+            "https://pixel.example/open/abc123.gif",
+            "https://cdn.example/hero.png",
+            "https://insecure.example/x.gif",
+        ]
+    }
     assert (job.max_attempts, job.user_id) == (1, source.user_id)
     kinds = sorted(row.kind for row in _query(live_stack, sqlalchemy.select(models.Job)))
     assert kinds == ["fetch_content", "load_images"]
@@ -563,7 +569,7 @@ def _newsletter_with_images(
     sender: str = "writer@example.com",
     extra_html: str = "",
 ) -> bytes:
-    """An HTML newsletter holding two https images, a repeat and an http one, plus any `extra_html`."""
+    """An HTML newsletter holding two https images, a repeat and an http one (kept as https), plus `extra_html`."""
     message = email.message.EmailMessage()
     message["From"] = f"Writer Name <{sender}>"
     message["Subject"] = subject

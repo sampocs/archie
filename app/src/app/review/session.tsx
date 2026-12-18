@@ -3,7 +3,7 @@ import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import * as Network from "expo-network";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { openChat } from "@/ask/openChat";
@@ -15,7 +15,9 @@ import * as schema from "@/db/schema";
 import { cardSetOf } from "@/review/cardSet";
 import type { ReviewData } from "@/review/eligibility";
 import { scheduleReminders } from "@/review/reminderScheduler";
-import { buildSession } from "@/review/session";
+import { stillWrong, turnedCorrect } from "@/review/goOver";
+import { buildSession, type SessionCard } from "@/review/session";
+import { AllCorrectView } from "@/review/session/AllCorrectView";
 import { AnswerBox } from "@/review/session/AnswerBox";
 import { CardSetSheet } from "@/review/session/CardSetSheet";
 import { DoneView } from "@/review/session/DoneView";
@@ -27,6 +29,7 @@ import { gradedCount, tallyOf, type TallyEntry } from "@/review/tally";
 import type { CardRow, ReviewGrade } from "@/review/types";
 import { useGrader } from "@/review/useGrader";
 import { useRecorder } from "@/review/useRecorder";
+import { nextReview } from "@/review/summary";
 import { readReviewData, useReviewData } from "@/review/useReviewData";
 import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
@@ -54,14 +57,20 @@ export default function ReviewSessionScreen() {
   // time, and a list built from a half-loaded snapshot (cards without their sources) would come out empty.
   const [startedAt] = useState(() => new Date());
   const [dailyLimit] = useState(() => getReviewSettings(db).dailyLimit);
-  const [session] = useState(() =>
+  // The run's passes: the session itself, then each "Go over these" pass of the cards still missed or partly. Every
+  // pass is a subset of the first, so the live query over the first's cards covers them all.
+  const [passes, setPasses] = useState<SessionCard[][]>(() => [
     buildSession(readReviewData(db), sessionModeOf(params.mode), params.id ?? null, startedAt, dailyLimit),
-  );
+  ]);
+  const [passStartedAt, setPassStartedAt] = useState(startedAt);
+  const [passEntriesFrom, setPassEntriesFrom] = useState(0);
+  const session = passes[passes.length - 1];
   const ids = useMemo(() => session.map(({ card }) => card.id), [session]);
+  const runIds = useMemo(() => passes[0].map(({ card }) => card.id), [passes]);
 
   // Each card's live row (deleted ones included), so a care rewrite shows and a card deleted meanwhile is skipped.
   const { data: liveRows, updatedAt } = useLiveQuery(
-    db.select().from(schema.cards).where(inArray(schema.cards.id, ids)),
+    db.select().from(schema.cards).where(inArray(schema.cards.id, runIds)),
   );
   const liveById = useMemo(() => new Map(liveRows.map((row) => [row.id, row])), [liveRows]);
   const isLive = useCallback(
@@ -80,10 +89,24 @@ export default function ReviewSessionScreen() {
   const hideToast = useCallback(() => setToast(null), []);
   const tally = useMemo(() => tallyOf(entries), [entries]);
   const done = ids.length > 0 && index >= ids.length;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+
+  // Done's "Worth another look": every card whose latest grade in the run is missed or partly, as its live row.
+  const worth = useMemo(
+    () =>
+      stillWrong(entries, runIds).flatMap((entry) => {
+        const row = liveById.get(entry.cardId) ?? passes[0].find(({ card }) => card.id === entry.cardId)?.card;
+        return row && row.deletedAt === null ? [{ ...entry, card: row }] : [];
+      }),
+    [entries, runIds, liveById, passes],
+  );
+  const finishedPass =
+    passes.length > 1 ? { wentOver: ids.length, turned: turnedCorrect(ids, entries), startedAt: passStartedAt } : null;
 
   const current = session[index];
   const currentId = current?.card.id;
-  const handled = entries.some((entry) => entry.cardId === currentId);
+  // Only this pass's entries count: in a go-over pass every card already has one from an earlier pass.
+  const handled = entries.slice(passEntriesFrom).some((entry) => entry.cardId === currentId);
   // A row deleted mid-review still renders from the session's copy, so a graded card doesn't vanish under the user.
   const live = currentId ? liveById.get(currentId) : undefined;
   const card = live && live.deletedAt === null ? live : current?.card;
@@ -130,6 +153,17 @@ export default function ReviewSessionScreen() {
   const onGraded = useCallback((cardId: string, grade: ReviewGrade) => {
     setEntries((previous) => [...previous, { cardId, outcome: grade }]);
   }, []);
+
+  // Another pass over the cards still missed or partly, in the same review UI. They aren't due, so like Review ahead
+  // each is recorded with wasDue false: a correct leaves its schedule alone, a miss can only bring it sooner.
+  function goOver(): void {
+    haptic("light");
+    setPasses((previous) => [...previous, worth.map(({ card }) => ({ card, wasDue: false }))]);
+    setPassStartedAt(new Date());
+    setPassEntriesFrom(entries.length);
+    setIndex(0);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }
 
   function next(): void {
     haptic("light");
@@ -229,6 +263,7 @@ export default function ReviewSessionScreen() {
       </View>
       {/* Keeps the answer box above the keyboard as it grows. */}
       <ScrollView
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={{
@@ -240,8 +275,20 @@ export default function ReviewSessionScreen() {
       >
         {ids.length === 0 ? (
           <Empty onBack={router.back} />
+        ) : done && finishedPass !== null && worth.length === 0 ? (
+          <AllCorrectView tally={tally} passes={passes.length} next={nextReview(data, new Date())} now={new Date()} />
         ) : done ? (
-          <DoneView tally={tally} startedAt={startedAt} data={data} dailyLimit={dailyLimit} />
+          <DoneView
+            // A fresh Done per pass, so its finish time is the pass's own.
+            key={passes.length}
+            tally={tally}
+            startedAt={startedAt}
+            data={data}
+            dailyLimit={dailyLimit}
+            worth={worth}
+            pass={finishedPass}
+            onGoOver={goOver}
+          />
         ) : card && current ? (
           <CardStep
             key={card.id}

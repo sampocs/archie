@@ -73,8 +73,10 @@ appId: com.sampocs.archie
           optional: true
 - assertVisible:
     id: "review-done"
+# The tally line counts the dropped cards.
 - assertVisible:
-    id: "tally-dropped"
+    id: "done-tally-line"
+    text: ".*dropped.*"
 - tapOn:
     id: "done-back-today"
 - assertNotVisible:

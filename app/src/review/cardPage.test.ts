@@ -45,7 +45,7 @@ describe("cardPills", () => {
       ],
     });
 
-    expect(labels(cardPills(card, data, NOW))).toEqual(["Due Mon", "Reviewed 1×", "Last: Got it"]);
+    expect(labels(cardPills(card, data, NOW))).toEqual(["Due Mon", "Reviewed 1×", "Last: Correct"]);
   });
 
   it("a card of an unfinished source says After you finish", () => {

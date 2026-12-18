@@ -176,6 +176,10 @@ export function doneSummaryLine(
   now: Date,
 ): string {
   const done = `${cardsWord(graded)} in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
-  if (next === null) return done;
-  return `${done} Next review ${dayWord(next.at, now)}: ${cardsWord(next.count)}.`;
+  return next === null ? done : `${done} ${nextReviewSentence(next, now)}`;
+}
+
+/** "Next review tomorrow: 5 cards." */
+export function nextReviewSentence(next: { at: Date; count: number }, now: Date): string {
+  return `Next review ${dayWord(next.at, now)}: ${cardsWord(next.count)}.`;
 }

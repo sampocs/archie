@@ -5,7 +5,7 @@ export type TallyEntry = { cardId: string; outcome: ReviewGrade | "dropped" };
 
 const TALLY_KEY = { got_it: "gotIt", partly: "partly", missed: "missed", dropped: "dropped" } as const;
 
-/** Counts each card's last outcome, so "I actually knew it" moves a Partly or Missed to Got it. */
+/** Counts each card's last outcome, so "I actually knew it" moves a Partly or Missed to Correct. */
 export function tallyOf(entries: TallyEntry[]): Tally {
   const lastByCard = new Map(entries.map((entry) => [entry.cardId, entry.outcome]));
   const tally: Tally = { gotIt: 0, partly: 0, missed: 0, dropped: 0 };

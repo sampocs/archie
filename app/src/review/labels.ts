@@ -8,7 +8,7 @@ export const KIND_LABELS: Record<string, string> = {
   take: "Take",
 };
 
-export const GRADE_LABELS: Record<ReviewGrade, string> = { got_it: "Got it", partly: "Partly", missed: "Missed" };
+export const GRADE_LABELS: Record<ReviewGrade, string> = { got_it: "Correct", partly: "Partly", missed: "Missed" };
 
 /** "1 card" / "5 cards". */
 export function cardsWord(count: number): string {

@@ -120,3 +120,30 @@ appId: com.sampocs.archie
 - tapOn:
     id: "review-drop-graded"
 - assertVisible: "2 of 2"
+# Miss the last card: Done lists it under Worth another look; Go over these 1 runs it again, a correct ends on All correct.
+- tapOn:
+    id: "review-submit"
+- tapOn:
+    id: "self-grade-missed"
+- tapOn:
+    id: "review-next"
+- assertVisible:
+    id: "review-done"
+- assertVisible:
+    id: "done-worth"
+- assertVisible:
+    id: "done-worth-row-0"
+- tapOn:
+    id: "done-go-over"
+- assertVisible: "1 of 1"
+- tapOn:
+    id: "review-submit"
+- tapOn:
+    id: "self-grade-got_it"
+- tapOn:
+    id: "review-next"
+- assertVisible:
+    id: "review-all-correct"
+- assertVisible: "All correct."
+- tapOn:
+    id: "done-back-today"

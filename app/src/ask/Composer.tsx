@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRef, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
 
 import { useSession } from "@/auth/session";
@@ -48,6 +49,14 @@ export function Composer({
     onText: (spoken) => setText((typed) => appendTranscript(typed, spoken)),
     onError: setMicError,
   });
+  // Tab screens stay mounted, so leaving the screen (or losing the connection, which hides the mic) is what ends a
+  // dictation; otherwise it would keep recording out of sight. A ref, so the effects don't re-run every render.
+  const cancelDictation = useRef(recorder.cancel);
+  cancelDictation.current = recorder.cancel;
+  useFocusEffect(useCallback(() => () => cancelDictation.current(), []));
+  useEffect(() => {
+    if (disabled) cancelDictation.current();
+  }, [disabled]);
   const empty = text.trim() === "";
   // A message sent mid-recording would leave the transcript to land, unsent, in an empty box.
   const cantSend = empty || sendDisabled || recorder.status !== "idle";
@@ -64,6 +73,7 @@ export function Composer({
     if (cantSend) return;
     onSend(text.trim(), web);
     setText("");
+    setMicError(null);
     setWeb(false);
     // The keyboard goes away so the answer arriving above has the whole screen.
     Keyboard.dismiss();

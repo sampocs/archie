@@ -34,6 +34,8 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   const stopTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
   const starting = useRef(false);
+  // Bumped by `cancel`, so a recording it threw away can't still start or deliver a transcript.
+  const take = useRef(0);
 
   function moveTo(next: RecorderStatus): void {
     statusRef.current = next;
@@ -63,9 +65,10 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
       return;
     }
 
+    const startedTake = take.current;
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await recorder.prepareToRecordAsync();
-    if (!mounted.current) {
+    if (!mounted.current || take.current !== startedTake) {
       await leaveRecordingMode();
       return;
     }
@@ -79,13 +82,14 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     if (statusRef.current !== "recording") return;
     clearTimeout(stopTimer.current);
     moveTo("transcribing");
+    const stoppedTake = take.current;
 
     await recorder.stop();
     await setAudioModeAsync({ allowsRecording: false });
     const text = await transcribe(recorder.uri, uploadDurationMs(Date.now() - startedAt.current));
 
+    if (!mounted.current || take.current !== stoppedTake) return;
     moveTo("idle");
-    if (!mounted.current) return;
     if (text === null) callbacks.current.onError(TRANSCRIBE_FAILED_MESSAGE);
     else callbacks.current.onText(text);
   }
@@ -131,5 +135,14 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     void action;
   }
 
-  return { status, toggle };
+  /** Stop and throw away whatever is under way: a recording, or a transcript still on its way. */
+  function cancel(): void {
+    take.current += 1;
+    clearTimeout(stopTimer.current);
+    if (statusRef.current === "recording") void recorder.stop().catch(() => {});
+    if (statusRef.current !== "idle") void leaveRecordingMode();
+    moveTo("idle");
+  }
+
+  return { status, toggle, cancel };
 }

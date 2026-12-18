@@ -1,4 +1,15 @@
-import { formatClock, parseSegments } from "./types";
+import { formatClock, formatElapsed, parseSegments } from "./types";
+
+describe("formatElapsed", () => {
+  it("shows seconds alone under a minute, then minutes and seconds", () => {
+    expect([formatElapsed(0), formatElapsed(59.9), formatElapsed(60), formatElapsed(72)]).toEqual([
+      "0s",
+      "59s",
+      "1m 0s",
+      "1m 12s",
+    ]);
+  });
+});
 
 describe("formatClock", () => {
   it("shows minutes and seconds, and hours once there are any", () => {

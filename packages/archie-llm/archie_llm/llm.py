@@ -30,6 +30,8 @@ CORRECTIONS_STEP = "corrections"
 GRADE_STEP = "grade"
 CARE_STEP = "care"
 ANSWER_TRANSCRIPTION_STEP = "transcribe_answer"
+# A message spoken into a chat's composer.
+DICTATION_STEP = "dictate"
 EMBED_STEP = "embed"
 ASK_STEP = "ask"
 URL_TITLE_STEP = "url_title"

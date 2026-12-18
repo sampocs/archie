@@ -1,5 +1,7 @@
 """Review routes: grade a recalled answer, transcribe a spoken one, and rewrite a card around a learner's note.
 
+The transcription route also serves the chat composer's dictation, which names no card.
+
 Each costs the owner's keys, so only whitelisted users may call them. None holds a transaction open across an outside
 call: the card is read into locals and committed first, as the worker's handlers do.
 """
@@ -88,7 +90,7 @@ class CareRequest(pydantic.BaseModel):
 
 
 class TranscriptView(pydantic.BaseModel):
-    """What the learner said."""
+    """What the user said."""
 
     text: str
 
@@ -153,13 +155,13 @@ def grade(
 
 @_upload_router.post("/transcribe")
 def transcribe(
-    card_id: Annotated[uuid.UUID, fastapi.Form()],
     duration_ms: Annotated[int, fastapi.Form(ge=1)],
     audio: fastapi.UploadFile,
     db: Annotated[orm.Session, fastapi.Depends(deps.get_db)],
     user: Annotated[models.User, fastapi.Depends(deps.current_user)],
+    card_id: Annotated[uuid.UUID | None, fastapi.Form()] = None,
 ) -> TranscriptView:
-    """Turn a spoken answer into text, primed with the card's own words so terms of art come out right."""
+    """Turn speech into text: a review answer (primed with its card's words) or, with no card, a chat dictation."""
     if duration_ms > MAX_AUDIO_MS:
         raise fastapi.HTTPException(status_code=413, detail="recording too long")
 
@@ -168,13 +170,17 @@ def transcribe(
     if len(audio_bytes) > MAX_AUDIO_BYTES:
         raise fastapi.HTTPException(status_code=413, detail="recording too large")
 
-    card = _card_or_404(db, user=user, card_id=card_id)
+    # A card primes the model with its own words so terms of art come out right; a dictation has nothing to prime.
+    card = None if card_id is None else _card_or_404(db, user=user, card_id=card_id)
     _require_whitelisted(user)
     keys = _speech_keys()
     context = llm.CallContext(
-        user_id=user.id, source_id=card.source_id, job_id=None, step=llm.ANSWER_TRANSCRIPTION_STEP
+        user_id=user.id,
+        source_id=None if card is None else card.source_id,
+        job_id=None,
+        step=llm.DICTATION_STEP if card is None else llm.ANSWER_TRANSCRIPTION_STEP,
     )
-    prompt = f"{card.question} {card.answer}"[:MAX_PROMPT_CHARACTERS]
+    prompt = "" if card is None else f"{card.question} {card.answer}"[:MAX_PROMPT_CHARACTERS]
     engine = _engine(db)
 
     # No transaction is held during the provider calls.

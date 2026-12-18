@@ -21,7 +21,7 @@ const config: ExpoConfig = {
     "expo-secure-store",
     "expo-apple-authentication",
     "expo-font",
-    ["expo-audio", { microphonePermission: "Archie uses the microphone only while you record an answer to a review card." }],
+    ["expo-audio", { microphonePermission: "Archie uses the microphone only while you record an answer to a review card or dictate a chat message." }],
     "expo-notifications",
     "@bacons/apple-targets",
     [

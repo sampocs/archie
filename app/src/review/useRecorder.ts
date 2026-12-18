@@ -13,19 +13,20 @@ export const MIC_OFF_MESSAGE = "Microphone access is off in Settings.";
 export const TRANSCRIBE_FAILED_MESSAGE = "Couldn't transcribe. Type it instead.";
 
 type RecorderArgs = {
-  cardId: string;
+  // The card a review answer is for, which primes the transcription; null for a chat dictation.
+  cardId: string | null;
   sessionKey: string | null;
   onText: (text: string) => void;
   onError: (message: string) => void;
 };
 
-/** The 🎙 button: the first tap records, the next (or the 2-minute limit) stops and transcribes the answer. */
+/** The mic button: the first tap records, the next (or the 2-minute limit) stops and transcribes what was said. */
 export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArgs) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [status, setStatus] = useState<RecorderStatus>("idle");
 
   // Refs so the auto-stop timer and the upload's late reply see current values; `mounted` drops a transcript that
-  // arrives after the card was left.
+  // arrives after the screen was left.
   const callbacks = useRef({ onText, onError });
   callbacks.current = { onText, onError };
   const statusRef = useRef<RecorderStatus>("idle");
@@ -33,13 +34,15 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   const stopTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
   const starting = useRef(false);
+  // Bumped by `cancel`, so a recording it threw away can't still start or deliver a transcript.
+  const take = useRef(0);
 
   function moveTo(next: RecorderStatus): void {
     statusRef.current = next;
     if (mounted.current) setStatus(next);
   }
 
-  // Leaving the card mid-recording stops it; the recording is thrown away.
+  // Leaving the screen mid-recording stops it; the recording is thrown away.
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -62,9 +65,10 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
       return;
     }
 
+    const startedTake = take.current;
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await recorder.prepareToRecordAsync();
-    if (!mounted.current) {
+    if (!mounted.current || take.current !== startedTake) {
       await leaveRecordingMode();
       return;
     }
@@ -78,13 +82,14 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     if (statusRef.current !== "recording") return;
     clearTimeout(stopTimer.current);
     moveTo("transcribing");
+    const stoppedTake = take.current;
 
     await recorder.stop();
     await setAudioModeAsync({ allowsRecording: false });
     const text = await transcribe(recorder.uri, uploadDurationMs(Date.now() - startedAt.current));
 
+    if (!mounted.current || take.current !== stoppedTake) return;
     moveTo("idle");
-    if (!mounted.current) return;
     if (text === null) callbacks.current.onError(TRANSCRIBE_FAILED_MESSAGE);
     else callbacks.current.onText(text);
   }
@@ -92,7 +97,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   async function transcribe(uri: string | null, durationMs: number): Promise<string | null> {
     if (uri === null) return null;
     const form = new FormData();
-    form.append("card_id", cardId);
+    if (cardId !== null) form.append("card_id", cardId);
     form.append("duration_ms", String(durationMs));
     // Expo's fetch only sends file parts it can read bytes from: a File, not React Native's { uri, name, type }.
     form.append("audio", new File(uri) as unknown as Blob);
@@ -130,5 +135,14 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     void action;
   }
 
-  return { status, toggle };
+  /** Stop and throw away whatever is under way: a recording, or a transcript still on its way. */
+  function cancel(): void {
+    take.current += 1;
+    clearTimeout(stopTimer.current);
+    if (statusRef.current === "recording") void recorder.stop().catch(() => {});
+    if (statusRef.current !== "idle") void leaveRecordingMode();
+    moveTo("idle");
+  }
+
+  return { status, toggle, cancel };
 }

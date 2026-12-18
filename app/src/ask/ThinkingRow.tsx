@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, View } from "react-native";
 
+import { formatElapsed } from "@/ask/types";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
@@ -37,8 +38,9 @@ export function ThinkingRow({ label, startedAt }: ThinkingRowProps) {
           {label}
         </Text>
       </Shimmer>
-      <Text testID="chat-thinking-seconds" variant="monoLabel" tone="ink3">
-        {`${seconds}s`}
+      {/* monoLabel capitalizes, and "5S" reads wrong: units stay lowercase. */}
+      <Text testID="chat-thinking-seconds" variant="monoLabel" tone="ink3" style={{ textTransform: "none" }}>
+        {formatElapsed(seconds)}
       </Text>
     </View>
   );

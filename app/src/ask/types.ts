@@ -67,6 +67,13 @@ export function parseSegments(json: string | null): AnswerSegment[] {
   }
 }
 
+/** 5 → "5s", 72 → "1m 12s": how long an answer has been thinking, written as Claude Code writes it. */
+export function formatElapsed(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(whole / 60);
+  return minutes > 0 ? `${minutes}m ${whole % 60}s` : `${whole}s`;
+}
+
 /** 1880 → "31:20", 3723 → "1:02:03": how a passage's time is shown. */
 export function formatClock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));

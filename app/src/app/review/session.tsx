@@ -274,7 +274,7 @@ export default function ReviewSessionScreen() {
       >
         {ids.length === 0 ? (
           <Empty onBack={router.back} />
-        ) : done && finishedPass !== null && worth.length === 0 ? (
+        ) : done && finishedPass !== null && worth.length === 0 && tally.gotIt > 0 ? (
           <AllCorrectView tally={tally} passes={passes.length} />
         ) : done ? (
           <DoneView

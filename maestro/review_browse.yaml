@@ -129,7 +129,8 @@ appId: com.sampocs.archie
     id: "review-next"
 - assertVisible:
     id: "review-done"
-- assertVisible: "Worth another look"
+- assertVisible:
+    id: "done-worth"
 - assertVisible:
     id: "done-worth-row-0"
 - tapOn:

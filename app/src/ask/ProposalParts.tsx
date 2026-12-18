@@ -195,17 +195,22 @@ export function DecideButtons({
   );
 }
 
-/** A proposal that is over without being kept, on one line: what it was on the left, how it ended on the right. */
+/**
+ * A proposal that is over without being kept, on one line: what it was on the left, how it ended on the right, and an
+ * optional action after it (Show, to open its rows read-only).
+ */
 export function CollapsedLine({
   testID,
   statusTestID,
   left,
   right,
+  action,
 }: {
   testID: string;
   statusTestID: string;
   left: string;
   right: string;
+  action?: { testID: string; label: string; onPress: () => void };
 }) {
   const theme = useTheme();
   return (
@@ -226,9 +231,12 @@ export function CollapsedLine({
       <Text variant="secondary" tone="ink3" numberOfLines={1} style={{ flexShrink: 1 }}>
         {left}
       </Text>
-      <Text testID={statusTestID} variant="secondary" tone="ink3">
-        {right}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
+        <Text testID={statusTestID} variant="secondary" tone="ink3">
+          {right}
+        </Text>
+        {action ? <InlineAction testID={action.testID} label={action.label} onPress={action.onPress} /> : null}
+      </View>
     </View>
   );
 }
@@ -237,16 +245,25 @@ export function CollapsedLine({
 export function InlineAction({
   testID,
   label,
+  accessibilityLabel,
   disabled,
   onPress,
 }: {
   testID: string;
   label: string;
+  accessibilityLabel?: string;
   disabled?: boolean;
   onPress: () => void;
 }) {
   return (
-    <Pressable testID={testID} hitSlop={8} disabled={disabled} onPress={onPress}>
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={8}
+      disabled={disabled}
+      onPress={onPress}
+    >
       <Text variant="secondary" tone="ink2" style={{ textDecorationLine: "underline", fontFamily: fontFamily.semibold }}>
         {label}
       </Text>

@@ -6,7 +6,10 @@ import {
   CHANGE_BADGES,
   changeDiff,
   itemHref,
+  onScreen,
+  openCardChanges,
   shownCardChangesStatus,
+  skippedLine,
   viewOfCardChangesRow,
   viewOfCardChangesWire,
   type CardChangesView,
@@ -125,6 +128,7 @@ describe("the block", () => {
       kind: "collapsed",
       left: "Card changes · JWT vs session tokens",
       right: "Replaced",
+      readOnly: "Replaced by newer changes · can't be applied",
     });
   });
 
@@ -203,5 +207,47 @@ describe("opening the item", () => {
     expect(itemHref("take", "t1", null)).toEqual({ pathname: "/take/[id]", params: { id: "t1" } });
     expect(itemHref("topic_primer", "p1", "topic1")).toEqual({ pathname: "/topic/[id]", params: { id: "topic1" } });
     expect(itemHref("topic_primer", "p1", null)).toBeNull();
+  });
+});
+
+describe("skipping a row", () => {
+  it("says what happens to the card instead", () => {
+    expect(skippedLine("removed", 1)).toBe("Card 2 won't be removed");
+    expect(skippedLine("new", 0)).toBe("Card 1 won't be added");
+    expect(skippedLine("edited", 2)).toBe("Card 3 won't be changed");
+  });
+});
+
+describe("the open card changes", () => {
+  const byMessage = (...views: CardChangesView[]) => new Map(views.map((v, index) => [`m${index}`, [v]]));
+
+  it("is the latest still-proposed one", () => {
+    const older = view({ id: "old", status: "replaced" });
+    const newer = view({ id: "new" });
+    expect(openCardChanges(byMessage(older, newer), false)?.id).toBe("new");
+  });
+
+  it("is none once decided, or while the live answer holds newer card changes", () => {
+    expect(openCardChanges(byMessage(view({ status: "applied" })), false)).toBeNull();
+    expect(openCardChanges(byMessage(view()), true)).toBeNull();
+  });
+});
+
+describe("whether the proposal is on screen", () => {
+  const viewport = { top: 500, bottom: 1200 };
+
+  it("counts a proposal with enough of it showing at either edge", () => {
+    expect(onScreen({ top: 1100, bottom: 1400 }, viewport)).toBe(true);
+    expect(onScreen({ top: 300, bottom: 600 }, viewport)).toBe(true);
+  });
+
+  it("doesn't count a sliver, or one scrolled wholly past", () => {
+    expect(onScreen({ top: 1150, bottom: 1450 }, viewport)).toBe(false);
+    expect(onScreen({ top: 100, bottom: 400 }, viewport)).toBe(false);
+  });
+
+  it("needs all of a proposal shorter than the minimum", () => {
+    expect(onScreen({ top: 1140, bottom: 1190 }, viewport)).toBe(true);
+    expect(onScreen({ top: 1170, bottom: 1220 }, viewport)).toBe(false);
   });
 });

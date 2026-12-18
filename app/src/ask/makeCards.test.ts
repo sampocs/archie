@@ -2,7 +2,7 @@ import { endCards } from "./makeCards";
 
 const question = (id: string) => ({ id, role: "user", status: "complete" });
 const answer = (id: string, status = "complete") => ({ id, role: "assistant", status });
-const base = { hasCardSet: () => false, aboutKind: null, questionInFlight: false, openSet: false };
+const base = { hasCardSet: () => false, aboutKind: null, questionInFlight: false, openSet: false, openChanges: false };
 
 describe("endCards", () => {
   it("is the last answer only, not every earlier one", () => {
@@ -29,6 +29,10 @@ describe("endCards", () => {
     expect(endCards({ ...base, turns: [question("q1"), answer("a1", "failed")] })).toBeNull();
     const turns = [question("q1"), answer("a1")];
     expect(endCards({ ...base, turns, hasCardSet: (id) => id === "a1", openSet: true })).toBeNull();
+  });
+
+  it("is none while card changes wait on Apply, which they carry themselves", () => {
+    expect(endCards({ ...base, turns: [question("q1"), answer("a1")], openChanges: true })).toBeNull();
   });
 
   it("is offered in a chat about a note or source", () => {

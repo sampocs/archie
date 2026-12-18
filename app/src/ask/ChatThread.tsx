@@ -9,7 +9,7 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
 import { AnswerView } from "./AnswerView";
-import { viewOfCardChangesWire, type CardChangesView } from "./cardChanges";
+import { openCardChanges, viewOfCardChangesWire, type CardChangesView } from "./cardChanges";
 import { CardChangesProposal } from "./CardChangesProposal";
 import { CardSetProposal } from "./CardSetProposal";
 import {
@@ -53,6 +53,8 @@ export type ChatThreadState = {
   toggle: (view: Pick<CardSetView, "id" | "cards">, index: number, seeded: boolean[] | null) => void;
   proposals: ReturnType<typeof useConversationProposals>;
   cardChanges: Map<string, CardChangesView[]>;
+  // The card changes still waiting on Apply or Discard, which the bar above the composer offers once they scroll away.
+  openChanges: CardChangesView | null;
   // Card changes' Keep ticks (a proposal's rows passed as `cards`), held here like a card set's.
   changeTicksFor: (view: TickedSet) => boolean[];
   toggleChange: (view: TickedSet, index: number) => void;
@@ -110,6 +112,10 @@ export function useChatThread(input: {
 
   const proposals = useConversationProposals(conversationId);
   const cardChanges = useConversationCardChanges(conversationId);
+  const openChanges = useMemo(
+    () => openCardChanges(cardChanges, (pending?.live.cardChanges.length ?? 0) > 0),
+    [cardChanges, pending],
+  );
   const changeTicks = useCardSetTicks();
   const changeTicksFor = useCallback((view: TickedSet) => ticksOf(changeTicks.ticks, view), [changeTicks.ticks]);
   const toggleChangeTicks = changeTicks.toggle;
@@ -138,6 +144,7 @@ export function useChatThread(input: {
     toggle,
     proposals,
     cardChanges,
+    openChanges,
     changeTicksFor,
     toggleChange,
     updating,
@@ -170,6 +177,7 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
     toggle,
     proposals,
     cardChanges,
+    openChanges,
     changeTicksFor,
     toggleChange,
     updating,
@@ -183,6 +191,7 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
     aboutKind,
     questionInFlight: pending !== null || unanswered !== null,
     openSet: openStoredSet !== null,
+    openChanges: openChanges !== null,
   });
   const offerEnd = aboutKnown ? endOffer : null;
   const endFooter = (index: number) => {

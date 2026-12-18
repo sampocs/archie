@@ -107,12 +107,21 @@ export type CardChangesBlock =
   | { kind: "open" }
   | { kind: "applied"; line: string }
   | { kind: "undone" }
-  | { kind: "collapsed"; left: string; right: string };
+  | { kind: "collapsed"; left: string; right: string; readOnly: string };
 
-const COLLAPSED_RIGHT: Record<"discarded" | "replaced" | "stale", string> = {
+type OverStatus = "discarded" | "replaced" | "stale";
+
+const COLLAPSED_RIGHT: Record<OverStatus, string> = {
   discarded: "Discarded",
   replaced: "Replaced",
   stale: "Changed since",
+};
+
+// The footer of an over proposal opened with Show: why its rows can't be applied any more.
+const READ_ONLY_LINE: Record<OverStatus, string> = {
+  discarded: "Discarded · can't be applied",
+  replaced: "Replaced by newer changes · can't be applied",
+  stale: "Cards changed since · can't be applied",
 };
 
 /** The block for a proposal as it now stands (see `shownCardChangesStatus`). */
@@ -128,7 +137,12 @@ export function cardChangesBlock(view: CardChangesView, replacedLive = false): C
     case "discarded":
     case "replaced":
     case "stale":
-      return { kind: "collapsed", left: `Card changes · ${view.title}`, right: COLLAPSED_RIGHT[status] };
+      return {
+        kind: "collapsed",
+        left: `Card changes · ${view.title}`,
+        right: COLLAPSED_RIGHT[status],
+        readOnly: READ_ONLY_LINE[status],
+      };
   }
 }
 
@@ -155,6 +169,40 @@ export function appliedLine(view: Pick<CardChangesView, "changes" | "kept">): st
 /** "Apply 2": the kept rows Apply would write. */
 export function applyLabel(keptCount: number): string {
   return `Apply ${keptCount}`;
+}
+
+// What a skipped row says will happen to its card instead.
+const SKIPPED_WORDS: Record<CardChange, string> = { edited: "won't be changed", new: "won't be added", removed: "won't be removed" };
+
+/** A skipped row's one line: "Card 2 won't be removed". */
+export function skippedLine(change: CardChange, index: number): string {
+  return `Card ${index + 1} ${SKIPPED_WORDS[change]}`;
+}
+
+/** The bar above the composer while an open proposal is scrolled out of view: "2 card changes waiting". */
+export function waitingLine(count: number): string {
+  return count === 1 ? "1 card change waiting" : `${count} card changes waiting`;
+}
+
+/**
+ * The chat's open card changes: the latest stored proposal still waiting on Apply or Discard, unless the live answer
+ * holds newer ones, which replace it. Only one is ever open, since each new one replaces the one before.
+ */
+export function openCardChanges(stored: Map<string, CardChangesView[]>, liveHasChanges: boolean): CardChangesView | null {
+  if (liveHasChanges) return null;
+  return [...stored.values()].flat().findLast((view) => view.status === "proposed") ?? null;
+}
+
+/** A vertical span in the chat's scroll content, in points from its top. */
+export type Span = { top: number; bottom: number };
+
+// How much of a proposal must show for it to count as on screen: enough to see it's there and reach for it.
+const ON_SCREEN_MIN = 80;
+
+/** Whether enough of the proposal shows in the scrolled viewport (all of it, when it is shorter than the minimum). */
+export function onScreen(proposal: Span, viewport: Span): boolean {
+  const shown = Math.min(proposal.bottom, viewport.bottom) - Math.max(proposal.top, viewport.top);
+  return shown >= Math.min(ON_SCREEN_MIN, proposal.bottom - proposal.top);
 }
 
 /** An edited row's change as the edit diff shows a card's: question, answer and detail lines, before then after. */

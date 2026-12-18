@@ -39,13 +39,33 @@ appId: com.sampocs.archie
 - assertVisible:
     id: "card-changes-diff"
 - assertVisible: ".*Question: Why is a JWT hard to revoke before it expires\\?.*"
-# Unticking a row drops it from Apply's count; ticking it again brings it back.
+# Skip folds a row to what happens to its card instead and drops it from Apply's count; Undo brings it back.
 - tapOn:
-    id: "card-changes-keep-0"
+    id: "card-changes-skip-0"
+- assertVisible: "Card 1 won't be changed"
 - assertVisible: "Apply 1"
 - tapOn:
-    id: "card-changes-keep-0"
+    id: "card-changes-unskip-0"
 - assertVisible: "Apply 2"
+# Scrolled away from the proposal, a bar above the composer says changes are waiting; tapping it scrolls back to them.
+- tapOn:
+    id: "card-page-card"
+- scrollUntilVisible:
+    element:
+      id: "card-page-question"
+    direction: UP
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "card-changes-bar"
+    timeout: 5000
+- assertVisible: ".*2 card changes waiting.*"
+- tapOn:
+    id: "card-changes-bar"
+- extendedWaitUntil:
+    notVisible:
+      id: "card-changes-bar"
+    timeout: 5000
 # See all lists both rows, the new card with its badge. The open diff pushed the footer under the composer.
 - scrollUntilVisible:
     element:

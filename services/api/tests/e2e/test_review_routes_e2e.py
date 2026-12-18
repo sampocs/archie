@@ -169,6 +169,41 @@ def test_a_spoken_answer_is_transcribed_by_groq_and_costed_by_its_length(
     assert call.audio_seconds == Decimal("4.000")
 
 
+def test_a_chat_dictation_without_a_card_is_transcribed_and_costed_to_no_source(
+    live_stack: LiveStack, request: pytest.FixtureRequest
+) -> None:
+    """The chat composer's mic names no card: the clip is still transcribed, billed as a dictation."""
+    authed = live_stack.authed(live_stack.sign_in(is_whitelisted=True))
+
+    with _replay(request, "review_transcribe"):
+        response = authed.post(
+            "/review/transcribe",
+            data={"duration_ms": "4000"},
+            files={"audio": ("answer.m4a", AUDIO_PATH.read_bytes(), "audio/m4a")},
+        )
+
+    assert response.status_code == 200
+    assert "inflation" in response.json()["text"].lower()
+
+    [call] = _llm_calls(live_stack)
+    assert (call.step, call.source_id, call.provider) == ("dictate", None, "groq")
+    assert call.audio_seconds == Decimal("4.000")
+
+
+def test_a_dictation_from_a_non_whitelisted_user_is_refused(live_stack: LiveStack) -> None:
+    """Without a card to own, the whitelist is still what keeps the owner's keys from strangers."""
+    stranger = live_stack.authed(live_stack.sign_in(apple_sub="stranger", is_whitelisted=False))
+
+    response = stranger.post(
+        "/review/transcribe",
+        data={"duration_ms": "4000"},
+        files={"audio": ("answer.m4a", AUDIO_PATH.read_bytes(), "audio/m4a")},
+    )
+
+    assert response.status_code == 403
+    assert _llm_calls(live_stack) == []
+
+
 def test_transcription_refuses_long_big_unowned_or_unconfigured_requests(
     live_stack: LiveStack, monkeypatch: pytest.MonkeyPatch
 ) -> None:

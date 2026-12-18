@@ -13,19 +13,20 @@ export const MIC_OFF_MESSAGE = "Microphone access is off in Settings.";
 export const TRANSCRIBE_FAILED_MESSAGE = "Couldn't transcribe. Type it instead.";
 
 type RecorderArgs = {
-  cardId: string;
+  // The card a review answer is for, which primes the transcription; null for a chat dictation.
+  cardId: string | null;
   sessionKey: string | null;
   onText: (text: string) => void;
   onError: (message: string) => void;
 };
 
-/** The 🎙 button: the first tap records, the next (or the 2-minute limit) stops and transcribes the answer. */
+/** The 🎙 button: the first tap records, the next (or the 2-minute limit) stops and transcribes what was said. */
 export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArgs) {
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const [status, setStatus] = useState<RecorderStatus>("idle");
 
   // Refs so the auto-stop timer and the upload's late reply see current values; `mounted` drops a transcript that
-  // arrives after the card was left.
+  // arrives after the screen was left.
   const callbacks = useRef({ onText, onError });
   callbacks.current = { onText, onError };
   const statusRef = useRef<RecorderStatus>("idle");
@@ -39,7 +40,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     if (mounted.current) setStatus(next);
   }
 
-  // Leaving the card mid-recording stops it; the recording is thrown away.
+  // Leaving the screen mid-recording stops it; the recording is thrown away.
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -92,7 +93,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   async function transcribe(uri: string | null, durationMs: number): Promise<string | null> {
     if (uri === null) return null;
     const form = new FormData();
-    form.append("card_id", cardId);
+    if (cardId !== null) form.append("card_id", cardId);
     form.append("duration_ms", String(durationMs));
     // Expo's fetch only sends file parts it can read bytes from: a File, not React Native's { uri, name, type }.
     form.append("audio", new File(uri) as unknown as Blob);

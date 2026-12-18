@@ -58,7 +58,19 @@ changes = [
     {"change": "new", "card_id": None, "kind": "concept",
      "question": "What can cut a JWT's life short?", "answer": "A server-side denylist.", "detail": []},
 ]
-print(json.dumps({"card_id": card_id, "description": "Split the revoke card in two", "changes": changes}))
+# A long answer, so the proposal starts below the first screen and the flow can scroll it away to bring up the bar.
+answer = "\n\n".join([
+    "This card asks two things at once: why a JWT can't be revoked, and what could cut one short.",
+    "A JWT is checked by its signature alone. Nothing is looked up per request, so the server has no record to "
+    "delete, and the token stays valid until its exp passes.",
+    "Cutting one short needs state the token was meant to avoid: a server-side denylist checked on every request, "
+    "or short lifetimes with refresh tokens.",
+    "Splitting it keeps the first card about the signature, with its review history, and gives the denylist its own "
+    "card, so each one asks one thing.",
+    "Here's the split:",
+])
+print(json.dumps({"card_id": card_id, "description": "Split the revoke card in two", "changes": changes,
+                  "answer": answer}))
 PY
 )
 curl -fsS -X POST "$API/test/card-changes" -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \

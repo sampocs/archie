@@ -48,13 +48,19 @@ appId: com.sampocs.archie
     id: "card-changes-unskip-0"
 - assertVisible: "Apply 2"
 # Scrolled away from the proposal, a bar above the composer says changes are waiting; tapping it scrolls back to them.
-- tapOn:
-    id: "card-page-card"
+# The runner's long answer and the opened card push the proposal below the first screen, so at the top it is out of
+# view. (The card's question has no id of its own to Maestro: the card is one button.) Two swipes settle at the top.
 - scrollUntilVisible:
     element:
-      id: "card-page-question"
+      id: "card-page-card"
     direction: UP
     timeout: 10000
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
+- tapOn:
+    id: "card-page-card"
 - extendedWaitUntil:
     visible:
       id: "card-changes-bar"
@@ -78,32 +84,52 @@ appId: com.sampocs.archie
     id: "card-changes-list"
 - assertVisible: "NEW"
 - assertVisible: "What can cut a JWT's life short?"
-# Maestro counts the footer as visible even while the composer covers it, so centre it before tapping Apply.
-- scrollUntilVisible:
-    element:
-      id: "card-changes-apply"
-    direction: DOWN
-    centerElement: true
-    timeout: 10000
+# Maestro counts the footer as visible even while the composer covers it, and can't centre it at the end of the chat,
+# so swipe to the end, where the proposal is last and its footer sits above the composer.
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- assertVisible:
+    id: "card-changes-apply"
 - assertVisible: "One at a time"
 - tapOn:
     id: "card-changes-apply"
-# The card's new version opens the card back up, so the block may move down: scroll back to its status.
-- scrollUntilVisible:
-    element:
+# The card's new version opens the card back up, so the block may move down: swipe back to the end, where it is.
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- extendedWaitUntil:
+    visible:
       id: "card-changes-status"
-    direction: DOWN
-    centerElement: true
     timeout: 15000
 - assertVisible: "Applied · 1 edited, 1 added"
 - assertVisible:
     id: "card-changes-open"
 - tapOn:
     id: "card-changes-undo"
-- scrollUntilVisible:
-    element: "Undone"
-    direction: DOWN
-    centerElement: true
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- swipe:
+    start: 50%, 75%
+    end: 50%, 15%
+- extendedWaitUntil:
+    visible: "Undone"
     timeout: 15000
 - assertNotVisible:
     id: "card-changes-undo"

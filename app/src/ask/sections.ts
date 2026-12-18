@@ -1,6 +1,7 @@
 import type { EditProposalWire } from "@/edits/types";
 
 import type { CardChangesWire } from "./cardChanges";
+import type { CardPick } from "./cardPick";
 import type { CardSetChoice, CardSetWire } from "./cardSets";
 import {
   ANSWER_LABEL_TEXT,
@@ -54,6 +55,8 @@ export type PendingQuestion = {
   sentAt: number;
   // The Keep ticks it carried, for the "Kept 3 of 5 cards" line under it.
   cardSetChoice: CardSetChoice | null;
+  // The cards it was asked about from review's card sheet, listed above it.
+  cardPick: CardPick | null;
   live: LiveAnswer;
 };
 

@@ -9,6 +9,8 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
 import { AnswerView } from "./AnswerView";
+import { storedPick, type CardPick } from "./cardPick";
+import { CardPickBlock } from "./CardPickBlock";
 import { viewOfCardChangesWire, type CardChangesView } from "./cardChanges";
 import { CardChangesProposal } from "./CardChangesProposal";
 import { CardSetProposal } from "./CardSetProposal";
@@ -32,7 +34,7 @@ import { groupSections, liveView, STILL_ANSWERING, unansweredState } from "./sec
 import { parseSegments, type AboutKind, type MessageRow } from "./types";
 import { useConversationCardChanges } from "./useCardChanges";
 import { useCardSetTicks, useChatItemId, useConversationCardSets } from "./useCardSets";
-import { useChatSession, type PendingQuestion } from "./useChatSession";
+import { useChatSession, type PendingQuestion, type SendQuestion } from "./useChatSession";
 
 // How often a chat waiting on an answer the server is still finishing asks for a sync.
 const ANSWER_POLL_MS = 5_000;
@@ -40,7 +42,7 @@ const ANSWER_POLL_MS = 5_000;
 /** Everything a chat's thread reads and does, from `useChatThread`; the screen around it reads the first four. */
 export type ChatThreadState = {
   pending: PendingQuestion | null;
-  send: (text: string, webSearch: boolean) => void;
+  send: SendQuestion;
   // A question with no answer and no overlay: still being finished ("waiting") or given up on ("failed").
   unanswered: "waiting" | "failed" | null;
   // While a card set waits on a decision, the composer invites changes to it.
@@ -231,7 +233,13 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
     <>
       {turns.map((message, index) =>
         message.role === "user" ? (
-          <UserBubble key={message.id} text={message.text} index={index} choice={storedChoice(message.segments)} />
+          <Question
+            key={message.id}
+            text={message.text}
+            index={index}
+            choice={storedChoice(message.segments)}
+            pick={storedPick(message.segments)}
+          />
         ) : (
           <AnswerView
             key={message.id}
@@ -277,12 +285,14 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
           thinking={unanswered === "waiting" ? STILL_ANSWERING : null}
           sentAt={new Date(unansweredQuestion.createdAt).getTime()}
           failed={unanswered === "failed"}
-          onRetry={() => send(unansweredQuestion.text, unansweredQuestion.webSearch === 1)}
+          onRetry={() =>
+            send(unansweredQuestion.text, unansweredQuestion.webSearch === 1, storedPick(unansweredQuestion.segments))
+          }
         />
       ) : null}
       {pending ? (
         <>
-          <UserBubble text={pending.text} index={turns.length} choice={pending.cardSetChoice} />
+          <Question text={pending.text} index={turns.length} choice={pending.cardSetChoice} pick={pending.cardPick} />
           <AnswerView
             index={turns.length + 1}
             {...liveView(pending.live)}
@@ -291,7 +301,7 @@ export function ChatThread({ thread, online, onToast, onCardChangesApplied }: Ch
               pending.live.proposals.length > 0 || pending.live.cardSets.length > 0 || pending.live.cardChanges.length > 0
             }
             failed={pending.live.failed}
-            onRetry={() => send(pending.text, pending.webSearch)}
+            onRetry={() => send(pending.text, pending.webSearch, pending.cardPick)}
           >
             {pending.live.proposals.map((wire) => {
               const view = viewOfWire(wire);
@@ -337,14 +347,38 @@ function latestProposalAnswer(turns: MessageRow[], proposals: Map<string, unknow
   return turns.findLast((turn) => (proposals.get(turn.id) ?? []).length > 0)?.id ?? null;
 }
 
-/** Try again on a stored failed answer: send its question again, with the web search it was sent with (older builds' globe). */
+/**
+ * Try again on a stored failed answer: send its question again, with the web search it was sent with (older builds'
+ * globe) and the cards it was asked about from review.
+ */
 function retry(
-  turns: { role: string; text: string; webSearch: number }[],
+  turns: { role: string; text: string; webSearch: number; segments: string | null }[],
   answerIndex: number,
-  send: (text: string, web: boolean) => void,
+  send: SendQuestion,
 ): void {
   const question = turns.slice(0, answerIndex).findLast((turn) => turn.role === "user");
-  if (question) send(question.text, question.webSearch === 1);
+  if (question) send(question.text, question.webSearch === 1, storedPick(question.segments));
+}
+
+/** A question, under the cards it was asked about when it came from review's card sheet. */
+function Question({
+  text,
+  index,
+  choice,
+  pick,
+}: {
+  text: string;
+  index: number;
+  choice: CardSetChoice | null;
+  pick: CardPick | null;
+}) {
+  if (!pick) return <UserBubble text={text} index={index} choice={choice} />;
+  return (
+    <>
+      <CardPickBlock pick={pick} index={index} />
+      <UserBubble text={text} index={index} choice={choice} />
+    </>
+  );
 }
 
 /** A question, with a muted "Kept 3 of 5 cards" under it when it carried the open card set's Keep ticks. */

@@ -24,6 +24,8 @@ type CardListRowProps = {
   // Offers a Versions swipe action on an edited card.
   onVersions?: () => void;
   end?: ReactNode;
+  // Before the question, e.g. a tick with its own tap target.
+  start?: ReactNode;
   // The card page's back label (where the row lives, e.g. "Review"); "Back" when absent.
   backLabel?: string;
   // Called on a tap instead of opening the card's page, for a list that navigates itself (a sheet closes first).
@@ -43,6 +45,7 @@ export function CardListRow({
   testIDPrefix,
   onVersions,
   end,
+  start,
   backLabel,
   onPress,
   highlighted = false,
@@ -84,6 +87,7 @@ export function CardListRow({
         onPress={onPress ?? (() => router.push({ pathname: "/card/[id]", params: { id: card.id, from: backLabel } }))}
         style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
       >
+        {start}
         <View style={{ flex: 1, gap: theme.spacing.xs }}>
           <Text>{card.question}</Text>
           <Text variant="secondary" tone="ink3">

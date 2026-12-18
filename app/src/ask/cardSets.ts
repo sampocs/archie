@@ -2,6 +2,8 @@ import type * as schema from "@/db/schema";
 import { cardsWord } from "@/review/labels";
 import type { PulledCardSetProposal } from "@/sync/engine";
 
+import { segmentValue } from "./cardPick";
+
 export type CardSetStatus = "proposed" | "saved" | "replaced" | "discarded";
 export type ProposedCard = { kind: string; question: string; answer: string; detail: string[] };
 export type CardSetRow = typeof schema.cardSetProposals.$inferSelect;
@@ -186,8 +188,8 @@ export function choiceLine(choice: Pick<CardSetChoice, "kept" | "card_count">): 
 
 /** The Keep ticks a stored question carried; null for one without them (or anything malformed). */
 export function storedChoice(segments: string | null): CardSetChoice | null {
-  const parsed = segments === null ? null : parseJson(segments);
-  const choice: unknown = Array.isArray(parsed) ? (parsed[0] as { card_set_choice?: unknown } | null)?.card_set_choice : null;
+  // A question asked from review's card sheet also stores its picked cards beside the ticks.
+  const choice = segmentValue(segments, "card_set_choice");
   if (typeof choice !== "object" || choice === null) return null;
   const { proposal_id, kept, card_count } = choice as Record<string, unknown>;
   if (typeof proposal_id !== "string" || typeof card_count !== "number" || !Array.isArray(kept)) return null;

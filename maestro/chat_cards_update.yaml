@@ -1,0 +1,38 @@
+appId: com.sampocs.archie
+---
+# Run after run_chat_cards.sh has seeded a chat whose three-card proposal is followed by one more exchange. Spends
+# nothing on models. The set is still open above the last answer, so the end of the chat offers Update cards beside
+# that set's Save, and Save there saves it without scrolling back up.
+- launchApp
+- tapOn:
+    id: "tab-ask"
+- tapOn:
+    id: "ask-history"
+- extendedWaitUntil:
+    visible: ".*Cookie flags.*"
+    timeout: 30000
+- tapOn: ".*Cookie flags.*"
+- scrollUntilVisible:
+    element:
+      id: "answer-save-cards-.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Update cards"
+- assertVisible: "Save 3"
+- assertNotVisible:
+    id: "answer-make-cards-.*"
+- tapOn:
+    id: "answer-save-cards-.*"
+- extendedWaitUntil:
+    visible: "Saved to Library"
+    timeout: 10000
+# Once the set is saved nothing is open, so the end of the chat goes back to Make cards; the set above shows it saved.
+- extendedWaitUntil:
+    visible:
+      id: "answer-make-cards-.*"
+    timeout: 15000
+- assertNotVisible: "Update cards"
+- scrollUntilVisible:
+    element: ".*Saved · 3 cards in review.*"
+    direction: UP
+    timeout: 15000

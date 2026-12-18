@@ -134,12 +134,15 @@ def seed_note_write_up(
 
 class SeedCardSetRequest(card_set_tools.CardSetIn):
     """A ready-made card set for a chat, so Maestro needs no model; without `conversation_id` (or with an unknown one)
-    a chat with one exchange about `title` is made first, about the note `about_note_id` when given."""
+    a chat with one exchange about `title` is made first, about the note `about_note_id` when given. With `follow_up`,
+    one more exchange (that question and a short answer) comes after the set, which leaves it open above the last
+    answer."""
 
     __test__ = False
 
     conversation_id: uuid.UUID | None = None
     about_note_id: uuid.UUID | None = None
+    follow_up: str | None = None
 
     @pydantic.field_validator("cheat_sheet")
     @classmethod
@@ -174,6 +177,12 @@ def seed_card_set(
         card_set=request,
         created_at=datetime.datetime.now(tz=datetime.UTC),
     )
+    if request.follow_up:
+        _seed_message(db, user=user, conversation=conversation, role=models.MessageRole.USER, text=request.follow_up)
+        _seed_message(
+            db, user=user, conversation=conversation, role=models.MessageRole.ASSISTANT,
+            text=f"A short answer about {request.title}.",
+        )  # fmt: skip
     conversation_actions.touch_conversation(conversation)
 
     db.commit()

@@ -82,9 +82,7 @@ export default function AskScreen() {
             placeholder="Ask about anything"
             disabled={!online}
             disabledLabel="Ask needs a connection"
-            onSend={(text, web) =>
-              router.push({ pathname: "/ask/[id]", params: { id: randomUUID(), q: text, web: web ? "1" : "0" } })
-            }
+            onSend={(text) => router.push({ pathname: "/ask/[id]", params: { id: randomUUID(), q: text } })}
           />
         </View>
         <View style={{ flex: 2 }} />

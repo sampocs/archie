@@ -144,6 +144,12 @@ appId: com.sampocs.archie
     id: "screen-back"
 - tapOn:
     id: "screen-back"
+# The tab bar ignores a tap while History is still sliding away, so land on the Ask tab first.
+- extendedWaitUntil:
+    visible:
+      id: "ask-history"
+    timeout: 10000
+- waitForAnimationToEnd
 - tapOn:
     id: "tab-review"
 - tapOn:

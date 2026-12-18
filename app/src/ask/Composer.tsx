@@ -16,8 +16,7 @@ type ComposerProps = {
   disabledLabel?: string;
   /** Keeps the field editable but blocks sending (an answer is still streaming). */
   sendDisabled?: boolean;
-  onSend: (text: string, web: boolean) => void;
-  initialWeb?: boolean;
+  onSend: (text: string) => void;
   // "bar": a one-line field beside its buttons, under a chat. "hero": the Ask tab's large box, buttons inside it.
   variant?: "bar" | "hero";
 };
@@ -27,20 +26,18 @@ const ICON_SIZE = 30;
 const HERO_MIN_HEIGHT = 96;
 const HERO_MAX_HEIGHT = 160;
 
-/** The question box: a field, the mic, the globe that forces a web search, and send. Offline it says why it is gone. */
+/** The question box: a field, the mic that dictates into it, and send. Offline it says why it is gone. */
 export function Composer({
   placeholder,
   disabled,
   disabledLabel,
   sendDisabled = false,
   onSend,
-  initialWeb = false,
   variant = "bar",
 }: ComposerProps) {
   const theme = useTheme();
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState("");
-  const [web, setWeb] = useState(initialWeb);
   const [micError, setMicError] = useState<string | null>(null);
   const { sessionKey } = useSession();
   const recorder = useRecorder({
@@ -71,10 +68,9 @@ export function Composer({
 
   function send(): void {
     if (cantSend) return;
-    onSend(text.trim(), web);
+    onSend(text.trim());
     setText("");
     setMicError(null);
-    setWeb(false);
     // The keyboard goes away so the answer arriving above has the whole screen.
     Keyboard.dismiss();
   }
@@ -107,21 +103,6 @@ export function Composer({
             color={recording ? theme.signals.missed : theme.colors.ink3}
           />
         )}
-      </Pressable>
-      <Pressable
-        testID="ask-web-toggle"
-        accessibilityLabel="Search the web"
-        accessibilityRole="button"
-        accessibilityState={{ selected: web }}
-        onPress={() => setWeb((current) => !current)}
-        hitSlop={8}
-        style={variant === "bar" ? { paddingBottom: 10 } : null}
-      >
-        <Ionicons
-          name={web ? "globe" : "globe-outline"}
-          size={ICON_SIZE}
-          color={web ? theme.colors.chrome : theme.colors.ink3}
-        />
       </Pressable>
       <Pressable
         testID="ask-send"

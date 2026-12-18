@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The chat-cards flow: log in, seed a chat holding a card-set proposal without a model, then save it with one card
-# unticked and open the Library item it made; then browse and practice those cards on the Review tab. Run from the repo root with the backend up (`make start-local`).
+# unticked and open the Library item it made; then browse and practice those cards on the Review tab. Last, a second
+# chat whose set is followed by one more exchange, saved from the Save beside Update cards at the end of the chat. Run from the repo root with the backend up (`make start-local`).
 # Spends nothing on models (the save queues one embedding of the item).
 set -euo pipefail
 
@@ -22,3 +23,13 @@ curl -fsS -X POST "$API/test/card-sets" \
   --data-binary @maestro/fixtures/chat_cards.json >/dev/null
 
 maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test maestro/chat_cards.yaml maestro/review_browse.yaml
+
+# The same cards under another title, with a follow-up exchange after them, so the set is open above the last answer.
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.update(title="Cookie flags", follow_up="Does SameSite matter here?"); print(json.dumps(d))' \
+  maestro/fixtures/chat_cards.json \
+  | curl -fsS -X POST "$API/test/card-sets" \
+    -H "Authorization: Bearer $KEY" \
+    -H 'content-type: application/json' \
+    --data-binary @- >/dev/null
+
+maestro ${MAESTRO_DEVICE:+--device "$MAESTRO_DEVICE"} test maestro/chat_cards_update.yaml

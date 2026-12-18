@@ -188,7 +188,7 @@ function CardPage({
               disabled={!online}
               disabledLabel="Ask needs a connection"
               sendDisabled={(thread.pending !== null && !thread.pending.live.failed) || thread.unanswered === "waiting"}
-              onSend={send}
+              onSend={(text) => send(text, false)}
             />
           )
         }

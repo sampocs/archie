@@ -78,6 +78,7 @@ RUNNERS: dict[str, Runner] = {
     "edit": Runner(target="maestro-edit", paid=True),
     "chat_cards": Runner(target="maestro-chat-cards", paid=False),
     "review_browse": Runner(target="maestro-chat-cards", paid=False),
+    "chat_cards_update": Runner(target="maestro-chat-cards", paid=False),
     "card_changes": Runner(target="maestro-card-changes", paid=False),
     "problems": Runner(target="maestro-problems", paid=False),
     "offline_1_login": Runner(target="maestro-offline", paid=False),

@@ -1,0 +1,51 @@
+appId: com.sampocs.archie
+---
+# Run by run_claude_import.sh: pastes a shared Claude chat's link into Add and imports it into Ask, which reads the
+# chat from claude.ai in a hidden web view, saves it and opens it with Make cards offered (not tapped: it would spend).
+# Needs the simulator online. CLAUDE_SHARE_URL is a claude.ai/share/... link.
+- runFlow: login.yaml
+- openLink: archie://dev/login?whitelisted=1
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 5000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "library-add"
+    timeout: 15000
+- tapOn:
+    id: "library-add"
+- runFlow:
+    when:
+      notVisible:
+        id: "add-url"
+    commands:
+      - tapOn:
+          id: "library-add"
+- extendedWaitUntil:
+    visible:
+      id: "add-url"
+    timeout: 5000
+- tapOn:
+    id: "add-url"
+- inputText: ${CLAUDE_SHARE_URL}
+# A Claude share link swaps the save options for one Import button.
+- assertNotVisible:
+    id: "add-save"
+- tapOn:
+    id: "add-import-chat"
+- extendedWaitUntil:
+    visible:
+      id: "import-working"
+    timeout: 5000
+    optional: true
+# Reading the page, saving and the pull that brings the chat back; the chat opens on its own with Make cards at the end.
+- extendedWaitUntil:
+    visible:
+      id: "answer-make-cards-.*"
+    timeout: 60000
+- assertNotVisible:
+    id: "import-failed"

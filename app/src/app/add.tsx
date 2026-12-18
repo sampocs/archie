@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Pressable, View } from "react-native";
 
+import { claudeShareId } from "@/ask/claudeShare";
 import { useSession } from "@/auth/session";
 import { lookupBook } from "@/books/api";
 import {
@@ -55,6 +56,8 @@ export default function AddScreen() {
   // Text that isn't an http(s) link is a book's title, and a Goodreads book link is a book too: the link options
   // step aside for Find book.
   const bookMode = isBookModeText(url);
+  // A chat shared from Claude goes to Ask, not the Library: the import screen reads it and opens it as a chat.
+  const claudeChatId = claudeShareId(url);
   const [choice, setChoice] = useState<CaptureChoice>(EMPTY_CHOICE);
   const collections = useCollectionsData().map(({ id, name }) => ({ id, name }));
   const [lastUsedId, setLastUsedId] = useState<string | null>(null);
@@ -176,7 +179,21 @@ export default function AddScreen() {
         keyboardType="default"
       />
       <Button testID="add-paste" label="Paste" variant="secondary" onPress={paste} />
-      {bookMode ? (
+      {claudeChatId ? (
+        <>
+          <Text variant="secondary" tone="ink2">
+            A chat from Claude. Import it into Ask to make cards from it, or to keep the chat going.
+          </Text>
+          <Button
+            testID="add-import-chat"
+            label="Import into Ask"
+            onPress={() => {
+              Keyboard.dismiss();
+              router.replace(`/ask/import?share=${claudeChatId}`);
+            }}
+          />
+        </>
+      ) : bookMode ? (
         <BookSection lookup={lookup} choice={bookChoice} onChoice={setBookChoice} onFind={findBook} onAdd={saveBook} />
       ) : (
         <>

@@ -3,6 +3,7 @@ import { close, openHostApp, type InitialProps } from "expo-share-extension";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 
+import { claudeShareId } from "@/ask/claudeShare";
 import { readSharedSessionKey } from "@/auth/keychain";
 import { lookupBook } from "@/books/api";
 import {
@@ -59,6 +60,8 @@ export function ShareSheet(props: InitialProps) {
   const [phase, setPhase] = useState<Phase>({ name: "editing" });
   // A Goodreads book link is a book: looked up for its cover and author, else added under the shared title.
   const isBook = url !== null && isGoodreadsBookUrl(url);
+  // A chat shared from Claude is imported into Ask by the app, which reads it in a web view the extension can't spare.
+  const claudeChatId = url !== null ? claudeShareId(url) : null;
   const [bookMatch, setBookMatch] = useState<BookMatch | null>(null);
   const [bookChoice, setBookChoice] = useState<BookChoice>(DEFAULT_BOOK_CHOICE);
 
@@ -148,7 +151,9 @@ export function ShareSheet(props: InitialProps) {
         testID="share-sheet"
         style={{ flex: 1, backgroundColor: theme.colors.bg, padding: theme.spacing.gutterCards, gap: theme.spacing.lg }}
       >
-        {url && isBook ? (
+        {claudeChatId ? (
+          <ClaudeChatShareBody onImport={() => openHostApp(`ask/import?share=${claudeChatId}`)} />
+        ) : url && isBook ? (
           <BookShareBody
             url={url}
             match={bookMatch}
@@ -266,6 +271,24 @@ function OutcomeView({ saved, onOpenArchie }: { saved: boolean; onOpenArchie: ()
       <Button label="Open Archie" onPress={onOpenArchie} />
       <Button label="Close" variant="secondary" onPress={close} />
     </View>
+  );
+}
+
+/** A chat shared from Claude: one button that opens Archie, which reads the chat and saves it as an Ask chat. */
+function ClaudeChatShareBody({ onImport }: { onImport: () => void }) {
+  const theme = useTheme();
+  return (
+    <>
+      <View style={{ gap: theme.spacing.xs }}>
+        <Text variant="headline">Chat from Claude</Text>
+        <Text variant="secondary" tone="ink2">
+          Import it into Ask to make cards from it, or to keep the chat going in Archie.
+        </Text>
+      </View>
+      <View style={{ flex: 1 }} />
+      <Button testID="share-import-chat" label="Import into Ask" onPress={onImport} />
+      <Button label="Cancel" variant="secondary" onPress={close} />
+    </>
   );
 }
 

@@ -53,10 +53,9 @@ export function CardSetSheet({ set, data, currentId, visible, online, onClose, o
   const [ticked, setTicked] = useState<boolean[]>(() => set.cards.map(() => true));
   const cardIds = set.cards.map((card) => card.id).join(",");
 
-  // Every card starts ticked each time the sheet opens, and whenever its cards change (one removed, say).
-  useEffect(() => {
-    if (visible) setTicked(cardIds.split(",").map(() => true));
-  }, [visible, cardIds]);
+  // Every card starts ticked, and again whenever the cards change (one removed, or the next card's set); a trip to a
+  // card's page and back keeps the ticks.
+  useEffect(() => setTicked(cardIds.split(",").map(() => true)), [cardIds]);
 
   const allTicked = ticked.every(Boolean);
   const pick = cardPickOf(

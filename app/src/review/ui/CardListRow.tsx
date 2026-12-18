@@ -82,20 +82,23 @@ export function CardListRow({
         },
       ]}
     >
-      <Pressable
-        testID={`${testIDPrefix}-row-${index}`}
-        onPress={onPress ?? (() => router.push({ pathname: "/card/[id]", params: { id: card.id, from: backLabel } }))}
-        style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
-      >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
+        {/* Outside the row's Pressable, which VoiceOver and Maestro see as one element that hides what is inside it. */}
         {start}
-        <View style={{ flex: 1, gap: theme.spacing.xs }}>
-          <Text>{card.question}</Text>
-          <Text variant="secondary" tone="ink3">
-            {`${detail}${edited ? " · Edited" : ""}`}
-          </Text>
-        </View>
-        {end}
-      </Pressable>
+        <Pressable
+          testID={`${testIDPrefix}-row-${index}`}
+          onPress={onPress ?? (() => router.push({ pathname: "/card/[id]", params: { id: card.id, from: backLabel } }))}
+          style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
+        >
+          <View style={{ flex: 1, gap: theme.spacing.xs }}>
+            <Text>{card.question}</Text>
+            <Text variant="secondary" tone="ink3">
+              {`${detail}${edited ? " · Edited" : ""}`}
+            </Text>
+          </View>
+          {end}
+        </Pressable>
+      </View>
     </SwipeRow>
   );
 }

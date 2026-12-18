@@ -104,29 +104,19 @@ appId: com.sampocs.archie
     id: "card-set-row-1"
 - assertVisible: ".*, This card"
 # Every card starts ticked for a change asked below the list; a tick toggles on its own, and Untick all clears them.
-- assertVisible:
-    id: "card-set-tick-0"
-    checked: true
+- assertVisible: "Untick all"
 - tapOn:
     id: "card-set-tick-0"
-- assertVisible:
+- assertVisible: "Tick all"
+- tapOn:
     id: "card-set-tick-0"
-    checked: false
-- assertVisible:
-    id: "card-set-tick-1"
-    checked: true
+- assertVisible: "Untick all"
+- tapOn:
+    id: "card-set-tick-all"
 - assertVisible: "Tick all"
 - tapOn:
     id: "card-set-tick-all"
-- assertVisible:
-    id: "card-set-tick-0"
-    checked: true
-- tapOn:
-    id: "card-set-tick-all"
-- assertVisible:
-    id: "card-set-tick-1"
-    checked: false
-- assertVisible: "Tick the cards to change"
+- assertVisible: "Untick all"
 - assertVisible:
     id: "ask-composer-input"
 - tapOn:

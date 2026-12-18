@@ -1,3 +1,4 @@
+# Baseline: run unchanged on main to compare with PR 109.
 appId: com.sampocs.archie
 ---
 # Run after run_card_changes.sh has saved a card set and seeded a chat about one of its cards holding a card-changes

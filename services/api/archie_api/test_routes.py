@@ -135,7 +135,8 @@ def seed_note_write_up(
 class SeedCardSetRequest(card_set_tools.CardSetIn):
     """A ready-made card set for a chat, so Maestro needs no model; without `conversation_id` (or with an unknown one)
     a chat with one exchange about `title` is made first, about the note `about_note_id` when given. With `follow_up`,
-    one more exchange (that question and a short answer) comes after the set, so the set is open above the last answer."""
+    one more exchange (that question and a short answer) comes after the set, which leaves it open above the last
+    answer."""
 
     __test__ = False
 

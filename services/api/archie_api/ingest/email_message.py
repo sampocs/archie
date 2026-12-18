@@ -276,7 +276,8 @@ def _as_https(source: str) -> str:
     """`source` with an `http://` scheme upgraded to https, as browsers upgrade mixed content.
 
     Some senders' open pixels are plain http (TLDR's, on an Amazon SES tracking domain), and the worker only fetches
-    https. TLDR's tracking host answers the same path over https (checked 2026-12-18); one that doesn't just logs a miss.
+    https. TLDR's tracking host answers the same path over https (checked 2026-12-18); a host that doesn't is
+    logged as a miss.
     """
     if source[: len(_HTTP_PREFIX)].lower() == _HTTP_PREFIX:
         return _HTTPS_PREFIX + source[len(_HTTP_PREFIX) :]

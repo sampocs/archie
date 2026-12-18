@@ -207,11 +207,9 @@ describe("small helpers", () => {
 });
 
 describe("doneSummaryLine", () => {
-  it("says how many and how long, then when the next review is", () => {
-    expect(doneSummaryLine(1, 1, null, NOW)).toBe("1 card in 1 minute.");
-    expect(doneSummaryLine(8, 4, { at: new Date(dayAt(1)), count: 5 }, NOW)).toBe(
-      "8 cards in 4 minutes. Next review tomorrow: 5 cards.",
-    );
+  it("says how many and how long", () => {
+    expect(doneSummaryLine(1, 1)).toBe("1 card in 1 minute.");
+    expect(doneSummaryLine(8, 4)).toBe("8 cards in 4 minutes.");
   });
 });
 

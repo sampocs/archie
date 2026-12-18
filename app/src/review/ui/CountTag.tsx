@@ -7,7 +7,7 @@ import { useTheme } from "@/theme/useTheme";
 // The tag's background: its signal colour at about 14% (hex alpha).
 const TINT_ALPHA = "24";
 
-type CountTagProps = { label: string; signal: "gotIt" | "missed"; testID?: string };
+type CountTagProps = { label: string; signal: "gotIt" | "partly" | "missed"; testID?: string };
 
 /** A small mono tag in a signal colour on its own tint: green "4 due", red "missed 2×". */
 export function CountTag({ label, signal, testID }: CountTagProps) {

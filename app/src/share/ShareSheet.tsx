@@ -3,6 +3,8 @@ import { close, openHostApp, type InitialProps } from "expo-share-extension";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 
+import { claudeShareId } from "@/ask/claudeShare";
+import { ClaudeImportIllustration, ClaudeImportSteps } from "@/ask/ClaudeImportHero";
 import { readSharedSessionKey } from "@/auth/keychain";
 import { lookupBook } from "@/books/api";
 import {
@@ -59,6 +61,8 @@ export function ShareSheet(props: InitialProps) {
   const [phase, setPhase] = useState<Phase>({ name: "editing" });
   // A Goodreads book link is a book: looked up for its cover and author, else added under the shared title.
   const isBook = url !== null && isGoodreadsBookUrl(url);
+  // A chat shared from Claude is imported into Ask by the app, which reads it in a web view the extension can't spare.
+  const claudeChatId = url !== null ? claudeShareId(url) : null;
   const [bookMatch, setBookMatch] = useState<BookMatch | null>(null);
   const [bookChoice, setBookChoice] = useState<BookChoice>(DEFAULT_BOOK_CHOICE);
 
@@ -148,7 +152,9 @@ export function ShareSheet(props: InitialProps) {
         testID="share-sheet"
         style={{ flex: 1, backgroundColor: theme.colors.bg, padding: theme.spacing.gutterCards, gap: theme.spacing.lg }}
       >
-        {url && isBook ? (
+        {claudeChatId ? (
+          <ClaudeChatShareBody onImport={() => openHostApp(`ask/import?share=${claudeChatId}`)} />
+        ) : url && isBook ? (
           <BookShareBody
             url={url}
             match={bookMatch}
@@ -266,6 +272,30 @@ function OutcomeView({ saved, onOpenArchie }: { saved: boolean; onOpenArchie: ()
       <Button label="Open Archie" onPress={onOpenArchie} />
       <Button label="Close" variant="secondary" onPress={close} />
     </View>
+  );
+}
+
+/** A chat shared from Claude: a picture of the chat becoming cards, what importing gives, and one button that opens
+ * Archie, which reads the chat and saves it as an Ask chat. */
+function ClaudeChatShareBody({ onImport }: { onImport: () => void }) {
+  const theme = useTheme();
+  return (
+    <>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", gap: theme.spacing.xl }}>
+        <ClaudeImportIllustration />
+        <View style={{ gap: theme.spacing.sm, alignItems: "center" }}>
+          <Text variant="articleTitle" style={{ textAlign: "center" }}>
+            Bring this chat into Archie
+          </Text>
+          <Text variant="secondary" tone="ink2" style={{ textAlign: "center" }}>
+            It opens in Ask, just like a chat you started there.
+          </Text>
+        </View>
+        <ClaudeImportSteps />
+      </ScrollView>
+      <Button testID="share-import-chat" label="Import into Ask" onPress={onImport} />
+      <Button label="Cancel" variant="secondary" onPress={close} />
+    </>
   );
 }
 

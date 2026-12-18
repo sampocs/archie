@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 
 import { aboutTitleOf } from "@/ask/aboutTitle";
 import { pickParam } from "@/ask/cardPick";
+import { CardChangesBar } from "@/ask/CardChangesBar";
 import { backLabelOf } from "@/ask/chatChrome";
 import { ChatThread, useChatThread } from "@/ask/ChatThread";
 import { confirmDeleteChat, promptChatName } from "@/ask/chatPrompts";
@@ -14,6 +15,7 @@ import { Composer } from "@/ask/Composer";
 import { ItemSheet } from "@/ask/ItemSheet";
 import type { AboutKind } from "@/ask/types";
 import { useAskAvailable } from "@/ask/useAskAvailable";
+import { ChangesBarContext, useChangesBar } from "@/ask/useChangesBar";
 import { useChat } from "@/ask/useChats";
 import { deleteConversation, renameConversation } from "@/db/actions";
 import { db } from "@/db/client";
@@ -56,7 +58,8 @@ export default function ChatScreen() {
     aboutKind: conversation?.aboutKind,
     aboutKnown: conversationLoaded || about !== null,
   });
-  const { pending, send, unanswered, openCardSet } = thread;
+  const { pending, send, unanswered, openCardSet, openChanges } = thread;
+  const bar = useChangesBar();
   const [toast, setToast] = useState<string | null>(null);
   const [itemOpen, setItemOpen] = useState(false);
   // Stable, so a re-render (a pull landing) doesn't restart the toast's timer.
@@ -94,6 +97,7 @@ export default function ChatScreen() {
         title="Ask"
         nav={{ title: conversation?.title ?? "", backLabel: backLabelOf(params.fromNote, aboutTitle) }}
         onBack={router.back}
+        {...bar.screen}
         headerRight={
           conversation && conversation.deletedAt === null ? (
             <MoreMenu
@@ -132,6 +136,15 @@ export default function ChatScreen() {
         }
         footer={
           <View style={{ gap: theme.spacing.sm }}>
+            {openChanges && bar.offScreen ? (
+              <CardChangesBar
+                changes={openChanges}
+                kept={thread.changeTicksFor({ id: openChanges.id, cards: openChanges.changes })}
+                online={online}
+                onView={bar.scrollToProposal}
+                onToast={setToast}
+              />
+            ) : null}
             {aboutTitle && liveAboutSource ? (
               <Pressable
                 testID="chat-about"
@@ -173,8 +186,10 @@ export default function ChatScreen() {
           </View>
         }
       >
-        <View testID="chat-screen" style={{ gap: theme.spacing.lg }}>
-          <ChatThread thread={thread} online={online} onToast={setToast} />
+        <View ref={bar.rootRef} onLayout={bar.onRootLayout} testID="chat-screen" style={{ gap: theme.spacing.lg }}>
+          <ChangesBarContext.Provider value={bar.register}>
+            <ChatThread thread={thread} online={online} onToast={setToast} />
+          </ChangesBarContext.Provider>
         </View>
       </Screen>
       {liveAboutSource ? (

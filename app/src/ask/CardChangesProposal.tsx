@@ -1,5 +1,5 @@
 import { useNavigation, useRouter } from "expo-router";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { View } from "react-native";
 
 import { UnauthorizedError } from "@/api/client";
@@ -23,6 +23,7 @@ import {
   cardChangesBlock,
   changeDiff,
   itemHref,
+  skippedLine,
   type CardChange,
   type CardChangeView,
   type CardChangesView,
@@ -34,11 +35,9 @@ import {
   DecideButtons,
   HeaderLine,
   InlineAction,
-  KeepMark,
   PagerToggle,
-  STRUCK,
-  Tick,
 } from "./ProposalParts";
+import { ChangesBarContext } from "./useChangesBar";
 import { useCardChangesRow, useTopicIdOfPrimer } from "./useCardChanges";
 import { useCardSetMode } from "./useCardSets";
 
@@ -62,10 +61,11 @@ const UNDO_CONFLICT = "These cards changed since, so Undo can't put them back.";
 
 /**
  * Card changes Ask proposed on one item (a split, a merge, an added card): the item's line, the rows one at a time (or
- * all in a list) with a Keep tick and an EDITED / NEW / REMOVED badge each, then Apply K and Discard. Apply and Undo
- * each do every kept row or nothing. Once applied it shows what changed with Undo and Open; discarded, replaced or
- * changed-since ones shrink to one line. Nothing here writes the phone's cards: the server's answer is stored and the
- * cards follow by sync.
+ * all in a list) with an EDITED / NEW / REMOVED badge and a Skip link each, then Apply K and Discard. A skipped row
+ * folds to one line saying what happens to its card instead, with Undo. Apply and Undo each do every kept row or
+ * nothing. Once applied it shows what changed with Undo and Open; discarded, replaced or changed-since ones shrink to
+ * one line whose Show opens their rows read-only, never to be applied. Nothing here writes the phone's cards: the
+ * server's answer is stored and the cards follow by sync.
  */
 export function CardChangesProposal({
   changes: streamed,
@@ -79,52 +79,58 @@ export function CardChangesProposal({
 }: CardChangesProposalProps) {
   const theme = useTheme();
   const router = useRouter();
-  const navigation = useNavigation();
-  const { sessionKey } = useSession();
   // The stored row wins once the phone has it: it carries what Apply, Undo or Discard did.
   const proposal = useCardChangesRow(streamed.id) ?? streamed;
   const block = cardChangesBlock(proposal, replacedLive);
   const topicId = useTopicIdOfPrimer(proposal.itemKind === "topic_primer" ? proposal.itemId : null);
   const [page, setPage] = useState(0);
   const [mode, setMode] = useCardSetMode();
-  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(false);
+  const { busy, act } = useCardChangesActions(onToast, onApplied);
+  // The open proposal reports where it is, so the page's bar can tell when it's scrolled out of view.
+  const register = useContext(ChangesBarContext);
   const id = proposal.id;
-
-  if (block.kind === "collapsed") {
-    return (
-      <CollapsedLine testID={`card-changes-${id}`} statusTestID="card-changes-status" left={block.left} right={block.right} />
-    );
-  }
-
-  function act(send: (sessionKey: string) => Promise<{ status: string }>, conflict: string | null): void {
-    if (!sessionKey || busy) return;
-    setBusy(true);
-    send(sessionKey)
-      .then((row) => {
-        // An Apply that found a card changed since answers `stale` and wrote nothing, so it doesn't count as applied.
-        if (row.status === "stale") return;
-        haptic("success");
-        if (row.status === "applied" && navigation.isFocused()) onApplied?.();
-      })
-      .catch((error) => {
-        if (error instanceof UnauthorizedError) {
-          void clearSession();
-          return;
-        }
-        // Any other 409 means the server already moved the proposal on; the sync below brings its state.
-        if (isNotFound(error)) onToast(GONE);
-        else if (isConflict(error) && conflict) onToast(conflict);
-        else if (!isConflict(error)) onToast(NETWORK_FAILED);
-      })
-      .finally(() => {
-        setBusy(false);
-        requestSync();
-      });
-  }
 
   const href = itemHref(proposal.itemKind, proposal.itemId, topicId);
   const openItem = href ? () => router.push(href) : null;
   const header = <HeaderLine testID="card-changes-item" text={`▤ Cards · ${proposal.title}`} onPress={openItem} />;
+
+  if (block.kind === "collapsed" && !shown) {
+    return (
+      <CollapsedLine
+        testID={`card-changes-${id}`}
+        statusTestID="card-changes-status"
+        left={block.left}
+        right={block.right}
+        action={{ testID: "card-changes-show", label: "Show", onPress: () => setShown(true) }}
+      />
+    );
+  }
+
+  if (block.kind === "collapsed") {
+    return (
+      <Card testID={`card-changes-${id}`} style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}>
+        {header}
+        <View testID="card-changes-read-only" style={{ gap: theme.spacing.md, opacity: READ_ONLY_OPACITY }}>
+          {proposal.changes.map((row, index) => (
+            <View key={index} style={{ gap: theme.spacing.xs }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
+                <Text variant="monoLabel" tone="ink3">{`${index + 1}`}</Text>
+                <Badge change={row.change} index={index} />
+              </View>
+              <CardText row={row} />
+            </View>
+          ))}
+        </View>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: theme.spacing.md }}>
+          <Text testID="card-changes-status" variant="secondary" tone="ink3" style={{ flexShrink: 1 }}>
+            {block.readOnly}
+          </Text>
+          <InlineAction testID="card-changes-hide" label="Hide" onPress={() => setShown(false)} />
+        </View>
+      </Card>
+    );
+  }
 
   if (block.kind === "applied" || block.kind === "undone") {
     const applied = block.kind === "applied";
@@ -162,7 +168,11 @@ export function CardChangesProposal({
   };
 
   return (
-    <Card testID={`card-changes-${id}`} style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}>
+    <Card
+      ref={ready ? register : undefined}
+      testID={`card-changes-${id}`}
+      style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}
+    >
       {header}
       <Text variant="secondary" tone="ink2">
         {proposal.description}
@@ -199,56 +209,84 @@ export function CardChangesProposal({
 
 type RowProps = { row: CardChangeView; index: number; kept: boolean; onToggle: () => void };
 
-/** One row of the pager, tappable as a whole to flip Keep: its badge and tick, then the card as it will be (or as it is now, for a removal). */
+/** One row of the pager: its badge and Skip, then the card as it will be (or as it is now, for a removal). */
 function ChangeFace({ row, index, kept, onToggle }: RowProps) {
   const theme = useTheme();
+  if (!kept) return <SkippedRow change={row.change} index={index} onUndo={onToggle} />;
   return (
-    <Tappable
-      // Not one accessible element: that would hide the card's text from VoiceOver. The tick carries the checkbox.
-      accessible={false}
-      onPress={onToggle}
+    <View
+      testID="card-changes-row"
+      style={{
+        borderWidth: 1,
+        borderColor: theme.colors.line,
+        borderRadius: theme.radii.chip,
+        padding: theme.spacing.md,
+        gap: theme.spacing.sm,
+      }}
     >
-      <View
-        testID="card-changes-row"
-        style={{
-          borderWidth: 1,
-          borderColor: theme.colors.line,
-          borderRadius: theme.radii.chip,
-          padding: theme.spacing.md,
-          gap: theme.spacing.sm,
-        }}
-      >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Badge change={row.change} index={index} />
-          <KeepMark testID={`card-changes-keep-${index}`} label={`Keep change ${index + 1}`} kept={kept} />
-        </View>
-        <CardText row={row} kept={kept} />
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <Badge change={row.change} index={index} />
+        <SkipLink index={index} onPress={onToggle} />
       </View>
-    </Tappable>
+      <CardText row={row} />
+    </View>
   );
 }
 
-/** One numbered row of See all, tappable as a whole to flip Keep. */
+/** One numbered row of See all: number, badge and Skip, then the card; a skipped one is a single line. */
 function ChangeListRow({ row, index, kept, onToggle }: RowProps) {
   const theme = useTheme();
+  if (!kept) return <SkippedRow change={row.change} index={index} onUndo={onToggle} />;
   return (
-    <Tappable
-      // Not one accessible element: that would hide the card's text from VoiceOver. The tick carries the checkbox.
-      accessible={false}
-      onPress={onToggle}
-      style={{ flexDirection: "row", gap: theme.spacing.sm, alignItems: "flex-start" }}
+    <View testID="card-changes-row" style={{ gap: theme.spacing.xs }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
+        <Text variant="monoLabel" tone="ink3">{`${index + 1}`}</Text>
+        <Badge change={row.change} index={index} />
+        <View style={{ flex: 1 }} />
+        <SkipLink index={index} onPress={onToggle} />
+      </View>
+      <CardText row={row} />
+    </View>
+  );
+}
+
+function SkipLink({ index, onPress }: { index: number; onPress: () => void }) {
+  return (
+    <InlineAction
+      testID={`card-changes-skip-${index}`}
+      label="Skip"
+      accessibilityLabel={`Skip change ${index + 1}`}
+      onPress={onPress}
+    />
+  );
+}
+
+/** A skipped row, folded to what happens to its card instead ("Card 2 won't be removed"), with Undo to take it back. */
+function SkippedRow({ change, index, onUndo }: { change: CardChange; index: number; onUndo: () => void }) {
+  const theme = useTheme();
+  return (
+    <View
+      testID={`card-changes-skipped-${index}`}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.md,
+        backgroundColor: theme.colors.press,
+        borderRadius: theme.radii.chip,
+        paddingHorizontal: theme.spacing.md,
+        paddingVertical: theme.spacing.sm,
+      }}
     >
-      <View style={{ paddingTop: 2 }}>
-        <Tick testID={`card-changes-keep-${index}`} label={`Keep change ${index + 1}`} kept={kept} />
-      </View>
-      <View style={{ flex: 1, gap: theme.spacing.xs }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-          <Text variant="monoLabel" tone="ink3">{`${index + 1}`}</Text>
-          <Badge change={row.change} index={index} />
-        </View>
-        <CardText row={row} kept={kept} />
-      </View>
-    </Tappable>
+      <Text variant="secondary" tone="ink2" style={{ flex: 1 }}>
+        {skippedLine(change, index)}
+      </Text>
+      <InlineAction
+        testID={`card-changes-unskip-${index}`}
+        label="Undo"
+        accessibilityLabel={`Undo skipping change ${index + 1}`}
+        onPress={onUndo}
+      />
+    </View>
   );
 }
 
@@ -263,27 +301,24 @@ function Badge({ change, index }: { change: CardChange; index: number }) {
 }
 
 /**
- * The card's question, answer and detail. An unkept row fades and strikes through; a removed one is struck through in
- * the badge's colour. An edited row ends with "Keeps its review history · See change", which opens its diff in place.
+ * The card's question, answer and detail; a removed one is struck through in the badge's colour, detail too. An edited
+ * row ends with "Keeps its review history · See change", which opens its diff in place.
  */
-function CardText({ row, kept }: { row: CardChangeView; kept: boolean }) {
+function CardText({ row }: { row: CardChangeView }) {
   const theme = useTheme();
   const removedColor = useChangeColor("removed");
   const [diffOpen, setDiffOpen] = useState(false);
-  const struck = !kept || row.change === "removed";
-  const strike = { textDecorationLine: struck ? ("line-through" as const) : ("none" as const) };
-  const color = row.change === "removed" ? { color: removedColor } : undefined;
+  const removed = row.change === "removed";
+  const struck = removed ? { textDecorationLine: "line-through" as const, color: removedColor } : undefined;
 
   return (
     <View style={{ gap: theme.spacing.sm }}>
-      <View style={{ gap: theme.spacing.sm, opacity: kept ? 1 : STRUCK }}>
-        <Text style={[{ fontFamily: fontFamily.semibold }, strike, color]}>{row.question}</Text>
-        <DashedRule />
-        <Text variant="secondary" tone="ink2" style={[strike, color]}>
-          {row.answer}
-        </Text>
-        <DetailBullets lines={row.detail} tone="ink3" />
-      </View>
+      <Text style={[{ fontFamily: fontFamily.semibold }, struck]}>{row.question}</Text>
+      <DashedRule />
+      <Text variant="secondary" tone="ink2" style={struck}>
+        {row.answer}
+      </Text>
+      <DetailBullets lines={row.detail} tone="ink3" style={struck} />
       {row.change === "edited" ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
           <Text variant="secondary" tone="ink3">
@@ -311,4 +346,48 @@ function useChangeColor(change: CardChange): string {
   const theme = useTheme();
   if (change === "new") return theme.signals.gotIt;
   return change === "removed" ? theme.signals.missed : theme.signals.partly;
+}
+
+// How faded a replaced, discarded or changed-since proposal's rows are once Show opens them.
+const READ_ONLY_OPACITY = 0.6;
+
+/**
+ * Apply, Undo and Discard for a card-changes proposal, shared by its block and the waiting-changes bar above the
+ * composer. Each sends one request; the server's answer comes back by sync.
+ */
+export function useCardChangesActions(
+  onToast: (message: string) => void,
+  onApplied?: () => void,
+): { busy: boolean; act: (send: (sessionKey: string) => Promise<{ status: string }>, conflict: string | null) => void } {
+  const navigation = useNavigation();
+  const { sessionKey } = useSession();
+  const [busy, setBusy] = useState(false);
+
+  function act(send: (sessionKey: string) => Promise<{ status: string }>, conflict: string | null): void {
+    if (!sessionKey || busy) return;
+    setBusy(true);
+    send(sessionKey)
+      .then((row) => {
+        // An Apply that found a card changed since answers `stale` and wrote nothing, so it doesn't count as applied.
+        if (row.status === "stale") return;
+        haptic("success");
+        if (row.status === "applied" && navigation.isFocused()) onApplied?.();
+      })
+      .catch((error) => {
+        if (error instanceof UnauthorizedError) {
+          void clearSession();
+          return;
+        }
+        // Any other 409 means the server already moved the proposal on; the sync below brings its state.
+        if (isNotFound(error)) onToast(GONE);
+        else if (isConflict(error) && conflict) onToast(conflict);
+        else if (!isConflict(error)) onToast(NETWORK_FAILED);
+      })
+      .finally(() => {
+        setBusy(false);
+        requestSync();
+      });
+  }
+
+  return { busy, act };
 }

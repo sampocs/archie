@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import { claudeShareId } from "@/ask/claudeShare";
-import { ClaudeImportIllustration, ClaudeImportSteps } from "@/ask/ClaudeImportHero";
 import { readSharedSessionKey } from "@/auth/keychain";
 import { lookupBook } from "@/books/api";
 import {
@@ -153,7 +152,7 @@ export function ShareSheet(props: InitialProps) {
         style={{ flex: 1, backgroundColor: theme.colors.bg, padding: theme.spacing.gutterCards, gap: theme.spacing.lg }}
       >
         {claudeChatId ? (
-          <ClaudeChatShareBody onImport={() => openHostApp(`ask/import?share=${claudeChatId}`)} />
+          <ClaudeChatShareBody url={url ?? ""} onImport={() => openHostApp(`ask/import?share=${claudeChatId}`)} />
         ) : url && isBook ? (
           <BookShareBody
             url={url}
@@ -275,23 +274,20 @@ function OutcomeView({ saved, onOpenArchie }: { saved: boolean; onOpenArchie: ()
   );
 }
 
-/** A chat shared from Claude: a picture of the chat becoming cards, what importing gives, and one button that opens
- * Archie, which reads the chat and saves it as an Ask chat. */
-function ClaudeChatShareBody({ onImport }: { onImport: () => void }) {
+/** A chat shared from Claude, laid out like any shared link: its title and link, a line on what importing does, and one
+ * button that opens Archie, which reads the chat and saves it as an Ask chat. */
+function ClaudeChatShareBody({ url, onImport }: { url: string; onImport: () => void }) {
   const theme = useTheme();
   return (
     <>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", gap: theme.spacing.xl }}>
-        <ClaudeImportIllustration />
-        <View style={{ gap: theme.spacing.sm, alignItems: "center" }}>
-          <Text variant="articleTitle" style={{ textAlign: "center" }}>
-            Bring this chat into Archie
-          </Text>
-          <Text variant="secondary" tone="ink2" style={{ textAlign: "center" }}>
-            It opens in Ask, just like a chat you started there.
-          </Text>
-        </View>
-        <ClaudeImportSteps />
+      <View style={{ gap: theme.spacing.xs }}>
+        <Text variant="headline">Chat from Claude</Text>
+        <Text variant="secondary" tone="ink3" numberOfLines={1}>
+          {url}
+        </Text>
+      </View>
+      <ScrollView contentContainerStyle={{ gap: theme.spacing.lg }}>
+        <Text tone="ink2">Import it into Ask to make cards from it, or to keep the chat going in Archie.</Text>
       </ScrollView>
       <Button testID="share-import-chat" label="Import into Ask" onPress={onImport} />
       <Button label="Cancel" variant="secondary" onPress={close} />

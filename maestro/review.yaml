@@ -1,55 +1,48 @@
-# Review: a finished article's cards reach Today, a typed answer is graded, Next, Drop through to Done.
-# Needs the owner's keys in .env (a few cents: analyze, the primer and one Haiku grade); local backend only;
-# run it through `make maestro-review`.
+# Review: saved cards reach Today, a typed answer is graded, Next, Drop through to Done.
+# Cards are only made in a chat now, so run_review.sh seeds a chat holding a three-card set (no model) and this flow
+# saves it. Needs the owner's keys in .env (a few cents: one Haiku grade); local backend only; run it through
+# `make maestro-review`.
 appId: com.sampocs.archie
 ---
-- runFlow: login.yaml
-- openLink: archie://dev/login?whitelisted=1
-- extendedWaitUntil:
-    visible: "Open"
-    timeout: 5000
-    optional: true
+# Relaunch (keeping the login) so the app syncs on start and pulls the chat the runner just seeded.
+- launchApp
 - tapOn:
-    text: "Open"
-    optional: true
-- extendedWaitUntil:
-    visible: "Library"
-    timeout: 15000
+    id: "tab-ask"
 - tapOn:
-    id: "library-add"
-- runFlow:
-    when:
-      notVisible:
-        id: "add-url"
-    commands:
-      - tapOn:
-          id: "library-add"
+    id: "ask-history"
 - extendedWaitUntil:
     visible:
-      id: "add-url"
+      id: "ask-row-.*"
+    timeout: 30000
+- tapOn:
+    id: "ask-row-.*"
+- scrollUntilVisible:
+    element:
+      id: "card-set-save"
+    direction: DOWN
+    timeout: 15000
+- waitForAnimationToEnd:
     timeout: 5000
 - tapOn:
-    id: "add-url"
-- inputText: "https://paulgraham.com/greatwork.html"
-- tapOn: "Paste a link, or type a book's title."
-# Finished: the source is consumed at once, so its cards are reviewable as soon as analyze writes them.
-- tapOn:
-    id: "intent-finished"
-- tapOn:
-    id: "add-save"
+    id: "card-set-save"
+- extendedWaitUntil:
+    visible: "Saved to Library"
+    timeout: 10000
+# The saved cards are new, so they wait on Today; a relaunch leaves the chat for the tabs.
+- launchApp
 - tapOn:
     id: "tab-today"
 - extendedWaitUntil:
     visible:
       id: "today-review"
-    timeout: 240000
+    timeout: 30000
 - tapOn:
     id: "today-review"
 - assertVisible:
     id: "review-question"
 - tapOn:
     id: "review-answer-input"
-- inputText: "Work hard on something you find deeply interesting and keep at it"
+- inputText: "Because nothing looks it up; the signature alone is trusted until it expires"
 - tapOn:
     id: "review-submit"
 # Graded by the local backend's Haiku call (about a second; the phone gives up after 3 s).

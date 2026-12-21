@@ -7,7 +7,7 @@ import httpx
 import pytest
 import sqlalchemy
 import sqlalchemy.orm
-from archie_db import changes, models, pipeline, session, user_topics
+from archie_db import changes, models, session, user_topics
 from archie_shared import domains
 from archie_testing.harness import LiveStack
 
@@ -55,11 +55,9 @@ def _insert_source(
     with_card: bool = False,
     with_primer: bool = False,
     with_text: bool = False,
-    cards_off: bool = False,
-    pending_jobs: tuple[models.JobKind, ...] = (),
 ) -> str:
-    """A source the API can't create itself (a ready inbox newsletter), optionally with a live card, a primer, its
-    text, or jobs queued for it."""
+    """A source the API can't create itself (a ready inbox newsletter), optionally with a live card, a primer or its
+    text."""
     engine = session.engine_for(live_stack.database_url)
     with sqlalchemy.orm.Session(engine) as db:
         changes.lock_user_writes(db, user_id)
@@ -72,7 +70,6 @@ def _insert_source(
             state=state.value,
             intent="queue",
             processing=processing.value,
-            cards_off=cards_off,
             change_seq=changes.next_change_seq(),
         )
         db.add(source)
@@ -90,7 +87,6 @@ def _insert_source(
                     change_seq=changes.next_change_seq(),
                 )
             )
-        pipeline.enqueue_steps(db, source=source, steps=list(pending_jobs))
         if with_primer:
             db.add(
                 models.SourceArtifact(
@@ -205,61 +201,40 @@ def test_finish_with_queue_primer_puts_the_primer_at_the_top_of_the_queue(
     assert _jobs(live_stack, source_id) == jobs_before
 
 
-def test_finishing_a_queued_newsletter_analyzes_it_again_and_writes_a_requested_primer(
+def test_finishing_a_queued_newsletter_writes_only_a_requested_primer(
     live_stack: LiveStack, authed: httpx.Client
 ) -> None:
-    """A finished newsletter is re-analyzed (so it gets cards) unless an analysis is already pending, it has no text
-    or its cards are off; queueing its missing primer also writes one."""
+    """A finished newsletter is not analyzed again (its cards are made in a chat); queueing its missing primer writes
+    one."""
     user_id = _user_id(authed)
 
-    def newsletter(processing: models.ProcessingStatus, **extra: Any) -> str:
+    def newsletter() -> str:
         return _insert_source(
             live_stack,
             user_id=user_id,
             kind=models.SourceKind.NEWSLETTER,
             state=models.SourceState.QUEUED,
-            processing=processing,
-            **extra,
+            processing=models.ProcessingStatus.READY,
+            with_text=True,
         )
 
-    plain = newsletter(models.ProcessingStatus.READY, with_text=True)
-    with_primer = newsletter(models.ProcessingStatus.READY, with_text=True)
-    # Only its requested primer is being written: no analysis is pending, so it still needs one for its cards.
-    writing_primer = newsletter(
-        models.ProcessingStatus.PROCESSING, with_text=True, pending_jobs=(models.JobKind.PRIMER,)
-    )
-    still_analyzing = newsletter(
-        models.ProcessingStatus.PROCESSING, with_text=True, pending_jobs=(models.JobKind.ANALYZE,)
-    )
-    without_text = newsletter(models.ProcessingStatus.FAILED)
-    cards_off = newsletter(models.ProcessingStatus.READY, with_text=True, cards_off=True)
+    plain, with_primer = newsletter(), newsletter()
 
     _push(
         authed,
         _action("finish_source", {"id": plain}),
         _action("finish_source", {"id": with_primer, "queue_primer": True}),
-        _action("finish_source", {"id": writing_primer}),
-        _action("finish_source", {"id": still_analyzing}),
-        _action("finish_source", {"id": without_text}),
-        _action("finish_source", {"id": cards_off}),
     )
 
     plain_row, primed_row = _source(authed, plain), _source(authed, with_primer)
     assert (plain_row["state"], plain_row["processing"], plain_row["primer_queue_position"]) == (
         "consumed",
-        "processing",
+        "ready",
         None,
     )
-    assert _jobs(live_stack, plain) == ["analyze"]
+    assert _jobs(live_stack, plain) == []
     assert (primed_row["processing"], primed_row["primer_queue_position"]) == ("processing", 0)
-    assert _jobs(live_stack, with_primer) == ["analyze", "primer"]
-    assert _jobs(live_stack, writing_primer) == ["primer", "analyze"]
-    # Its pending analysis makes the cards (it checks the consumed state when it runs), so finishing adds no job.
-    assert _jobs(live_stack, still_analyzing) == ["analyze"]
-    assert _jobs(live_stack, without_text) == []
-    assert _jobs(live_stack, cards_off) == []
-    assert _source(authed, cards_off)["processing"] == "ready"
-    assert {_source(authed, item)["state"] for item in (still_analyzing, without_text)} == {"consumed"}
+    assert _jobs(live_stack, with_primer) == ["primer"]
 
 
 def test_a_repeated_action_is_a_duplicate_and_changes_nothing(authed: httpx.Client) -> None:
@@ -618,10 +593,11 @@ def test_primer_opened_and_snooze_apply_to_a_source_and_to_a_topic_primer(
     assert cleared["opened_at"] is None and cleared["change_seq"] > primer["change_seq"]
 
 
-def test_go_deeper_consumes_a_ready_inbox_item_and_queues_analysis_then_primer(
+def test_go_deeper_consumes_a_ready_inbox_item_and_queues_its_primer(
     live_stack: LiveStack, authed: httpx.Client
 ) -> None:
-    """A ready inbox newsletter becomes consumed and processing with analyze then primer jobs; a busy one is refused."""
+    """A ready inbox newsletter becomes consumed and processing with a primer job (no re-analysis: its cards are made
+    in a chat); a busy one is refused."""
     user_id = _user_id(authed)
     ready = _insert_source(
         live_stack,
@@ -644,7 +620,7 @@ def test_go_deeper_consumes_a_ready_inbox_item_and_queues_analysis_then_primer(
     assert results[0]["result"] == "applied"
     assert (row["state"], row["processing"]) == ("consumed", "processing")
     assert row["read_at"] is not None
-    assert _jobs(live_stack, ready) == ["analyze", "primer"]
+    assert _jobs(live_stack, ready) == ["primer"]
     assert results[1]["reason"] == "source is not ready"
     assert _jobs(live_stack, busy) == []
 

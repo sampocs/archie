@@ -47,6 +47,8 @@ import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { sourceCardsPath } from "@/item/sourceCards";
+import { startSourceCards } from "@/item/startSourceCards";
 import { FinishSheet } from "@/ui/FinishSheet";
 import { haptic } from "@/ui/haptics";
 import { useOnline } from "@/ui/useOnline";
@@ -126,6 +128,8 @@ export default function SourceScreen() {
   // Done and Make cards show while the note waits for its refresh: cards on, not refreshed, write-up written.
   const canRefresh = isNote && source.cardsOff === 0 && source.refreshedAt === null && summaryContent !== null;
   const footerModel = noteDoneFooter(askAvailable, online);
+  // Any other item's cards are made once it's done, in a chat (or waiting on Today while offline).
+  const cardsPath = sourceCardsPath(askAvailable, online);
 
   // `path` is where Make cards goes; plain Done passes null (no cards).
   function finishNote(path: MakeCardsPath | null): void {
@@ -199,6 +203,7 @@ export default function SourceScreen() {
               <ItemMenu
                 source={source}
                 cardCount={cards.length}
+                cardsPath={cardsPath}
                 primerWords={primerWords}
                 summaryVersions={summaryVersions}
                 primerVersions={primerVersions}
@@ -290,6 +295,10 @@ export default function SourceScreen() {
                 sourceId={source.id}
                 primerWords={primerWords}
                 cardsOff={source.cardsOff === 1}
+                cardsPath={cardsPath}
+                onMakeCards={() => {
+                  if (cardsPath !== null) startSourceCards(router, source, cardsPath);
+                }}
                 book={isBook ? { title: source.title ?? kindLabel(BOOK_KIND) } : undefined}
                 visible={finishOpen}
                 onClose={() => setFinishOpen(false)}

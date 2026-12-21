@@ -1,7 +1,20 @@
 appId: com.sampocs.archie
 ---
-# Free: no summary is needed, only a queued link to finish.
+# Free: no summary is needed, only a queued link to finish, and the chat that would make its cards is never opened.
+# Finishing offline with Make cards ticked leaves the cards waiting on Today instead of writing any.
 - runFlow: login.yaml
+# Signed in whitelisted, so Ask (and so the Make cards row) is available; example.net can't be read, so nothing is spent.
+- openLink: archie://dev/login?whitelisted=1
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 5000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Library"
+    timeout: 15000
 - tapOn:
     id: "library-add"
 - runFlow:
@@ -31,25 +44,59 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     visible: "Retry"
     timeout: 30000
+# Offline (the dev link forces it; the simulator never is), Make cards can't open its chat, so the cards will wait.
+- openLink: archie://dev/offline?on=1
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 5000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "item-finish"
+    timeout: 10000
 - tapOn:
     id: "item-finish"
 - tapOn:
     id: "finish-mostly"
-- tapOn:
-    id: "finish-make-cards"
+# Ticked by default, with the offline line under it.
+- assertVisible: "✓, Make cards, Offline · they'll wait on Today until you're back"
 - tapOn:
     id: "finish-save"
+- extendedWaitUntil:
+    visible: "Cards saved for later"
+    timeout: 10000
 - assertNotVisible:
     id: "item-finish"
 - assertVisible: "Mostly followed"
+# Back online (the override also resets on a relaunch), Today's banner offers to finish the waiting item's cards.
+- openLink: archie://dev/offline?on=0
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 5000
+    optional: true
 - tapOn:
-    id: "screen-back"
+    text: "Open"
+    optional: true
+- launchApp
+- tapOn:
+    id: "tab-today"
+- extendedWaitUntil:
+    visible:
+      id: "today-cards-waiting"
+      # The failed fetch can still leave the page's title ("Example Domain"), so match either name.
+      text: "Cards waiting for .*(example\\.net|Example Domain).*"
+    timeout: 15000
+# Nothing wrote cards behind the owner's back: with no cards, the menu has nothing to edit or remove.
+- tapOn:
+    id: "tab-library"
 - tapOn:
     id: "filter-done"
-- assertVisible: ".*example\\.net.*"
-# Its cards are off now, so the menu no longer offers "No cards for this".
 - tapOn: ".*example\\.net.*"
 - tapOn:
     id: "item-more"
 - assertVisible: "Change topic"
-- assertNotVisible: "No cards for this"
+- assertNotVisible: "Edit cards"
+- assertNotVisible: "Remove cards"

@@ -16,7 +16,11 @@ import { requestSync } from "@/sync/useSync";
 import { useTakesData } from "@/takes/useTakesData";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { useAskAvailable } from "@/ask/useAskAvailable";
+import { sourceCardsPath } from "@/item/sourceCards";
+import { startSourceCards } from "@/item/startSourceCards";
 import { FinishSheet } from "@/ui/FinishSheet";
+import { useOnline } from "@/ui/useOnline";
 import { GroupedList, RowBleedContext } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
 import { ItemRow } from "@/ui/ItemRow";
@@ -84,6 +88,8 @@ export function LibraryList(props: LibraryListProps) {
 function LibraryListBody({ data, query, filter, onFilterChange }: LibraryListProps) {
   const theme = useTheme();
   const now = useNow();
+  const router = useRouter();
+  const cardsPath = sourceCardsPath(useAskAvailable(), useOnline());
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -127,6 +133,10 @@ function LibraryListBody({ data, query, filter, onFilterChange }: LibraryListPro
           sourceId={sheet.id}
           primerWords={finishing?.primerWords ?? null}
           cardsOff={finishing?.cardsOff === 1}
+          cardsPath={cardsPath}
+          onMakeCards={() => {
+            if (finishing && cardsPath !== null) startSourceCards(router, finishing, cardsPath);
+          }}
           visible={sheetOpen}
           onClose={() => setSheetOpen(false)}
         />

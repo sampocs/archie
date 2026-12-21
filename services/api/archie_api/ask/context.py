@@ -403,12 +403,13 @@ def boost(db: orm.Session, *, conversation: models.Conversation) -> search.ItemR
     return None
 
 
-def note_title(db: orm.Session, *, conversation: models.Conversation) -> str | None:
-    """The title of the note the chat is about, whose cards a card set in it makes; None when it isn't about a note."""
+def card_source_title(db: orm.Session, *, conversation: models.Conversation) -> str | None:
+    """The title of the library item the chat is about, whose own cards a card set in it makes; None when the chat
+    isn't about one. A chat item doesn't count: a set made in a chat about it becomes a new chat item."""
     if conversation.about_source_id is None:
         return None
     source = db.get_one(models.Source, conversation.about_source_id)
-    return (source.title or source.url) if source.kind == models.SourceKind.NOTE else None
+    return None if source.kind == models.SourceKind.CHAT else (source.title or source.url)
 
 
 def _card_origin_boost(db: orm.Session, *, card_id: uuid.UUID) -> search.ItemRef | None:
@@ -482,9 +483,25 @@ def _source_text(db: orm.Session, *, source_id: uuid.UUID) -> str:
         content = summary.content["summary"]
         lines.append(f"Gist: {content['gist']}")
         lines += [f"- {item['idea']}" for item in content.get("key_ideas", [])]
+        lines += [f"- {item['fact']}" for item in content.get("numbers", [])]
     if source.note:
         lines.append(f"The owner's note: {source.note}")
+    lines += _source_cards_lines(db, source_id=source.id)
     return "\n".join(lines)
+
+
+def _source_cards_lines(db: orm.Session, *, source_id: uuid.UUID) -> list[str]:
+    """The item's live review cards with their ids, so a request to change them needs no find_cards; none, nothing."""
+    cards = db.scalars(
+        sqlalchemy.select(models.Card)
+        .where(models.Card.source_id == source_id, models.Card.deleted_at.is_(None))
+        .order_by(models.Card.created_at, models.Card.id)
+    ).all()
+    if not cards:
+        return []
+    lines = ["Its review cards (change several at once with propose_card_changes on this source):"]
+    lines += [f"- (card id {card.id}) {card.question} → {card.answer}" for card in cards]
+    return lines
 
 
 def _stored_question(

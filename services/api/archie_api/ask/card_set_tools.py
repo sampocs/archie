@@ -1,7 +1,7 @@
 """Ask's `propose_cards` tool: a cheat sheet and review cards from the chat, which the owner saves from the chat.
 
-In a chat about a note the set is the note's own cards: it is titled after the note and has no cheat sheet, since the
-note already has its write-up.
+In a chat about a library item (a note, article, episode, newsletter or book; not a chat item) the set is the item's
+own cards: it is titled after the item and has no cheat sheet, since the item already has its summary.
 
 A proposal changes nothing: it is validated here, shown to the owner at once as a `cards` event carrying the row as
 the phone will pull it, and stored with the answer by `save_proposals`, which marks the chat's earlier open proposals
@@ -34,8 +34,8 @@ MAX_TITLE_CHARACTERS = 120
 MAX_CHEAT_SHEET_CHARACTERS = 20_000
 MAX_CARDS = 10
 PROPOSED = "shown to the owner with Save and Discard; nothing is saved yet"
-# The validation context key that lets a set have no cheat sheet: it is for a note, which has its write-up.
-FOR_A_NOTE = "for_a_note"
+# The validation context key that lets a set have no cheat sheet: it is for a library item, which has its summary.
+FOR_A_SOURCE = "for_a_source"
 
 # A chat's cards are about what it established; foundation cards are for background a primer covers.
 CARD_KINDS = (
@@ -51,7 +51,7 @@ PROPOSE_CARDS_TOOL: dict[str, Any] = {
         "Propose review cards and a cheat sheet from this chat, when the owner asks for cards. The owner sees them "
         "with Keep ticks and taps Save; nothing is saved before that. title: a short name for the cheat sheet "
         f"(at most {MAX_TITLE_CHARACTERS} characters). cheat_sheet: markdown, at most "
-        f"{MAX_CHEAT_SHEET_CHARACTERS} characters, or empty in a chat about a note. cards: 1 to {MAX_CARDS}, "
+        f"{MAX_CHEAT_SHEET_CHARACTERS} characters, or empty in a chat about a library item. cards: 1 to {MAX_CARDS}, "
         "each a question (at most "
         f"{edit_tools.MAX_QUESTION_CHARACTERS} characters), its short answer (at most "
         f"{edit_tools.MAX_ANSWER_CHARACTERS}) and its detail lines (may be empty). To change a proposal, call this "
@@ -130,8 +130,8 @@ class CardSetIn(pydantic.BaseModel):
     @pydantic.field_validator("cheat_sheet")
     @classmethod
     def _cheat_sheet(cls, text: str, info: pydantic.ValidationInfo) -> str:
-        """Required, unless the set is for a note (the `FOR_A_NOTE` context)."""
-        if not text.strip() and not (info.context or {}).get(FOR_A_NOTE):
+        """Required, unless the set is for a library item (the `FOR_A_SOURCE` context)."""
+        if not text.strip() and not (info.context or {}).get(FOR_A_SOURCE):
             raise ValueError("must not be blank")
         return text.strip()
 
@@ -172,24 +172,24 @@ class ToolOutcome:
     proposal: Proposal | None = None
 
 
-def run(*, tool_use_id: str, tool_input: object, note_title: str | None) -> ToolOutcome:
+def run(*, tool_use_id: str, tool_input: object, source_title: str | None) -> ToolOutcome:
     """Validate a `propose_cards` call; a bad input is an error result the model can act on.
 
-    In a chat about a note (`note_title` given) the set is titled after the note and any cheat sheet is dropped: Save
-    puts only the cards on the note.
+    In a chat about a library item (`source_title` given) the set is titled after the item and any cheat sheet is
+    dropped: Save puts only the cards on the item.
     """
-    for_note = (
-        {**tool_input, "title": note_title[:MAX_TITLE_CHARACTERS], "cheat_sheet": ""}
-        if note_title is not None and isinstance(tool_input, dict)
+    for_source = (
+        {**tool_input, "title": source_title[:MAX_TITLE_CHARACTERS], "cheat_sheet": ""}
+        if source_title is not None and isinstance(tool_input, dict)
         else tool_input
     )
-    if note_title is not None and _has_foundation_card(tool_input):
+    if source_title is not None and _has_foundation_card(tool_input):
         return _error_outcome(
             tool_use_id=tool_use_id,
-            text="cards: a note's cards must not be foundation; use concept, mechanism or number",
+            text="cards: an item's cards must not be foundation; use concept, mechanism or number",
         )
     try:
-        card_set = CardSetIn.model_validate(for_note, context={FOR_A_NOTE: note_title is not None})
+        card_set = CardSetIn.model_validate(for_source, context={FOR_A_SOURCE: source_title is not None})
     except pydantic.ValidationError as error:
         return _error_outcome(tool_use_id=tool_use_id, text=edit_tools.error_text(error))
 

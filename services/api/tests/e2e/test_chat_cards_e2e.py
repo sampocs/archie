@@ -99,7 +99,7 @@ def _seed(
     title: str = TITLE,
     cheat_sheet: str = CHEAT_SHEET,
     cards: list[dict[str, Any]] = CARDS,
-    about_note_id: str | None = None,
+    about_source_id: str | None = None,
 ) -> dict[str, Any]:
     response = _seed_response(
         authed,
@@ -107,7 +107,7 @@ def _seed(
         title=title,
         cheat_sheet=cheat_sheet,
         cards=cards,
-        about_note_id=about_note_id,
+        about_source_id=about_source_id,
     )
     assert response.status_code == 200, response.text
     proposal: dict[str, Any] = response.json()
@@ -121,14 +121,14 @@ def _seed_response(
     title: str = TITLE,
     cheat_sheet: str = CHEAT_SHEET,
     cards: list[dict[str, Any]] = CARDS,
-    about_note_id: str | None = None,
+    about_source_id: str | None = None,
 ) -> httpx.Response:
     body = {
         "conversation_id": conversation_id,
         "title": title,
         "cheat_sheet": cheat_sheet,
         "cards": cards,
-        "about_note_id": about_note_id,
+        "about_source_id": about_source_id,
     }
     return authed.post("/test/card-sets", json=body)
 
@@ -596,7 +596,7 @@ def test_a_later_save_with_only_new_detail_versions_the_chats_card(live_stack: L
 def test_a_notes_set_never_rewrites_another_chats_card_detail(live_stack: LiveStack, owner: httpx.Client) -> None:
     """A card with the same question and answer made by another chat on the note keeps its own detail."""
     note_id = _seed_note(owner)
-    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_source_id=note_id)
     _save(owner, first["id"], [1])
     [mine] = [card for card in _rows(owner)["cards"] if card["question"] == CARDS[1]["question"]]
     other = _seed(
@@ -604,7 +604,7 @@ def test_a_notes_set_never_rewrites_another_chats_card_detail(live_stack: LiveSt
         title=NOTE_TITLE,
         cheat_sheet="",
         cards=[{**CARDS[1], "detail": ["A different line"]}],
-        about_note_id=note_id,
+        about_source_id=note_id,
     )
     assert other["conversation_id"] != first["conversation_id"]
 
@@ -824,7 +824,7 @@ def test_saving_a_notes_set_puts_the_kept_cards_on_the_note_and_writes_nothing_e
     """No chat item, no new artifacts and no search job: the kept cards belong to the note, and the set names it as
     where it was saved."""
     note_id = _seed_note(owner)
-    proposal = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    proposal = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_source_id=note_id)
     artifacts_before, embeds_before = _source_artifacts(live_stack), _embed_jobs(live_stack)
 
     response = _save(owner, proposal["id"], [2, 0])
@@ -848,7 +848,7 @@ def test_saving_a_notes_set_again_keeps_reviewed_cards_and_turns_cards_on(
     """The second set follows the chat rules on the note: an identical card stays, a reviewed dropped one stays, an
     unreviewed dropped one is retired, a new one is added; and a note whose cards were off has them on again."""
     note_id = _seed_note(owner, mark="import")
-    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_source_id=note_id)
     _save(owner, first["id"], [0, 1, 2])
     saved = {card["question"]: card["id"] for card in _rows(owner)["cards"]}
     with _db(live_stack) as db:
@@ -895,10 +895,10 @@ def test_saving_in_one_note_chat_leaves_the_worker_cards_and_other_chats_cards_l
             )
         )
         db.commit()
-    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_source_id=note_id)
     _save(owner, first["id"], [0, 1, 2])
     added = {"kind": "number", "question": "How much stETH does 1 ETH get?", "answer": "One stETH."}
-    second = _seed(owner, title=NOTE_TITLE, cheat_sheet="", cards=[added], about_note_id=note_id)
+    second = _seed(owner, title=NOTE_TITLE, cheat_sheet="", cards=[added], about_source_id=note_id)
     assert second["conversation_id"] != first["conversation_id"]
 
     assert _save(owner, second["id"], [0]).status_code == 200
@@ -914,7 +914,7 @@ def test_saving_a_set_in_a_note_chat_keeps_cards_a_card_changes_proposal_there_a
     out."""
     note_id = _seed_note(owner)
     user_id = int(owner.get("/me").json()["user_id"])
-    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    first = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_source_id=note_id)
     conversation_id = uuid.UUID(first["conversation_id"])
     added = "What does an LST earn?"
     with _db(live_stack) as db:
@@ -941,7 +941,9 @@ def test_saving_a_set_in_a_note_chat_keeps_cards_a_card_changes_proposal_there_a
         db.commit()
         proposal_id = str(row.id)
     assert owner.post(f"/ask/card-changes/{proposal_id}/apply", json={"kept": [0]}).status_code == 200
-    second = _seed(owner, conversation_id=str(conversation_id), title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    second = _seed(
+        owner, conversation_id=str(conversation_id), title=NOTE_TITLE, cheat_sheet="", about_source_id=note_id
+    )
 
     assert _save(owner, second["id"], [0]).status_code == 200
 
@@ -949,21 +951,38 @@ def test_saving_a_set_in_a_note_chat_keeps_cards_a_card_changes_proposal_there_a
     assert added in live
 
 
+def test_saving_an_articles_set_puts_the_kept_cards_on_the_article(owner: httpx.Client) -> None:
+    """Make cards after marking an article done: the set (no cheat sheet) is saved onto the article itself, with no
+    chat item made."""
+    article_id = str(uuid.uuid4())
+    add = {"id": article_id, "url": f"https://example.com/{article_id}", "intent": "finished"}
+    [added] = owner.post("/sync/push", json={"actions": [_action("add_source", add)]}).json()["results"]
+    assert added["result"] == "applied"
+    proposal = _seed(owner, title="An article", cheat_sheet="", about_source_id=article_id)
+
+    response = _save(owner, proposal["id"], [1])
+
+    assert (response.json()["status"], response.json()["saved_source_id"]) == ("saved", article_id)
+    rows = _rows(owner)
+    assert [source["kind"] for source in rows["sources"]] == ["article"]
+    assert [(card["question"], card["source_id"]) for card in rows["cards"]] == [(CARDS[1]["question"], article_id)]
+
+
 def test_a_notes_set_refusals(live_stack: LiveStack, owner: httpx.Client) -> None:
-    """An empty cheat sheet is refused outside a note's chat; a seed about another kind of item is 404; and Save once
-    the note is deleted is 404 and leaves the set open."""
+    """An empty cheat sheet is refused outside an item's chat; a seed about a chat item is 404; and Save once the note
+    is deleted is 404 and leaves the set open."""
     assert _seed_response(owner, cheat_sheet="").status_code == 422
     chat_item_id = _save(owner, _seed(owner)["id"], [0]).json()["saved_source_id"]
-    assert _seed_response(owner, cheat_sheet="", about_note_id=chat_item_id).status_code == 404
+    assert _seed_response(owner, cheat_sheet="", about_source_id=chat_item_id).status_code == 404
 
     note_id = _seed_note(owner)
-    proposal = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_note_id=note_id)
+    proposal = _seed(owner, title=NOTE_TITLE, cheat_sheet="", about_source_id=note_id)
     deleted = owner.post("/sync/push", json={"actions": [_action("delete_source", {"id": note_id})]})
     assert deleted.json()["results"][0]["result"] == "applied"
 
     response = _save(owner, proposal["id"], [0])
 
-    assert (response.status_code, response.json()["detail"]) == (404, "note not found")
+    assert (response.status_code, response.json()["detail"]) == (404, "item not found")
     statuses = {row["id"]: row["status"] for row in _rows(owner)["card_set_proposals"]}
     assert statuses[proposal["id"]] == "proposed"
     assert not [card for card in _rows(owner)["cards"] if card["source_id"] == note_id]

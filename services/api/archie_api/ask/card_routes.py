@@ -1,5 +1,5 @@
 """Save or discard a card set Ask proposed: Save turns it into the chat's Library item and its review cards, or, in a
-chat about a note, into the note's review cards.
+chat about a library item (any source but a chat item), into that item's review cards.
 
 Neither calls a model, so each runs in one transaction under the user's write lock. One chat has at most one live
 item (kind `chat`, tied by `chat_conversation_id`): the first Save creates it, later ones update it. The item's primer
@@ -7,7 +7,7 @@ is the cheat sheet, its summary a gist of it, and its text the chat's transcript
 through the queue or the analyze/primer pipeline. Its cards are the kept ones: a Save in a chat that already saved
 keeps an identical live card (and its review progress), adds the new ones, and retires the rest that were never
 reviewed; a reviewed card is never retired, so the owner's review progress survives a reworded or dropped card.
-A note's set follows the same card rules on the note itself: no chat item is made and nothing is written but cards.
+An item's set follows the same card rules on the item itself: no chat item is made and nothing is written but cards.
 Only cards saved from that chat can be retired there: the worker's cards, ones saved from another chat and ones a
 card-changes proposal in that chat added stay.
 """
@@ -31,7 +31,7 @@ from archie_api.ask import card_set_tools
 from archie_api.sync import schemas
 
 NO_CARD_SET = "card set not found"
-NO_NOTE = "note not found"
+NO_SOURCE = "item not found"
 CHAT_URL_PREFIX = "chat:"
 MAX_GIST_CHARACTERS = 300
 _SPEAKERS = {models.MessageRole.USER: "You", models.MessageRole.ASSISTANT: "Archie"}
@@ -70,14 +70,14 @@ def save(
     db: Annotated[orm.Session, fastapi.Depends(deps.get_db)],
     user: Annotated[models.User, fastapi.Depends(deps.current_user)],
 ) -> schemas.CardSetProposalOut:
-    """Write the card set to the chat's item (created on the first Save), or to the note the chat is about, with the
-    kept cards; 409 unless open, 404 when the note is gone."""
+    """Write the card set to the chat's item (created on the first Save), or to the library item the chat is about,
+    with the kept cards; 409 unless open, 404 when that item is gone."""
     changes.lock_user_writes(db, user.id)
     proposal = _open_proposal(db, user=user, proposal_id=proposal_id)
     if any(index < 0 or index >= len(proposal.cards) for index in body.kept):
         raise fastapi.HTTPException(status_code=422, detail="a kept index is out of range")
 
-    item = _about_note(db, proposal=proposal) or _written_chat_item(db, user=user, proposal=proposal)
+    item = _about_source(db, proposal=proposal) or _written_chat_item(db, user=user, proposal=proposal)
     _keep_cards(db, item=item, proposal=proposal, kept=body.kept)
 
     proposal.saved_source_id = item.id
@@ -132,14 +132,15 @@ def _open_proposal(db: orm.Session, *, user: models.User, proposal_id: uuid.UUID
     return proposal
 
 
-def _about_note(db: orm.Session, *, proposal: models.CardSetProposal) -> models.Source | None:
-    """The note the chat is about, cards turned back on, or None for any other chat; a deleted note is a 404."""
+def _about_source(db: orm.Session, *, proposal: models.CardSetProposal) -> models.Source | None:
+    """The library item the chat is about, cards turned back on, or None for any other chat (a chat item's chat
+    included); a deleted item is a 404."""
     conversation = db.get_one(models.Conversation, proposal.conversation_id)
     source = db.get(models.Source, conversation.about_source_id) if conversation.about_source_id is not None else None
-    if source is None or source.kind != models.SourceKind.NOTE:
+    if source is None or source.kind == models.SourceKind.CHAT:
         return None
     if source.deleted_at is not None:
-        raise fastapi.HTTPException(status_code=404, detail=NO_NOTE)
+        raise fastapi.HTTPException(status_code=404, detail=NO_SOURCE)
 
     # Saving is the owner asking for these cards, as for a chat item.
     source.cards_off = False
@@ -228,7 +229,7 @@ def _keep_cards(db: orm.Session, *, item: models.Source, proposal: models.CardSe
     """Make the chat's cards on the item the kept ones: identical ones stay as they are, new ones are added, and unkept
     ones are retired unless reviewed (a reviewed card is never retired, so its FSRS progress survives).
 
-    Only cards saved from this proposal's chat are retired; on a note the worker's cards, other chats' cards and cards
+    Only cards saved from this proposal's chat are retired; on an item the worker's cards, other chats' cards and cards
     a card-changes proposal in this chat added (those are the owner's to undo, not a set's to drop) stay.
     Identical cards (same question and answer) are matched against every live card on the item, so nothing is
     duplicated. A matched card from this chat takes the proposal's detail as its next version (the owner may have asked

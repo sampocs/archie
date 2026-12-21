@@ -23,8 +23,8 @@ from archie_shared.domains import Domain
 
 from archie_worker import content, timestamps
 
-ANALYZE_PROMPT_VERSION = "analyze-v3"
-PRIMER_PROMPT_VERSION = "primer-v3"
+ANALYZE_PROMPT_VERSION = "analyze-v4"
+PRIMER_PROMPT_VERSION = "primer-v4"
 TOPIC_PRIMER_PROMPT_VERSION = "topic-primer-v3"
 CLEAN_TEXT_PROMPT_VERSION = "clean-text-v1"
 
@@ -52,7 +52,8 @@ DOMAINS = [
 
 # Replay contract: the recorded analyze cassettes match on only the first 60 characters of this prompt, and all but
 # `analyze_greatwork` still hold the v1 request and response bodies (cards without `detail`). Wording past character 60
-# is not covered by any recording until a timed-source analyze cassette is recorded.
+# is not covered by any recording until a timed-source analyze cassette is recorded. Recordings from before v4 still
+# carry a `cards` list in their response, which the handler ignores: cards are made in a chat once a source is done.
 ANALYZE_SYSTEM = f"""You process sources for a personal learning app. A source is an article, an X post or thread, or \
 an episode (podcast or video) that the user consumed or plans to. A newsletter is an email digest; summarize its \
 main stories. The user wants "level 2" knowledge of its subject: \
@@ -72,13 +73,6 @@ Skip ads and sponsor reads.
 - is_educational: true when the source teaches something worth remembering (how things work, history, ideas, numbers). \
 false for pure entertainment such as banter, sports chat, jokes or gossip. A mostly entertaining source with real \
 teaching in it (e.g. how a contract works, why a play scheme succeeds) is still true.
-- cards: when is_educational is true, 3-5 open-recall review cards of kind concept, mechanism ("why does X cause Y") \
-or number (a rough figure worth knowing), written to the card rules below. Avoid trivia that only matters to this one \
-source. Cards come only from the educational stretches of a source: a mostly entertaining show with one educational \
-segment gets cards for that segment; still 3-5. When is_educational is false, cards is an empty list.
-
-{cards.CARD_RULES}
-
 {voice.READING_VOICE}"""
 
 FOUNDATION_CARDS_INSTRUCTIONS = f"""After the primer, add 2-3 foundation review cards: the background ideas this \
@@ -95,8 +89,6 @@ reader already has, so the source is easy to follow. It is not a summary of the 
 Read the text, work out which concepts, players, history, and numbers the author takes for granted, and explain those. \
 Write for a smart beginner: friendly, no assumed jargon, a 5-8 minute read (roughly 900-1400 words). Use markdown with \
 short sections and a title. Don't reveal the source's own conclusions or story beats.
-
-{FOUNDATION_CARDS_INSTRUCTIONS}
 
 {voice.READING_VOICE}"""
 
@@ -184,6 +176,22 @@ def preferences_block(notes: Sequence[card_rows.PreferenceNote]) -> str:
 
 CARD_KINDS = [models.CardKind.CONCEPT.value, models.CardKind.MECHANISM.value, models.CardKind.NUMBER.value]
 
+# A list of review cards, as the note and book card steps return them.
+CARDS_SCHEMA: dict[str, Any] = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "kind": {"type": "string", "enum": CARD_KINDS},
+            "question": {"type": "string"},
+            "answer": {"type": "string"},
+            "detail": cards.DETAIL_SCHEMA,
+        },
+        "required": ["kind", "question", "answer", "detail"],
+        "additionalProperties": False,
+    },
+}
+
 _NULLABLE_TIMESTAMP = {"type": ["string", "null"]}
 
 ANALYSIS_SCHEMA: dict[str, Any] = {
@@ -220,22 +228,8 @@ ANALYSIS_SCHEMA: dict[str, Any] = {
         "tags": {"type": "array", "items": {"type": "string"}},
         "concepts": {"type": "array", "items": {"type": "string"}},
         "is_educational": {"type": "boolean"},
-        "cards": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "kind": {"type": "string", "enum": CARD_KINDS},
-                    "question": {"type": "string"},
-                    "answer": {"type": "string"},
-                    "detail": cards.DETAIL_SCHEMA,
-                },
-                "required": ["kind", "question", "answer", "detail"],
-                "additionalProperties": False,
-            },
-        },
     },
-    "required": ["summary", "domain", "topic", "tags", "concepts", "is_educational", "cards"],
+    "required": ["summary", "domain", "topic", "tags", "concepts", "is_educational"],
     "additionalProperties": False,
 }
 
@@ -594,7 +588,7 @@ in a card.
 NOTE_CARDS_SCHEMA: dict[str, Any] = copy.deepcopy(
     {
         "type": "object",
-        "properties": {"cards": ANALYSIS_SCHEMA["properties"]["cards"]},
+        "properties": {"cards": CARDS_SCHEMA},
         "required": ["cards"],
         "additionalProperties": False,
     }
@@ -637,15 +631,8 @@ entry or other personal admin.
 {voice.READING_VOICE}"""
 
 
-def _write_up_schema() -> dict[str, Any]:
-    """`ANALYSIS_SCHEMA` without cards (a note's cards come from its own step), derived so the two never drift."""
-    schema = copy.deepcopy(ANALYSIS_SCHEMA)
-    del schema["properties"]["cards"]
-    schema["required"].remove("cards")
-    return schema
-
-
-NOTE_WRITE_UP_SCHEMA: dict[str, Any] = _write_up_schema()
+# A write-up has the analysis's shape (neither makes cards); one schema so the two never drift.
+NOTE_WRITE_UP_SCHEMA: dict[str, Any] = ANALYSIS_SCHEMA
 
 
 @dataclass(frozen=True)
@@ -778,7 +765,7 @@ BOOK_CARDS_SCHEMA: dict[str, Any] = copy.deepcopy(
         "type": "object",
         "properties": {
             "book_kind": {"type": "string", "enum": [kind.value for kind in BookKind]},
-            "cards": ANALYSIS_SCHEMA["properties"]["cards"],
+            "cards": CARDS_SCHEMA,
         },
         "required": ["book_kind", "cards"],
         "additionalProperties": False,

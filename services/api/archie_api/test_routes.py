@@ -134,14 +134,14 @@ def seed_note_write_up(
 
 class SeedCardSetRequest(card_set_tools.CardSetIn):
     """A ready-made card set for a chat, so Maestro needs no model; without `conversation_id` (or with an unknown one)
-    a chat with one exchange about `title` is made first, about the note `about_note_id` when given. With `follow_up`,
-    one more exchange (that question and a short answer) comes after the set, which leaves it open above the last
-    answer."""
+    a chat with one exchange about `title` is made first, about the library item `about_source_id` when given. With
+    `follow_up`, one more exchange (that question and a short answer) comes after the set, which leaves it open above
+    the last answer."""
 
     __test__ = False
 
     conversation_id: uuid.UUID | None = None
-    about_note_id: uuid.UUID | None = None
+    about_source_id: uuid.UUID | None = None
     follow_up: str | None = None
 
     @pydantic.field_validator("cheat_sheet")
@@ -160,8 +160,8 @@ def seed_card_set(
     """Add a `Make cards` question and an answer carrying the card set to the chat, as a real answer would."""
     changes.lock_user_writes(db, user.id)
     conversation = _seed_conversation(db, user=user, request=request)
-    if not request.cheat_sheet and context.note_title(db, conversation=conversation) is None:
-        raise fastapi.HTTPException(status_code=422, detail="cheat_sheet: must not be blank outside a note's chat")
+    if not request.cheat_sheet and context.card_source_title(db, conversation=conversation) is None:
+        raise fastapi.HTTPException(status_code=422, detail="cheat_sheet: must not be blank outside an item's chat")
 
     _seed_message(db, user=user, conversation=conversation, role=models.MessageRole.USER, text=MAKE_CARDS_MESSAGE)
     answer = _seed_message(
@@ -269,7 +269,7 @@ def _seed_conversation(db: orm.Session, *, user: models.User, request: SeedCardS
         id=request.conversation_id or uuid.uuid4(),
         user_id=user.id,
         title=question[: models.CONVERSATION_TITLE_LENGTH],
-        about_source_id=_seed_note_id(db, user=user, note_id=request.about_note_id),
+        about_source_id=_seed_about_source_id(db, user=user, source_id=request.about_source_id),
         change_seq=changes.next_change_seq(),
     )
     db.add(conversation)
@@ -282,14 +282,16 @@ def _seed_conversation(db: orm.Session, *, user: models.User, request: SeedCardS
     return conversation
 
 
-def _seed_note_id(db: orm.Session, *, user: models.User, note_id: uuid.UUID | None) -> uuid.UUID | None:
-    """`note_id` when it is the user's live note; another item is a 404."""
-    if note_id is None:
+def _seed_about_source_id(db: orm.Session, *, user: models.User, source_id: uuid.UUID | None) -> uuid.UUID | None:
+    """`note_id` when it is the user's live library item (any kind but a chat item); another item is a 404."""
+    if source_id is None:
         return None
-    note = db.get(models.Source, note_id)
-    if note is None or note.user_id != user.id or note.deleted_at is not None or note.kind != models.SourceKind.NOTE:
-        raise fastapi.HTTPException(status_code=404, detail="note not found")
-    return note_id
+    source = db.get(models.Source, source_id)
+    if source is None or source.user_id != user.id or source.deleted_at is not None:
+        raise fastapi.HTTPException(status_code=404, detail="item not found")
+    if source.kind == models.SourceKind.CHAT:
+        raise fastapi.HTTPException(status_code=404, detail="item not found")
+    return source_id
 
 
 def _seed_message(

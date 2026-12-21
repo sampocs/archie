@@ -112,7 +112,7 @@ def ask(
         # Read before the question is added, so the history holds only earlier exchanges.
         messages=[*earlier.turns, {"role": "user", "content": turn_text}],
         boost=context.boost(db, conversation=conversation),
-        note_title=context.note_title(db, conversation=conversation),
+        card_source_title=context.card_source_title(db, conversation=conversation),
         day_zone=day_zone,
         anthropic_key=settings.anthropic_api_key,
         openai_key=settings.openai_api_key or None,

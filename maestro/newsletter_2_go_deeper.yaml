@@ -9,7 +9,7 @@ appId: com.sampocs.archie
     visible: ".*Putting it to a vote.*"
     timeout: 180000
 - tapOn: ".*Putting it to a vote.*"
-# The summary has to be ready before Make review cards is offered.
+# The summary has to be ready before Make cards is offered.
 - extendedWaitUntil:
     notVisible: "Processing…"
     timeout: 120000
@@ -27,9 +27,35 @@ appId: com.sampocs.archie
     id: "item-finish"
 - tapOn:
     id: "item-more"
-- tapOn: "Make review cards"
-# The cards land below the summary, so scroll down to them while the worker writes them.
+# Make cards marks it done and opens a chat about it that proposes its cards; nothing writes them unseen.
+- tapOn: "Make cards"
+- extendedWaitUntil:
+    visible:
+      id: "chat-screen"
+    timeout: 15000
+- assertVisible: "Make cards"
+- scrollUntilVisible:
+    element:
+      id: "card-set-save"
+    direction: DOWN
+    centerElement: true
+    timeout: 180000
+# The item's set has no cheat sheet: the newsletter already has its summary.
+- assertNotVisible:
+    id: "card-set-cheat-sheet"
+# The set can still be laying out after it scrolls into view; a tap mid-layout lands on a card's Keep box instead.
+- waitForAnimationToEnd:
+    timeout: 5000
+# Saving closes the chat and the item together, and the toast follows.
+- tapOn:
+    id: "card-set-save"
+- extendedWaitUntil:
+    visible: ".*review cards? added from.*"
+    timeout: 15000
+- tapOn:
+    id: "filter-done"
+- tapOn: ".*Putting it to a vote.*"
 - scrollUntilVisible:
     element:
       id: "card-.*"
-    timeout: 300000
+    timeout: 60000

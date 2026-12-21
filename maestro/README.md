@@ -20,14 +20,14 @@ UI flows that drive the debug app on the iOS simulator against the local backend
 | `favorites.yaml` | Star an item from its page, find it under Library → Saved → Other, unstar it with a swipe; Saved shows its empty state |
 | `collections.yaml` | Save a link from the Library ＋ into a new collection, see it on the collection page and not in All, delete the collection from its tile |
 | `topics.yaml` | Topics: add, remove and restore a topic |
-| `finish_item.yaml` | Finish an item with "Make review cards" unticked: it leaves the queue, lands in the finished state, and its menu no longer offers "No cards for this" |
+| `finish_item.yaml` | Finish an item offline with "Make cards" ticked: it leaves the queue, lands in the finished state, "Cards saved for later" shows, Today's banner offers to finish its cards once back online, and no cards were written |
 | `topic_picker.yaml` | Signs in as `picker-user` (no topics chosen yet), the topic picker appears, pick topics and continue |
 | `today_primer.yaml` | finish an article with "Parts lost me", its queued primer appears in Up next, open it, Mark as done (real keys, a few cents) |
 | `takes.yaml` | Write a take from the Library ＋, open it from Takes, edit it into version 2, see Earlier versions and version 1, delete it |
 | `takes_clean.yaml` | Write a take with Clean it up on (whitelisted, a few cents), see the cleaned take, See what you said, and its cards |
-| `newsletter_*.yaml` + `run_newsletter.sh` | Log in, deliver a newsletter through `/ingest/email`, Add to queue then Undo (toast), Make review cards from the ••• menu |
+| `newsletter_*.yaml` + `run_newsletter.sh` | Log in, deliver a newsletter through `/ingest/email`, Add to queue then Undo (toast), Make cards from the ••• menu opens a chat about it, and saving its proposed cards puts them on the newsletter |
 | `brief.yaml` + `run_brief.sh` | Log in, deliver a news newsletter and an essay through `/ingest/email`, wait for the Today brief preview, open the brief, open a story's sources ("Covered by"), back, queue the essay, Done, the preview disappears (real keys, a few cents) |
-| `review.yaml` | Finish an article, its cards reach Today, review a typed answer (graded by Haiku, accepted answer shown), Next, Drop the rest to the Done screen, whose tally line counts the dropped cards (real keys, a few cents) |
+| `review.yaml` + `run_review.sh` | Seed a chat holding a three-card set through `/test/card-sets`, save it, its cards reach Today, review a typed answer (graded by Haiku, accepted answer shown), Next, Drop the rest to the Done screen, whose tally line counts the dropped cards (real keys, a few cents: one grade) |
 | `books.yaml` | Type a book's title in the Library ＋, Find book (live Open Library lookup), keep Reading, Add book; the book is under Library ▸ Reading, its page waits for the primer, and the primer is in Up next (spends a few cents: one book primer; `make maestro-books`) |
 | `sign_out.yaml` | Dev login, Settings tab, Sign out, back on the Apple sign-in screen |
 | `offline_*.yaml` + `run_offline.sh` | Add a link with the backend down ("1 change waiting"), restart it, the change syncs and the title arrives |

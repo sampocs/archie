@@ -19,7 +19,7 @@ OLD_CARD = {"kind": "concept", "question": "What is a JWT?", "answer": "A signed
 
 def _propose(**changes: object) -> card_set_tools.ToolOutcome:
     tool_input = {"title": "JWTs", "cheat_sheet": "# JWTs\n\nSigned tokens.", "cards": [CARD], **changes}
-    return card_set_tools.run(tool_use_id="t1", tool_input=tool_input, note_title=None)
+    return card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title=None)
 
 
 def test_a_valid_card_set_is_a_proposal_and_a_bad_one_an_error_the_model_can_fix() -> None:
@@ -49,32 +49,32 @@ def test_a_valid_card_set_is_a_proposal_and_a_bad_one_an_error_the_model_can_fix
         assert outcome.result["is_error"] and outcome.result["content"].startswith(f"Invalid input: {field}:")
 
 
-def test_a_chat_needs_a_cheat_sheet_but_a_notes_set_is_titled_after_the_note_without_one() -> None:
-    """A free-standing chat's blank cheat sheet is an error; in a chat about a note the set takes the note's title (cut
-    to the limit) and drops any cheat sheet the model wrote, so the empty one validates."""
+def test_a_chat_needs_a_cheat_sheet_but_an_items_set_is_titled_after_the_item_without_one() -> None:
+    """A free-standing chat's blank cheat sheet is an error; in a chat about a library item the set takes the item's
+    title (cut to the limit) and drops any cheat sheet the model wrote, so the empty one validates."""
     blank = _propose(cheat_sheet="  ")
     assert blank.proposal is None and blank.result["content"].startswith("Invalid input: cheat_sheet:")
 
     long_title = "Liquid staking " * 20
     tool_input = {"title": "Anything", "cheat_sheet": "# A sheet the note doesn't need", "cards": [CARD]}
-    for_note = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, note_title=long_title)
+    for_note = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title=long_title)
     assert for_note.proposal is not None and "is_error" not in for_note.result
     card_set = for_note.proposal.card_set
     assert (card_set.title, card_set.cheat_sheet) == (long_title[: card_set_tools.MAX_TITLE_CHARACTERS].strip(), "")
 
-    no_cards = card_set_tools.run(tool_use_id="t1", tool_input={**tool_input, "cards": []}, note_title="Staking")
+    no_cards = card_set_tools.run(tool_use_id="t1", tool_input={**tool_input, "cards": []}, source_title="Staking")
     assert no_cards.proposal is None and no_cards.result["content"].startswith("Invalid input: cards:")
 
 
-def test_a_notes_set_may_not_have_foundation_cards_but_a_chats_may() -> None:
-    """Foundation cards are background a primer covers; a note has its write-up, so the model must correct them."""
+def test_an_items_set_may_not_have_foundation_cards_but_a_chats_may() -> None:
+    """Foundation cards are background a primer covers; an item has its summary, so the model must correct them."""
     tool_input = {"title": "Staking", "cheat_sheet": "# Sheet", "cards": [{**CARD, "kind": "foundation"}]}
 
-    for_note = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, note_title="Staking")
+    for_note = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title="Staking")
     assert for_note.proposal is None and for_note.result["is_error"]
     assert "foundation" in for_note.result["content"]
 
-    in_chat = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, note_title=None)
+    in_chat = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title=None)
     assert in_chat.proposal is not None
 
 

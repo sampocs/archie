@@ -86,7 +86,8 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     visible:
       id: "today-cards-waiting"
-      text: "Cards waiting for .*example\\.net.*"
+      # The failed fetch can still leave the page's title ("Example Domain"), so match either name.
+      text: "Cards waiting for .*(example\\.net|Example Domain).*"
     timeout: 15000
 # Nothing wrote cards behind the owner's back: with no cards, the menu has nothing to edit or remove.
 - tapOn:

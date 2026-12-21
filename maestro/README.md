@@ -7,8 +7,8 @@ UI flows that drive the debug app on the iOS simulator against the local backend
 | `add_link.yaml` | Dev login, add a link from the Library ＋, the worker's title appears in Library |
 | `source_page.yaml` | Dev login as the owner's user, add a finished article with a reaction, open it from Library, wait for the primer, open it from the primer button, see "✓ Primed" |
 | `add_podcast.yaml` | Dev login as the owner's user, add a Spotify episode, open it from Library, wait for the primer, see the gist, a timestamp chip and the primer button (real keys, a few cents) |
-| `library_queue.yaml` | Library queue: reorder by drag, snooze from a swipe; Snoozed · 1 |
-| `today_queue.yaml` | Queue 11 links: Today's Up next shows 10 and loads the 11th on scrolling, a hold doesn't open a row, a swipe snoozes one (free) |
+| `library_queue.yaml` | Library queue: a hold opens a row's menu, Move to top swaps two rows, Snooze from the menu; Snoozed · 1 |
+| `today_queue.yaml` | Queue 11 links: Today's Up next shows 10 and loads the 11th on scrolling, a hold opens a row's menu and Snooze there snoozes it (free) |
 | `library_search.yaml` | Library search finds the item on the server and shows its matching quote, then the empty state for a query nothing matches (free) |
 | `edit.yaml` | Finish an article, Ask about it from its ••• menu, ask to drop a key idea, Apply, Undo, and find three Summary versions (real keys, a few cents; `make maestro-edit`) |
 | `ask.yaml` | Finish an article, ask about it on the Ask tab, see the Your library section, Make cards and wait for the proposed set, and find the chat in the list (real keys, a few cents; `make maestro-ask`) |

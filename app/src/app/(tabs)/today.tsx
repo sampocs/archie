@@ -275,7 +275,6 @@ export default function TodayScreen() {
             <QueueList
               entries={queued}
               limit={upNextLimit}
-              hasFooter={moreQueued > 0}
               rowActions={rowActions}
               testIDPrefix="up-next-row"
               renderRow={(entry, index) =>

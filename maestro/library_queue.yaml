@@ -1,7 +1,8 @@
 appId: com.sampocs.archie
 ---
 # Free to run: the dev test user isn't whitelisted, so both sources fail at analyze but keep their titles.
-# Two queued links, newest on top; neither a drag nor a hold on its own moves the top row; a swipe snoozes it.
+# Two queued links, newest on top; a drag without a hold doesn't move a row; a hold opens the row's menu, whose
+# Move to top and Snooze work.
 - runFlow: login.yaml
 - tapOn:
     id: "library-add"
@@ -46,29 +47,42 @@ appId: com.sampocs.archie
     text: ".*example\\.org.*"
     above:
       text: ".*example\\.com.*"
-# Maestro can't hold and then drag, so the reorder itself is checked by hand. A drag without the hold doesn't lift
-# the row, and a hold released in place doesn't open it.
+# Maestro can't hold and then drag, so the drag itself is checked by hand. A drag without the hold doesn't lift the
+# row.
 - swipe:
     from:
       id: "queue-row-0"
     direction: DOWN
     duration: 1500
-- longPressOn:
-    id: "queue-row-0"
-- assertVisible:
-    id: "filter-queued"
 - assertVisible:
     text: ".*example\\.org.*"
     above:
       text: ".*example\\.com.*"
-- swipe:
-    from:
-      id: "queue-row-0"
-    direction: LEFT
-# Every queued row has a Snooze button behind it; the first in the tree belongs to the row just swiped open.
+# Holding a row still opens its menu, which stays open once the finger lifts; a touch outside closes it.
+- longPressOn:
+    id: "queue-row-0"
+- assertVisible:
+    id: "queue-menu"
+- assertNotVisible:
+    id: "queue-menu-moveToTop"
 - tapOn:
-    id: "swipe-snooze-.*"
-    index: 0
+    id: "queue-menu-backdrop"
+- assertNotVisible:
+    id: "queue-menu"
+# Move to top from the second row's menu swaps the two.
+- longPressOn:
+    id: "queue-row-1"
+- tapOn:
+    id: "queue-menu-moveToTop"
+- assertVisible:
+    text: ".*example\\.com.*"
+    above:
+      text: ".*example\\.org.*"
+# Snooze from the menu: the row leaves the queue for the Snoozed section.
+- longPressOn:
+    id: "queue-row-0"
+- tapOn:
+    id: "queue-menu-snooze"
 - tapOn:
     id: "snooze-tomorrow"
 - assertVisible:

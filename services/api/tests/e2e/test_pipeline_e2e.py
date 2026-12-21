@@ -30,8 +30,6 @@ ARTICLE_URL = "https://www.paulgraham.com/greatwork.html"
 ARTICLE_TITLE = "How to Do Great Work"
 X_THREAD_URL = "https://x.com/sama/status/2107691261776052633"
 
-MIN_CARDS = 3
-MAX_CARDS = 5
 READY_TIMEOUT_SECONDS = 30.0
 # Live model calls (analyze, then a long Sonnet primer) take much longer than replaying them.
 RECORDING_TIMEOUT_SECONDS = 240.0
@@ -51,7 +49,7 @@ def poll_timeout(request: pytest.FixtureRequest) -> float:
     return READY_TIMEOUT_SECONDS if replaying else RECORDING_TIMEOUT_SECONDS
 
 
-def test_a_finished_article_becomes_a_ready_source_with_a_summary_a_primer_and_cards(
+def test_a_finished_article_becomes_a_ready_source_with_a_summary_and_a_primer_but_no_cards(
     live_stack: LiveStack, request: pytest.FixtureRequest, poll_timeout: float
 ) -> None:
     """Sharing an article as finished: fetch, analyze and primer run, and one pull carries everything, costed."""
@@ -68,7 +66,7 @@ def test_a_finished_article_becomes_a_ready_source_with_a_summary_a_primer_and_c
     assert (source["intent"], source["state"]) == ("finished", "consumed")
     assert (source["reaction"], source["note"]) == ("easy", "re-read yearly")
     assert source["processing_error"] is None
-    _assert_summary_primer_and_cards(pulled, source_id)
+    _assert_summary_primer_and_no_cards(pulled, source_id)
     _assert_two_costed_calls(live_stack)
 
 
@@ -86,7 +84,7 @@ def test_a_queued_x_thread_becomes_a_ready_source(
     source = _row_by_id(pulled["rows"]["sources"], source_id)
     assert (source["kind"], source["intent"], source["state"]) == ("x", "queue", "queued")
     assert source["title"].startswith("@sama: ")
-    _assert_summary_primer_and_cards(pulled, source_id, cards_required=False)
+    _assert_summary_primer_and_no_cards(pulled, source_id)
     assert len(_llm_calls(live_stack)) == 2
 
 
@@ -137,15 +135,13 @@ def _poll_until(authed: httpx.Client, source_id: str, *, processing: str, timeou
         time.sleep(POLL_INTERVAL_SECONDS)
 
 
-def _assert_summary_primer_and_cards(pulled: dict[str, Any], source_id: str, *, cards_required: bool = True) -> None:
+def _assert_summary_primer_and_no_cards(pulled: dict[str, Any], source_id: str) -> None:
+    """Processing writes the summary and primer; cards are made in a chat once the source is done."""
     current = {row["kind"]: row for row in pulled["rows"]["artifacts"] if row["is_current"]}
     assert current["summary"]["content"]["summary"]["gist"].strip()
     assert current["primer"]["content"]["markdown"].strip()
 
-    cards = [row for row in pulled["rows"]["cards"] if row["source_id"] == source_id and row["deleted_at"] is None]
-    if cards_required:
-        assert MIN_CARDS <= len(cards) <= MAX_CARDS
-    assert len(cards) <= MAX_CARDS
+    assert not [row for row in pulled["rows"]["cards"] if row["source_id"] == source_id]
 
 
 def _assert_two_costed_calls(live_stack: LiveStack) -> None:

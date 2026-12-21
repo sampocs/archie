@@ -24,28 +24,32 @@ describe("queueMenuItems", () => {
 
 describe("queueMenuPlace", () => {
   const screen = { width: 390, height: 844, insetTop: 59, insetBottom: 34 };
+  const items = queueMenuItems(entry("source"), false);
 
   it("puts the menu under the row when it fits, and over it when it doesn't", () => {
     const row = { x: 16, y: 200, width: 358, height: 64 };
-    expect(queueMenuPlace(row, 4, screen).top).toBe(272);
+    expect(queueMenuPlace(row, items, screen).top).toBe(272);
     const lowRow = { ...row, y: 700 };
-    const place = queueMenuPlace(lowRow, 4, screen);
-    expect(place.top + 4 * place.itemHeight).toBeLessThanOrEqual(lowRow.y);
+    const place = queueMenuPlace(lowRow, items, screen);
+    expect(place.top + place.height).toBeLessThanOrEqual(lowRow.y);
   });
 });
 
 describe("menuItemAt", () => {
-  const place = { top: 100, left: 20, width: 250, itemHeight: 46 };
+  // Two groups: items 0 and 1, then a gap of 8, then item 2 at 96.
+  const place = { top: 100, left: 20, width: 250, itemHeight: 44, itemTops: [0, 44, 96], height: 140 };
 
   it.each([
     [50, 101, 0],
-    [50, 145, 0],
-    [50, 146, 1],
-    [50, 283, 3],
-    [50, 290, null],
+    [50, 143, 0],
+    [50, 144, 1],
+    [50, 190, null],
+    [50, 196, 2],
+    [50, 239, 2],
+    [50, 240, null],
     [50, 90, null],
     [300, 120, null],
   ] as const)("(%p, %p) → %p", (x, y, expected) => {
-    expect(menuItemAt(place, 4, x, y)).toBe(expected);
+    expect(menuItemAt(place, x, y)).toBe(expected);
   });
 });

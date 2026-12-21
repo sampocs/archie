@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 import { finishPrimer, setPrimerOpened } from "@/db/actions";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
+import { EndOfReadingDone } from "@/item/EndOfReadingDone";
 import { primerMarkdown, readingMinutes, wordCount } from "@/library/primer";
 import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
@@ -19,7 +20,7 @@ import { Kicker } from "@/ui/Kicker";
 import { Markdown } from "@/ui/Markdown";
 import { PRIMER_MONOGRAM } from "@/ui/monogram";
 
-/** A source's primer on its own: a link back to its item, and "Mark as done" while it sits in the queue. */
+/** A source's primer on its own: a link back to its item, and "Mark as done" (top and end) while it's queued. */
 export default function PrimerScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -51,6 +52,13 @@ export default function PrimerScreen() {
   const title = source.title ?? source.url;
   const queued = source.primerQueuePosition !== null;
 
+  function markDone(): void {
+    finishPrimer(db, source.id);
+    haptic("success");
+    requestSync();
+    router.back();
+  }
+
   return (
     <Screen title="" onBack={router.back}>
       <View style={{ flexDirection: "row", gap: theme.spacing.md, alignItems: "center" }}>
@@ -74,23 +82,15 @@ export default function PrimerScreen() {
           {`For: ${title} ›`}
         </Text>
       </Pressable>
-      {queued ? (
-        <Button
-          testID="primer-done"
-          label="Mark as done"
-          onPress={() => {
-            finishPrimer(db, source.id);
-            haptic("success");
-            requestSync();
-            router.back();
-          }}
-        />
-      ) : null}
+      {queued ? <Button testID="primer-done" label="Mark as done" onPress={markDone} /> : null}
       {markdown === null ? null : (
         <View testID="primer-body" collapsable={false}>
           <Markdown text={markdown} />
         </View>
       )}
+      {queued && markdown !== null ? (
+        <EndOfReadingDone label="End of primer" testID="primer-done-end" onPress={markDone} />
+      ) : null}
     </Screen>
   );
 }

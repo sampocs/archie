@@ -21,8 +21,9 @@ import { ConfirmPills, SenderPills } from "@/library/ConfirmCard";
 import { judgeNewsletterSender } from "@/library/senderActions";
 import { SENDER_EXPLANATION, SENDER_KICKER_SUFFIX, senderPrompt } from "@/library/senders";
 import { FullEmailSheet } from "@/item/FullEmailSheet";
-import { ItemActions } from "@/item/ItemActions";
-import { ItemBadgeLine } from "@/item/ItemBadgeLine";
+import { EndOfReadingDone } from "@/item/EndOfReadingDone";
+import { ItemActions, originalInActions } from "@/item/ItemActions";
+import { ItemStatus } from "@/item/ItemBadgeLine";
 import { ItemHeader, REACTION_LABELS } from "@/item/ItemHeader";
 import { ItemMenu } from "@/item/ItemMenu";
 import { originalUrl } from "@/item/originalUrl";
@@ -120,6 +121,8 @@ export default function SourceScreen() {
   const isPendingSender = source.senderPending && !isConfirmation;
   // Both kinds of notice page are bare: no star, menu, badges, actions, summary, note or cards.
   const isNotice = isConfirmation || isPendingSender;
+  // Notices, notes, chats and books have bodies of their own; everything else shows its status beside the topic chip.
+  const showsStatus = !isNotice && !isNote && !isChat && !isBook;
   const summary = artifacts.find((artifact) => artifact.kind === "summary");
   const primer = artifacts.find((artifact) => artifact.kind === "primer");
   const summaryContent = summary ? parseSummary(summary.content) : null;
@@ -216,6 +219,7 @@ export default function SourceScreen() {
         <ItemHeader
           source={source}
           topicName={topics[0]?.name ?? null}
+          status={showsStatus ? <ItemStatus source={source} onAddToQueue={addToQueue} /> : undefined}
           kicker={
             isConfirmation
               ? { label: "Newsletter", suffix: "Signup confirmation" }
@@ -271,14 +275,21 @@ export default function SourceScreen() {
           </>
         ) : (
           <>
-            <ItemBadgeLine source={source} onAddToQueue={addToQueue} />
-            <ItemActions source={source} primerWords={primerWords} onFinish={() => setFinishOpen(true)} />
+            <ItemActions
+              source={source}
+              primerWords={primerWords}
+              hasSummary={summaryContent !== null}
+              onFinish={() => setFinishOpen(true)}
+            />
             {summaryContent ? <SummarySections summary={summaryContent} source={source} /> : null}
+            {summaryContent && source.state === "queued" ? (
+              <EndOfReadingDone label="End of summary" testID="item-finish-end" onPress={() => setFinishOpen(true)} />
+            ) : null}
           </>
         )}
         {source.kind === "newsletter" ? (
           <EmailLinks url={source.url} onOpenEmail={() => setEmailOpen(true)} />
-        ) : !isNotice && originalUrl(source.url) ? (
+        ) : !isNotice && originalUrl(source.url) && !originalInActions(source, primerWords, summaryContent !== null) ? (
           <OpenOriginal url={source.url} />
         ) : null}
         {isNotice ? null : (

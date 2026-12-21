@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import type * as schema from "@/db/schema";
@@ -38,16 +39,19 @@ function Chip({ testID, label, onPress }: { testID: string; label: string; onPre
   );
 }
 
-/** Cover (a book's as a portrait), kicker, dated by-line and the reaction/topic chips. */
+/** Cover (a book's as a portrait), kicker, dated by-line, and the reaction/topic chips with the item's status after them. */
 export function ItemHeader({
   source,
   topicName,
   kicker,
+  status,
 }: {
   source: SourceRow;
   topicName: string | null;
   // Replaces the domain-and-kind kicker, e.g. a signup confirmation's "Newsletter · Signup confirmation".
   kicker?: { label: string; suffix?: string };
+  // Where the item is (Queued, Inbox, …), on the chips' line so it doesn't take a line of its own.
+  status?: ReactNode;
 }) {
   const theme = useTheme();
   const router = useRouter();
@@ -73,14 +77,15 @@ export function ItemHeader({
           </Text>
         </View>
       </View>
-      {source.reaction || showTopic ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
+      {source.reaction || showTopic || status ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: theme.spacing.sm }}>
           {source.reaction ? (
             <Chip testID="item-reaction-chip" label={REACTION_LABELS[source.reaction] ?? source.reaction} />
           ) : null}
           {showTopic ? (
             <Chip testID="item-topic-chip" label={topicName} onPress={() => router.push(`/topic/${source.topicId}`)} />
           ) : null}
+          {status}
         </View>
       ) : null}
       <ProcessingLine source={source} />

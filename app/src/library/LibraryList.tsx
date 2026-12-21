@@ -2,31 +2,14 @@ import { useRouter } from "expo-router";
 import { ReactNode, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
-import {
-  deleteSource,
-  finishPrimer,
-  queuePrimer,
-  setPrimerOpened,
-  setRead,
-  type PrimerTarget,
-  type SnoozeTarget,
-} from "@/db/actions";
-import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { useTakesData } from "@/takes/useTakesData";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { useAskAvailable } from "@/ask/useAskAvailable";
-import { sourceCardsPath } from "@/item/sourceCards";
-import { startSourceCards } from "@/item/startSourceCards";
-import { FinishSheet } from "@/ui/FinishSheet";
-import { useOnline } from "@/ui/useOnline";
-import { GroupedList, RowBleedContext } from "@/ui/GroupedList";
+import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
 import { ItemRow } from "@/ui/ItemRow";
 import { ProcessingLine } from "@/ui/ProcessingLine";
 import { QueuedPrimerRow } from "@/ui/QueuedPrimerRow";
-import { SnoozeSheet } from "@/ui/SnoozeSheet";
 import { NoteMetaProvider, useNoteMeta } from "@/notes/NoteMetaContext";
 import { SourceRow } from "@/ui/SourceRow";
 import { StatusTagView } from "@/ui/StatusTagView";
@@ -34,7 +17,8 @@ import { useNow } from "@/ui/useNow";
 
 import { ConfirmCards, SenderCards } from "./ConfirmCard";
 import type { LibraryData, LibrarySource, TopicPrimerRow, TopicRow } from "./join";
-import { ReorderableQueue } from "./ReorderableQueue";
+import { QueueList } from "./QueueList";
+import { swipeActions, useRowActions, type RowActions } from "./rowActions";
 import { matchesQuery, searchText } from "./search";
 import {
   byWeek,
@@ -49,9 +33,9 @@ import {
 import { renderableResults, SearchResultsView } from "./SearchResultsView";
 import { formatReturnTime } from "./snooze";
 import { localExtras } from "./serverSearch";
-import { SwipeRow, type SwipeAction } from "./SwipeRow";
+import { SwipeRow } from "./SwipeRow";
 import { useServerSearch } from "./useServerSearch";
-import { statusTag, upNext, type QueueEntry } from "./visibility";
+import { statusTag, upNext } from "./visibility";
 
 type LibraryListProps = {
   data: LibraryData;
@@ -60,10 +44,6 @@ type LibraryListProps = {
   onFilterChange: (filter: LibraryFilter) => void;
 };
 
-type Sheet = { kind: "snooze"; target: SnoozeTarget; id: string } | { kind: "finish"; id: string };
-
-// Swipe buttons and sheets are opened from any row, so the list hands rows these instead of each owning a sheet.
-type RowActions = { openSnooze: (target: SnoozeTarget, id: string) => void; openFinish: (id: string) => void };
 
 const FILTER_LABELS: Record<LibraryFilter, string> = {
   all: "All",
@@ -88,23 +68,8 @@ export function LibraryList(props: LibraryListProps) {
 function LibraryListBody({ data, query, filter, onFilterChange }: LibraryListProps) {
   const theme = useTheme();
   const now = useNow();
-  const router = useRouter();
-  const cardsPath = sourceCardsPath(useAskAvailable(), useOnline());
-  const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-
-  const rowActions: RowActions = {
-    openSnooze: (target, id) => {
-      setSheet({ kind: "snooze", target, id });
-      setSheetOpen(true);
-    },
-    openFinish: (id) => {
-      setSheet({ kind: "finish", id });
-      setSheetOpen(true);
-    },
-  };
+  const { rowActions, sheets } = useRowActions(data.sources);
   const searching = query.trim() !== "";
-  const finishing = sheet?.kind === "finish" ? data.sources.find((source) => source.id === sheet.id) : undefined;
 
   return (
     <View style={{ gap: theme.spacing.section }}>
@@ -124,23 +89,7 @@ function LibraryListBody({ data, query, filter, onFilterChange }: LibraryListPro
           )}
         </>
       )}
-      {sheet?.kind === "snooze" ? (
-        <SnoozeSheet target={sheet.target} id={sheet.id} visible={sheetOpen} onClose={() => setSheetOpen(false)} />
-      ) : null}
-      {sheet?.kind === "finish" ? (
-        <FinishSheet
-          key={sheet.id}
-          sourceId={sheet.id}
-          primerWords={finishing?.primerWords ?? null}
-          cardsOff={finishing?.cardsOff === 1}
-          cardsPath={cardsPath}
-          onMakeCards={() => {
-            if (finishing && cardsPath !== null) startSourceCards(router, finishing, cardsPath);
-          }}
-          visible={sheetOpen}
-          onClose={() => setSheetOpen(false)}
-        />
-      ) : null}
+      {sheets}
     </View>
   );
 }
@@ -194,7 +143,6 @@ function FilterChips(props: {
 }
 
 function QueueBody({ data, now, rowActions }: { data: LibraryData; now: Date; rowActions: RowActions }) {
-  const theme = useTheme();
   const queue = upNext(data.sources, now);
   const snoozed = byWeek(filterEntries(data, "queued"), now).snoozed;
 
@@ -204,26 +152,16 @@ function QueueBody({ data, now, rowActions }: { data: LibraryData; now: Date; ro
     <>
       {queue.length > 0 ? (
         <GroupedList>
-          <ReorderableQueue
+          <QueueList
             entries={queue}
-            renderRow={(entry, index) => (
-              <RowBleedContext.Provider
-                value={{
-                  left: theme.spacing.lg,
-                  right: theme.spacing.lg,
-                  roundTop: index === 0,
-                  roundBottom: index === queue.length - 1,
-                }}
-              >
-                <SwipeRow actions={swipeActions(queueLibraryEntry(entry), "queued", rowActions)}>
-                  {entry.kind === "source" ? (
-                    <LibraryItem source={entry.source} trailing={<></>} />
-                  ) : (
-                    <QueuedPrimerRow source={entry.source} testID={`queued-primer-${entry.source.id}`} />
-                  )}
-                </SwipeRow>
-              </RowBleedContext.Provider>
-            )}
+            rowActions={rowActions}
+            renderRow={(entry) =>
+              entry.kind === "source" ? (
+                <LibraryItem source={entry.source} trailing={<></>} />
+              ) : (
+                <QueuedPrimerRow source={entry.source} testID={`queued-primer-${entry.source.id}`} />
+              )
+            }
           />
         </GroupedList>
       ) : null}
@@ -401,129 +339,4 @@ function EmptyFilter() {
       Nothing here yet. Paste a link in ＋.
     </Text>
   );
-}
-
-function queueLibraryEntry(entry: QueueEntry): LibraryEntry {
-  return { kind: entry.kind === "source" ? "source" : "queuedPrimer", source: entry.source };
-}
-
-/** The swipe buttons for a row: what fits its state, or none. Every action syncs right away. */
-function swipeActions(entry: LibraryEntry, filter: LibraryFilter, rowActions: RowActions): SwipeAction[] {
-  if (entry.kind === "topicPrimer") {
-    return primerActions("topic_primer", entry.primer.id, entry.primer.openedAt, rowActions);
-  }
-  if (entry.kind === "queuedPrimer") return queuedPrimerActions(entry.source.id, rowActions);
-
-  const source = entry.source;
-  const snoozeAction: SwipeAction = {
-    key: "snooze",
-    label: "Snooze",
-    tone: "neutral",
-    testID: `swipe-snooze-${source.id}`,
-    onPress: () => rowActions.openSnooze("source", source.id),
-  };
-
-  if (filter === "primers") return primerActions("source", source.id, source.primerOpenedAt, rowActions);
-  if (source.state === "queued") {
-    return [
-      snoozeAction,
-      {
-        key: "finish",
-        label: "Finished",
-        tone: "gotIt",
-        testID: `swipe-finish-${source.id}`,
-        onPress: () => rowActions.openFinish(source.id),
-      },
-    ];
-  }
-  if (source.kind === "newsletter" && (source.state === "inbox" || source.state === "briefed")) {
-    return [
-      snoozeAction,
-      {
-        key: "read",
-        label: source.readAt ? "Mark unread" : "Mark read",
-        tone: "chrome",
-        testID: `swipe-read-${source.id}`,
-        onPress: () => {
-          setRead(db, source.id, !source.readAt);
-          haptic("light");
-          requestSync();
-        },
-      },
-    ];
-  }
-  if (source.state === "consumed") {
-    return [
-      {
-        key: "delete",
-        label: "Delete",
-        tone: "missed",
-        testID: `swipe-delete-${source.id}`,
-        onPress: () => {
-          deleteSource(db, source.id);
-          haptic("success");
-          requestSync();
-        },
-      },
-    ];
-  }
-  return [];
-}
-
-function primerActions(target: PrimerTarget, id: string, openedAt: string | null, rowActions: RowActions): SwipeAction[] {
-  return [
-    {
-      key: "snooze",
-      label: "Snooze",
-      tone: "neutral",
-      testID: `swipe-snooze-${id}`,
-      onPress: () => rowActions.openSnooze(target, id),
-    },
-    {
-      key: "read",
-      label: openedAt ? "Mark unread" : "Mark read",
-      tone: "chrome",
-      testID: `swipe-read-${id}`,
-      onPress: () => {
-        setPrimerOpened(db, target, id, !openedAt);
-        haptic("light");
-        requestSync();
-      },
-    },
-  ];
-}
-
-// A queued primer swipes like a queued source: done (off the queue, read), snooze, or just off the queue.
-function queuedPrimerActions(sourceId: string, rowActions: RowActions): SwipeAction[] {
-  return [
-    {
-      key: "snooze",
-      label: "Snooze",
-      tone: "neutral",
-      testID: `swipe-snooze-primer-${sourceId}`,
-      onPress: () => rowActions.openSnooze("source_primer", sourceId),
-    },
-    {
-      key: "remove",
-      label: "Remove",
-      tone: "chrome",
-      testID: `swipe-remove-primer-${sourceId}`,
-      onPress: () => {
-        queuePrimer(db, sourceId, false);
-        haptic("light");
-        requestSync();
-      },
-    },
-    {
-      key: "done",
-      label: "Done",
-      tone: "gotIt",
-      testID: `swipe-done-primer-${sourceId}`,
-      onPress: () => {
-        finishPrimer(db, sourceId);
-        haptic("success");
-        requestSync();
-      },
-    },
-  ];
 }

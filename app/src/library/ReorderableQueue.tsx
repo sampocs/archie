@@ -15,6 +15,11 @@ import type { QueueEntry } from "./visibility";
 
 type ReorderableQueueProps = {
   entries: QueueEntry[];
+  // Only the first `limit` entries show; a move still places the row among the whole queue's positions, so dropping
+  // it last among those shown can't send it past the ones that aren't.
+  limit?: number;
+  // Each row's test id is this with its index; Today and Library each have a queue, so each names its own.
+  testIDPrefix?: string;
   renderRow: (entry: QueueEntry, index: number) => ReactNode;
 };
 
@@ -38,14 +43,15 @@ type DragState = {
  * The queue in order (sources and queued primers), reordered by pressing and holding a row, then dragging it; rows in
  * between slide aside while dragging.
  */
-export function ReorderableQueue({ entries, renderRow }: ReorderableQueueProps) {
+export function ReorderableQueue({ entries, limit, testIDPrefix = "queue-row", renderRow }: ReorderableQueueProps) {
   const theme = useTheme();
   const from = useSharedValue(NOT_DRAGGING);
   const to = useSharedValue(NOT_DRAGGING);
   const translationY = useSharedValue(0);
   const heights = useSharedValue<number[]>([]);
   const drag = useMemo<DragState>(() => ({ from, to, translationY, heights }), [from, to, translationY, heights]);
-  const order = entries.map((entry) => entry.key).join(",");
+  const shown = limit === undefined ? entries : entries.slice(0, limit);
+  const order = shown.map((entry) => entry.key).join(",");
   const latestOrder = useRef(order);
   latestOrder.current = order;
   // Row heights live on the JS side and are copied to the UI thread: reading a shared value on the JS thread returns
@@ -53,7 +59,7 @@ export function ReorderableQueue({ entries, renderRow }: ReorderableQueueProps) 
   const heightsById = useRef(new Map<string, number>());
 
   function publishHeights(): void {
-    drag.heights.value = entries.map((entry) => heightsById.current.get(entry.key) ?? QUEUE_ROW_HEIGHT);
+    drag.heights.value = shown.map((entry) => heightsById.current.get(entry.key) ?? QUEUE_ROW_HEIGHT);
   }
 
   function release(): void {
@@ -92,10 +98,11 @@ export function ReorderableQueue({ entries, renderRow }: ReorderableQueueProps) 
 
   return (
     <View>
-      {entries.map((entry, index) => (
+      {shown.map((entry, index) => (
         <QueueRow
           key={entry.key}
           index={index}
+          testID={`${testIDPrefix}-${index}`}
           drag={drag}
           onMove={onMove}
           onLayout={(height) => onLayoutRow(entry.key, height)}
@@ -110,6 +117,7 @@ export function ReorderableQueue({ entries, renderRow }: ReorderableQueueProps) 
 
 type QueueRowProps = {
   index: number;
+  testID: string;
   drag: DragState;
   onMove: (from: number, to: number) => void;
   onLayout: (height: number) => void;
@@ -117,7 +125,7 @@ type QueueRowProps = {
   children: ReactNode;
 };
 
-function QueueRow({ index, drag, onMove, onLayout, divider, children }: QueueRowProps) {
+function QueueRow({ index, testID, drag, onMove, onLayout, divider, children }: QueueRowProps) {
   const theme = useTheme();
 
   const surface = theme.colors.surface;
@@ -187,7 +195,7 @@ function QueueRow({ index, drag, onMove, onLayout, divider, children }: QueueRow
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
-        testID={`queue-row-${index}`}
+        testID={testID}
         onLayout={(event) => onLayout(event.nativeEvent.layout.height)}
         style={[
           {

@@ -1,8 +1,8 @@
 appId: com.sampocs.archie
 ---
 # A queued primer, end to end: finish an article with "Parts lost me", its primer lands in Up next, open it, Mark
-# as done at the end of each. Needs the owner's keys: the worker calls Anthropic for this article (a few cents). Run it only against
-# `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
+# as done (each at the end of what was read). Needs the owner's keys: the worker calls Anthropic for this article (a
+# few cents). Run it only against `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
 - runFlow: login.yaml
 - openLink: archie://dev/login?whitelisted=1
 - extendedWaitUntil:

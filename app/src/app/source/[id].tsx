@@ -289,7 +289,7 @@ export default function SourceScreen() {
         )}
         {source.kind === "newsletter" ? (
           <EmailLinks url={source.url} onOpenEmail={() => setEmailOpen(true)} />
-        ) : !isNotice && originalUrl(source.url) && !originalInActions(source) ? (
+        ) : !isNotice && originalUrl(source.url) && !originalInActions(source, primerWords, summaryContent !== null) ? (
           <OpenOriginal url={source.url} />
         ) : null}
         {isNotice ? null : (

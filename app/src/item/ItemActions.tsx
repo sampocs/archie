@@ -24,23 +24,12 @@ const READ_KINDS = new Set(["article"]);
 export function ItemActions({ source, primerWords, hasSummary, onFinish }: ItemActionsProps) {
   const theme = useTheme();
 
-  const queued = source.state === "queued";
-  const hasPrimerButton = primerButtonKind(source, primerWords) !== null;
   const original = originalUrl(source.url);
-
-  const buttons: ReactNode[] = [];
-  if (READ_KINDS.has(source.kind)) {
-    if (queued && !hasSummary) buttons.push(<FinishButton key="finish" onPress={onFinish} />);
-    if (hasPrimerButton && source.state !== "inbox") {
-      buttons.push(<PrimerButton key="primer" source={source} primerWords={primerWords} />);
-    }
-    if (original && buttons.length < 2) buttons.push(<OriginalButton key="original" url={original} />);
-  } else {
-    if (queued) buttons.push(<FinishButton key="finish" onPress={onFinish} />);
-    if (queued || source.state === "consumed") {
-      if (hasPrimerButton) buttons.push(<PrimerButton key="primer" source={source} primerWords={primerWords} />);
-    }
-  }
+  const buttons: ReactNode[] = actionKinds(source, primerWords, hasSummary).map((kind) => {
+    if (kind === "finish") return <FinishButton key="finish" onPress={onFinish} />;
+    if (kind === "primer") return <PrimerButton key="primer" source={source} primerWords={primerWords} />;
+    return <OriginalButton key="original" url={original ?? source.url} />;
+  });
   if (buttons.length === 0) return null;
 
   return (
@@ -54,9 +43,32 @@ export function ItemActions({ source, primerWords, hasSummary, onFinish }: ItemA
   );
 }
 
-/** Whether the original's link is a button at the top, so the item page leaves it out lower down. */
-export function originalInActions(source: SourceRow): boolean {
-  return READ_KINDS.has(source.kind);
+/**
+ * Whether the original's link made it into the buttons at the top, so the item page leaves it out lower down. It
+ * doesn't when "Mark as done" and the primer already fill both slots (a queued article whose summary hasn't come).
+ */
+export function originalInActions(source: SourceRow, primerWords: number | null, hasSummary: boolean): boolean {
+  return actionKinds(source, primerWords, hasSummary).includes("original");
+}
+
+type ActionKind = "finish" | "primer" | "original";
+
+/** Which buttons sit under the title, in order, at most two. */
+function actionKinds(source: SourceRow, primerWords: number | null, hasSummary: boolean): ActionKind[] {
+  const queued = source.state === "queued";
+  const hasPrimerButton = primerButtonKind(source, primerWords) !== null;
+  const kinds: ActionKind[] = [];
+
+  if (READ_KINDS.has(source.kind)) {
+    if (queued && !hasSummary) kinds.push("finish");
+    if (hasPrimerButton && source.state !== "inbox") kinds.push("primer");
+    if (originalUrl(source.url) && kinds.length < 2) kinds.push("original");
+    return kinds;
+  }
+
+  if (queued) kinds.push("finish");
+  if ((queued || source.state === "consumed") && hasPrimerButton) kinds.push("primer");
+  return kinds;
 }
 
 function FinishButton({ onPress }: { onPress: () => void }) {

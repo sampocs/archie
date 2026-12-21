@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import Animated, { FadeIn, FadeOut, FadeOutUp, LinearTransition, useReducedMotion } from "react-native-reanimated";
 
 import { storyCountLabel } from "@/brief/brief";
@@ -18,6 +18,8 @@ import { useWaitingBanner } from "@/notes/useWaitingBanner";
 import type { WaitingBanner } from "@/notes/waiting";
 import { upNext } from "@/library/visibility";
 import { useLibraryData } from "@/library/useLibraryData";
+import { QueueList } from "@/library/QueueList";
+import { useRowActions } from "@/library/rowActions";
 import { cardsWord } from "@/review/labels";
 import { ReviewStartCard } from "@/review/ui/ReviewStartCard";
 import { useDailyLimit } from "@/review/useDailyLimit";
@@ -44,7 +46,9 @@ import { publishWidgetSnapshot } from "@/widget/publish";
 import { widgetSnapshot } from "@/widget/widgetSnapshot";
 import { useNow } from "@/ui/useNow";
 
-const UP_NEXT_COUNT = 5;
+// Up next shows the queue a page at a time: the next page loads on scrolling near the end, or with Show more.
+const UP_NEXT_PAGE = 10;
+const LOAD_MORE_DISTANCE = 400;
 const WIDGET_SETTLE_MS = 500;
 // A finished task's card eases into its done row while the cards below close up.
 const SLOT_LAYOUT_MS = 450;
@@ -67,7 +71,23 @@ export default function TodayScreen() {
   const [problemsOpen, setProblemsOpen] = useState(false);
   // Up next is the combined queue: queued sources and queued primers.
   const queued = upNext(data.sources, now);
-  const upNextItems = queued.slice(0, UP_NEXT_COUNT);
+  const [upNextLimit, setUpNextLimit] = useState(UP_NEXT_PAGE);
+  const moreQueued = Math.max(queued.length - upNextLimit, 0);
+  const { rowActions, sheets } = useRowActions(data.sources);
+  // Scroll events keep coming while the next page renders; one page per content height, so a fling adds one.
+  const loadedAtHeight = useRef(0);
+
+  function showMore(): void {
+    setUpNextLimit((limit) => limit + UP_NEXT_PAGE);
+  }
+
+  function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>): void {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    if (moreQueued === 0 || contentSize.height === loadedAtHeight.current) return;
+    if (contentOffset.y + layoutMeasurement.height < contentSize.height - LOAD_MORE_DISTANCE) return;
+    loadedAtHeight.current = contentSize.height;
+    showMore();
+  }
   const view = useTodayTasks(data.sources, reviewData, dailyLimit, now);
   const celebration = useTodayCelebration(view.tasks, localDate(now));
 
@@ -90,7 +110,7 @@ export default function TodayScreen() {
   const motion = celebration.settled && !reduceMotion;
   const firstSyncPending = useFirstSyncPending();
   const isEmpty =
-    upNextItems.length === 0 && tasks.review === null && tasks.notes === null && tasks.brief === null;
+    queued.length === 0 && tasks.review === null && tasks.notes === null && tasks.brief === null;
 
   const dateLabel = (
     <Text testID="today-date" variant="body" tone="ink3" style={{ fontFamily: fontFamily.medium }}>
@@ -214,7 +234,7 @@ export default function TodayScreen() {
   }
 
   return (
-    <Screen title="Today" headerRight={dateLabel}>
+    <Screen title="Today" headerRight={dateLabel} onScroll={onScroll}>
       {problems.length > 0 ? <ProblemsBanner count={problems.length} onPress={() => setProblemsOpen(true)} /> : null}
       {/* Offline there's no chat to open, and an account where Ask is unavailable (or not yet known) can't finish them. */}
       {waiting && online && askAvailable === true ? (
@@ -227,11 +247,12 @@ export default function TodayScreen() {
           }}
         />
       ) : null}
+      {sheets}
       <ProblemsSheet problems={problems} now={now} visible={problemsOpen && problems.length > 0} onClose={() => setProblemsOpen(false)} />
 
       {taskSlots.length > 0 ? <View style={{ gap: theme.spacing.lg }}>{taskSlots}</View> : null}
 
-      {upNextItems.length > 0 ? (
+      {queued.length > 0 ? (
         <Animated.View layout={motion ? LinearTransition.duration(SLOT_LAYOUT_MS) : undefined}>
           <GroupedList
             title="Up next"
@@ -251,13 +272,32 @@ export default function TodayScreen() {
               </Pressable>
             }
           >
-            {upNextItems.map((entry, index) =>
-              entry.kind === "source" ? (
-                <SourceRow key={entry.key} source={entry.source} testID={`up-next-${index}`} />
-              ) : (
-                <QueuedPrimerRow key={entry.key} source={entry.source} testID={`up-next-${index}`} />
-              ),
-            )}
+            <QueueList
+              entries={queued}
+              limit={upNextLimit}
+              hasFooter={moreQueued > 0}
+              rowActions={rowActions}
+              testIDPrefix="up-next-row"
+              renderRow={(entry, index) =>
+                entry.kind === "source" ? (
+                  <SourceRow source={entry.source} testID={`up-next-${index}`} />
+                ) : (
+                  <QueuedPrimerRow source={entry.source} testID={`up-next-${index}`} />
+                )
+              }
+            />
+            {moreQueued > 0 ? (
+              <Pressable
+                testID="today-show-more"
+                accessibilityRole="button"
+                onPress={showMore}
+                style={{ paddingVertical: theme.spacing.md, alignItems: "center" }}
+              >
+                <Text variant="secondary" tone="ink2">
+                  {`Show ${Math.min(moreQueued, UP_NEXT_PAGE)} more`}
+                </Text>
+              </Pressable>
+            ) : null}
           </GroupedList>
         </Animated.View>
       ) : null}

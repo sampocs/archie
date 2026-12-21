@@ -8,6 +8,7 @@ UI flows that drive the debug app on the iOS simulator against the local backend
 | `source_page.yaml` | Dev login as the owner's user, add a finished article with a reaction, open it from Library, wait for the primer, open it from the primer button, see "✓ Primed" |
 | `add_podcast.yaml` | Dev login as the owner's user, add a Spotify episode, open it from Library, wait for the primer, see the gist, a timestamp chip and the primer button (real keys, a few cents) |
 | `library_queue.yaml` | Library queue: reorder by drag, snooze from a swipe; Snoozed · 1 |
+| `today_queue.yaml` | Queue 11 links: Today's Up next shows 10 and loads the 11th on scrolling, a hold doesn't open a row, a swipe snoozes one (free) |
 | `library_search.yaml` | Library search finds the item on the server and shows its matching quote, then the empty state for a query nothing matches (free) |
 | `edit.yaml` | Finish an article, Ask about it from its ••• menu, ask to drop a key idea, Apply, Undo, and find three Summary versions (real keys, a few cents; `make maestro-edit`) |
 | `ask.yaml` | Finish an article, ask about it on the Ask tab, see the Your library section, Make cards and wait for the proposed set, and find the chat in the list (real keys, a few cents; `make maestro-ask`) |
@@ -59,7 +60,7 @@ simulator, port 8000 and Metro on 8081, as before. Build a worktree's app with `
 Xcode 27 only the Makefile's xcconfig gets the worktree's Metro port into the app.
 
 1. Boot an iOS simulator (e.g. iPhone 17 Pro) and install the debug build: `cd app && npx expo run:ios`. Leave Metro running.
-2. `make maestro` with the backend up in another terminal (`make start-local`). Runs `add_link`, `sign_out`, `source_page`, `library_queue`, `library_search`, `favorites`, `collections`, `takes`, `topics`, `finish_item`, `topic_picker` and `today_primer`.
+2. `make maestro` with the backend up in another terminal (`make start-local`). Runs `add_link`, `sign_out`, `source_page`, `library_queue`, `today_queue`, `library_search`, `favorites`, `collections`, `takes`, `topics`, `finish_item`, `topic_picker` and `today_primer`.
    `source_page` and `today_primer` call Anthropic for real, so a run spends a few cents.
    `make maestro-podcast` runs `add_podcast` separately because it spends real API credits.
 3. `make maestro-newsletter` with the backend up (`make start-local`): runs `run_newsletter.sh`, which needs `INGEST_SECRET` and the owner's keys in `.env` and spends a few cents.

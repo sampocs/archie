@@ -1,0 +1,60 @@
+appId: com.sampocs.archie
+---
+# Free to run: the dev test user isn't whitelisted, so the links fail at analyze but stay queued.
+# Today's Up next shows 10 rows and loads the next 10 on scrolling near the end; its rows hold to reorder (checked by
+# hand: Maestro can't hold and then drag) and swipe to snooze, like Library's queue.
+- runFlow: login.yaml
+- evalScript: ${output.n = 0}
+- repeat:
+    times: 11
+    commands:
+      - evalScript: ${output.n = output.n + 1}
+      - tapOn:
+          id: "library-add"
+      # The first tap right after login is sometimes swallowed while the screen settles.
+      - runFlow:
+          when:
+            notVisible:
+              id: "add-url"
+          commands:
+            - tapOn:
+                id: "library-add"
+      - extendedWaitUntil:
+          visible:
+            id: "add-url"
+          timeout: 5000
+      - tapOn:
+          id: "add-url"
+      - inputText: "https://example.com/up-next-${output.n}"
+      - tapOn:
+          id: "intent-queue"
+      - tapOn:
+          id: "add-save"
+- tapOn:
+    id: "tab-today"
+- assertVisible:
+    id: "up-next-0"
+# A hold released in place neither opens the row nor moves it.
+- longPressOn:
+    id: "up-next-row-0"
+- assertVisible:
+    id: "today-date"
+# Swiping a row offers Snooze; the first Snooze in the tree belongs to the row just swiped open.
+- swipe:
+    from:
+      id: "up-next-row-0"
+    direction: LEFT
+- tapOn:
+    id: "swipe-snooze-.*"
+    index: 0
+- tapOn:
+    id: "snooze-tomorrow"
+- assertVisible:
+    id: "today-date"
+# Only 10 rows render at first; scrolling toward the end loads the 11th without a tap.
+- assertNotVisible:
+    id: "up-next-10"
+- scrollUntilVisible:
+    element:
+      id: "up-next-10"
+    direction: DOWN

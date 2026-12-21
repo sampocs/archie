@@ -132,7 +132,7 @@ start-local: migrate-local
 MAESTRO_PATH := /opt/homebrew/opt/openjdk@17/bin:$(HOME)/.maestro/bin:$(PATH)
 MAESTRO := PATH="$(MAESTRO_PATH)" maestro $(if $(MAESTRO_DEVICE),--device $(MAESTRO_DEVICE))
 # `make maestro` runs these; `make maestro MAESTRO_FLOWS="add_link favorites"` runs a subset.
-MAESTRO_FLOWS ?= add_link sign_out source_page library_queue library_search favorites collections takes topics finish_item topic_picker today_primer
+MAESTRO_FLOWS ?= add_link sign_out source_page library_queue today_queue library_search favorites collections takes topics finish_item topic_picker today_primer
 
 # Empty the local development database's synced data so a flow never sees leftovers from an earlier run.
 reset-local-data: db-create

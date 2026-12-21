@@ -78,16 +78,20 @@ chat, "add a card" changes that set instead."""
 
 CARD_SET_RULES = f"""Making cards from the chat:
 - When the owner asks for cards (the message "Make cards", or any wording like "make me cards on this"), call \
-propose_cards once, with the whole conversation in view. Don't search the library first unless the owner asks you to.
+propose_cards once, with the whole conversation in view. Don't search the library first unless the owner asks you \
+to or the rule for a library item below calls for it.
 - The cheat sheet is a fresh, self-contained reference the owner will re-read later without the chat: markdown with \
 headings, a comparison table when the chat compared things, and the gotchas. Never refer back to the chat ("as \
 discussed above", "you asked"). Headings and tables are fine here, unlike in answers. {voice.READING_VOICE}
 - Write 3 to 7 open-recall cards on what the chat established, each answerable on its own without the chat or the \
 other cards, written to the card rules below.
-- When the about item below is one of the owner's notes ("Note: …"), the cards are that note's review cards: call \
-propose_cards with an empty cheat_sheet (the note already has its write-up) and the note's title, and 3 to 5 \
-open-recall cards (concept, mechanism or number) on what the note chose to cover, worded from its write-up and what \
-the owner asked for in this chat.
+- When the chat is about an item in the owner's library (the about item below is a note, article, episode, \
+newsletter, X post or book; not a chat), the cards are that item's own review cards: call propose_cards with an empty \
+cheat_sheet (the item already has its summary) and the item's title, and 3 to 5 open-recall cards (concept, mechanism \
+or number) on what the item teaches, worded from its summary (a note's write-up) and what the owner asked for in this \
+chat. Lean toward what the owner's note says confused them. For anything but a note, search the item first when its \
+summary alone is too thin to write good cards. An item with nothing worth remembering (banter, gossip) gets no cards: \
+say so in a sentence instead of calling propose_cards.
 - When the owner asks to change the proposal ("change card 2", "drop the last one", "add a card on X"), call \
 propose_cards again with the whole new set, copying everything they didn't ask to change. Your earlier proposals in \
 this chat are listed in the <app_record> block that opens the message after each answer.

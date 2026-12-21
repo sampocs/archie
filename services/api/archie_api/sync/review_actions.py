@@ -119,13 +119,11 @@ def drop_card(db: orm.Session, *, user: models.User, payload: dict[str, object])
 
 
 def set_cards_off(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
-    """Cards off retires the source's cards (foundation cards too) and stops new ones; cards on re-runs analyze.
+    """Cards off retires the source's cards (foundation cards too) and stops new ones; cards on brings back none.
 
-    A note is never analyzed: cards on for a refreshed note re-queues its `note_cards` job, and for an unrefreshed
-    one only flips the flag (the refresher writes its cards when it is refreshed). Neither is a chat item: cards on
-    only flips the flag, since Save in the chat writes its cards (and turns them back on). Nor is a book (its text is
-    its own refresher): cards on for a finished book with a refresher re-queues `book_cards`, and otherwise only flips
-    the flag (finishing it writes its cards).
+    Cards on for a refreshed note re-queues its `note_cards` job, and for a finished book with a refresher `book_cards`.
+    Any other source only flips the flag: its cards are made in a chat once it is done (Save there also turns cards
+    back on), and a note or book that isn't refreshed or finished yet gets its cards when it is.
     """
     parsed = rows.parse(_CardsOffPayload, payload)
     if parsed is None:
@@ -143,17 +141,8 @@ def set_cards_off(db: orm.Session, *, user: models.User, payload: dict[str, obje
     if source.kind == models.SourceKind.NOTE:
         _requeue_note_cards(db, source=source)
         return None
-    if source.kind == models.SourceKind.CHAT:
-        return None
     if source.kind == models.SourceKind.BOOK:
         _requeue_book_cards(db, source=source)
-        return None
-
-    # Only a source with text can be analyzed again; one still fetching gets its cards when its analyze runs.
-    has_text = pipeline.current_artifact(db, source_id=source.id, kind=models.ArtifactKind.TEXT) is not None
-    if has_text and not rows.has_pending_job(db, source=source, kind=models.JobKind.ANALYZE):
-        pipeline.set_processing(db, source=source, status=models.ProcessingStatus.PROCESSING)
-        pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.ANALYZE])
     return None
 
 

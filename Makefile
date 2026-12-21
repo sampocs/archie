@@ -168,10 +168,10 @@ maestro-allowlist: reset-local-data
 maestro-brief: reset-local-data
 	@maestro/run_brief.sh
 
-# Finishes an article, reviews its cards on the phone, grades a typed answer, drops the rest.
-# Spends a few cents (analyze, primer, one grade); run it on purpose.
+# Saves a seeded chat's cards, reviews them from Today, grades a typed answer, drops the rest.
+# Spends a few cents (one grade); run it on purpose.
 maestro-review: reset-local-data
-	@$(MAESTRO) test maestro/review.yaml
+	@maestro/run_review.sh
 
 # Spends a few cents of the owner's Anthropic key (a Sonnet cleanup and Haiku cards); local backend only.
 maestro-takes-clean: reset-local-data

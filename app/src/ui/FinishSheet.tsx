@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import type { Reaction } from "@/capture/types";
 import { finishSource, setCardsOff } from "@/db/actions";
 import { db } from "@/db/client";
+import { makeCardsDetail, type SourceCardsPath } from "@/item/sourceCards";
 import { readingMinutes } from "@/library/primer";
 import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
@@ -16,12 +17,16 @@ import { BottomSheet } from "./BottomSheet";
 import { haptic } from "./haptics";
 
 // `primerWords` gives the queued primer's reading time; null while the primer is still being written. `cardsOff` is the
-// source's "No cards for this", which the cards row starts from. `book` turns the sheet into a book's "Finished it":
+// source's "Remove cards", which the cards row starts from. `cardsPath` is where Make cards goes (null hides the
+// row: no Ask on this account). `onMakeCards` runs once the sheet has finished closing after a Save with the row
+// ticked, so the chat it opens isn't pushed under a closing sheet. `book` turns the sheet into a book's "Finished it":
 // thoughts only.
 type FinishSheetProps = {
   sourceId: string;
   primerWords: number | null;
   cardsOff: boolean;
+  cardsPath: SourceCardsPath | null;
+  onMakeCards: () => void;
   book?: { title: string };
   visible: boolean;
   onClose: () => void;
@@ -35,16 +40,21 @@ const VERDICTS: { reaction: Reaction; label: string; signal: Signal }[] = [
 
 /**
  * "How'd it go?": both the verdict and the note are optional, so Save alone marks the source done. "Parts lost me"
- * adds a "Queue the primer" row, ticked by default, so Save also queues the primer unless it's unticked. "Make review
- * cards" starts ticked unless the source's cards are off; Save applies a change to it like "No cards for this". A book's
- * variant ("Finished <title>") asks only what stuck, which steers its refresher and cards; Done finishes it.
+ * adds a "Queue the primer" row, ticked by default, so Save also queues the primer unless it's unticked. "Make cards"
+ * starts ticked unless the source's cards are off: Save with it ticked goes on to make them in a chat (or leaves them
+ * waiting on Today when offline), and unticked turns the source's cards off like "Remove cards". Nothing makes
+ * cards before that. A book's variant ("Finished <title>") asks only what stuck, which steers its refresher and cards;
+ * Done finishes it.
  */
-export function FinishSheet({ sourceId, primerWords, cardsOff, book, visible, onClose }: FinishSheetProps) {
+export function FinishSheet(props: FinishSheetProps) {
+  const { sourceId, primerWords, cardsOff, cardsPath, onMakeCards, book, visible, onClose } = props;
   const theme = useTheme();
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [note, setNote] = useState("");
   const [queuePrimer, setQueuePrimer] = useState(true);
   const [makeCards, setMakeCards] = useState(!cardsOff);
+  // Set by a Save that goes on to make cards; read once the sheet is gone.
+  const cardsAfterClose = useRef(false);
 
   // Start the cards row from the source's current setting each time the sheet opens, since the menu or a pull can
   // change it while the sheet is closed.
@@ -55,12 +65,19 @@ export function FinishSheet({ sourceId, primerWords, cardsOff, book, visible, on
 
   function save(): void {
     const withPrimer = reaction === "lost" && queuePrimer;
-    // Cards go off before the finish, so a finished newsletter isn't analyzed into cards that are then retired.
-    if (!book && makeCards === cardsOff) setCardsOff(db, sourceId, !makeCards);
+    const hasCardsRow = !book && cardsPath !== null;
+    if (hasCardsRow && makeCards === cardsOff) setCardsOff(db, sourceId, !makeCards);
     finishSource(db, { sourceId, reaction, note: note.trim() || null, queuePrimer: withPrimer });
     haptic("success");
     requestSync();
+    cardsAfterClose.current = hasCardsRow && makeCards;
     onClose();
+  }
+
+  function afterClose(): void {
+    if (!cardsAfterClose.current) return;
+    cardsAfterClose.current = false;
+    onMakeCards();
   }
 
   if (book) {
@@ -84,7 +101,7 @@ export function FinishSheet({ sourceId, primerWords, cardsOff, book, visible, on
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="finish-sheet">
+    <BottomSheet visible={visible} onClose={onClose} onDismiss={afterClose} testID="finish-sheet">
       <Text variant="headline">How'd it go?</Text>
       <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
         {VERDICTS.map((verdict) => (
@@ -117,13 +134,15 @@ export function FinishSheet({ sourceId, primerWords, cardsOff, book, visible, on
           onToggle={() => setQueuePrimer((current) => !current)}
         />
       ) : null}
-      <CheckRow
-        testID="finish-make-cards"
-        title="Make review cards"
-        detail="Untick for things you don't need to remember"
-        checked={makeCards}
-        onToggle={() => setMakeCards((current) => !current)}
-      />
+      {cardsPath !== null ? (
+        <CheckRow
+          testID="finish-make-cards"
+          title="Make cards"
+          detail={makeCardsDetail(cardsPath)}
+          checked={makeCards}
+          onToggle={() => setMakeCards((current) => !current)}
+        />
+      ) : null}
       {/* The mic waits for voice input (a follow-up); typing works now. */}
       <TextField
         testID="finish-note"

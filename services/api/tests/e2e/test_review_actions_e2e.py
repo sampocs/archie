@@ -9,7 +9,7 @@ import pytest
 import sqlalchemy
 import sqlalchemy.orm
 from archie_api.sync import review_actions, rows
-from archie_db import changes, models, pipeline, session
+from archie_db import changes, models, session
 from archie_testing.harness import LiveStack
 
 pytestmark = pytest.mark.postgres
@@ -233,36 +233,24 @@ def test_cards_off_retires_the_sources_cards_and_leaves_other_sources(
     assert _analyze_jobs(live_stack, source_id) == 0
 
 
-def test_cards_on_requeues_analysis_once_and_only_for_a_source_with_text(
-    live_stack: LiveStack, authed: httpx.Client
-) -> None:
-    """Cards on clears the flag and queues one analyze; a queued analyze or a missing text artifact queues none."""
-    user_id = _user_id(authed)
-    with_text = _add_source(live_stack, user_id=user_id, cards_off=True, with_text=True)
-    pending = _add_source(live_stack, user_id=user_id, cards_off=True, with_text=True, pending_analyze=True)
-    without_text = _add_source(live_stack, user_id=user_id, cards_off=True)
+def test_cards_on_for_a_newsletter_only_clears_the_flag(live_stack: LiveStack, authed: httpx.Client) -> None:
+    """Cards on writes no cards (they are made in a chat once the source is done): no analyze, still ready."""
+    source_id = _add_source(live_stack, user_id=_user_id(authed), cards_off=True, with_text=True)
 
-    results = _push(
-        authed,
-        *[_action("set_cards_off", {"id": str(sid), "off": False}) for sid in (with_text, pending, without_text)],
-    )
+    [result] = _push(authed, _action("set_cards_off", {"id": str(source_id), "off": False}))
 
-    assert [result["result"] for result in results] == ["applied"] * 3
-    assert _analyze_jobs(live_stack, with_text) == 1
-    assert _analyze_jobs(live_stack, pending) == 1
-    assert _analyze_jobs(live_stack, without_text) == 0
-    assert _source(authed, with_text)["cards_off"] is False
-    assert _source(authed, with_text)["processing"] == models.ProcessingStatus.PROCESSING.value
-    assert _source(authed, without_text)["cards_off"] is False
-    assert _source(authed, without_text)["processing"] == models.ProcessingStatus.READY.value
+    assert result["result"] == "applied"
+    assert _analyze_jobs(live_stack, source_id) == 0
+    row = _source(authed, source_id)
+    assert (row["cards_off"], row["processing"]) == (False, models.ProcessingStatus.READY.value)
     [missing] = _push(authed, _action("set_cards_off", {"id": str(uuid.uuid4()), "off": True}))
     assert missing["reason"] == rows.NO_SOURCE
-    [malformed] = _push(authed, _action("set_cards_off", {"id": str(with_text)}))
+    [malformed] = _push(authed, _action("set_cards_off", {"id": str(source_id)}))
     assert malformed["reason"] == rows.MALFORMED
 
 
 def test_go_deeper_clears_cards_off(live_stack: LiveStack, authed: httpx.Client) -> None:
-    """ "Make review cards" on an inbox newsletter goes through go_deeper, which undoes "No cards for this"."""
+    """Going deeper on an inbox newsletter undoes "No cards for this", so the done item offers Make cards."""
     source_id = _add_source(live_stack, user_id=_user_id(authed), cards_off=True)
 
     [result] = _push(authed, _action("go_deeper", {"id": str(source_id)}))
@@ -345,9 +333,8 @@ def _add_source(
     user_id: int,
     cards_off: bool = False,
     with_text: bool = False,
-    pending_analyze: bool = False,
 ) -> uuid.UUID:
-    """A ready inbox newsletter, optionally with cards off, a text artifact, or an analyze job already queued."""
+    """A ready inbox newsletter, optionally with cards off or a text artifact."""
     engine = session.engine_for(live_stack.database_url)
     with sqlalchemy.orm.Session(engine) as db:
         changes.lock_user_writes(db, user_id)
@@ -378,8 +365,6 @@ def _add_source(
                     change_seq=changes.next_change_seq(),
                 )
             )
-        if pending_analyze:
-            pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.ANALYZE])
         db.commit()
         return source.id
 

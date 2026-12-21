@@ -116,8 +116,8 @@ class AnswerRequest:
     system: str
     messages: list[dict[str, Any]]
     boost: search.ItemRef | None
-    # The note the chat is about, if it is about one: a card set proposed here is that note's cards, named after it.
-    note_title: str | None
+    # The library item the chat is about (not a chat item): a card set proposed here is its cards, named after it.
+    card_source_title: str | None
     # The owner's zone: what day an item belongs to, for the date bounds and the result titles.
     day_zone: datetime.tzinfo
     anthropic_key: str
@@ -373,7 +373,9 @@ def _run_tool(
             yield Event(name=EventName.CARD_CHANGES, data=data)
         return card_changes.result
     if tool_use.name in card_set_tools.TOOL_NAMES:
-        card_set = card_set_tools.run(tool_use_id=tool_use.id, tool_input=tool_use.input, note_title=request.note_title)
+        card_set = card_set_tools.run(
+            tool_use_id=tool_use.id, tool_input=tool_use.input, source_title=request.card_source_title
+        )
         if card_set.proposal is not None:
             progress.card_sets.append(card_set.proposal)
             data = card_set.proposal.to_event(conversation_id=request.conversation_id, message_id=progress.message_id)

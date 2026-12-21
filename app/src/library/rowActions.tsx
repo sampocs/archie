@@ -1,4 +1,7 @@
+import { useRouter } from "expo-router";
 import { ReactNode, useState } from "react";
+
+import { useAskAvailable } from "@/ask/useAskAvailable";
 
 import {
   deleteSource,
@@ -10,10 +13,13 @@ import {
   type SnoozeTarget,
 } from "@/db/actions";
 import { db } from "@/db/client";
+import { sourceCardsPath } from "@/item/sourceCards";
+import { startSourceCards } from "@/item/startSourceCards";
 import { requestSync } from "@/sync/useSync";
 import { FinishSheet } from "@/ui/FinishSheet";
 import { haptic } from "@/ui/haptics";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
+import { useOnline } from "@/ui/useOnline";
 
 import type { LibrarySource } from "./join";
 import type { LibraryEntry, LibraryFilter } from "./sections";
@@ -27,6 +33,8 @@ type Sheet = { kind: "snooze"; target: SnoozeTarget; id: string } | { kind: "fin
 
 /** The row actions for a list, and the snooze or finish sheet they open, to render once beside the list. */
 export function useRowActions(sources: LibrarySource[]): { rowActions: RowActions; sheets: ReactNode } {
+  const router = useRouter();
+  const cardsPath = sourceCardsPath(useAskAvailable(), useOnline());
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -53,6 +61,10 @@ export function useRowActions(sources: LibrarySource[]): { rowActions: RowAction
           sourceId={sheet.id}
           primerWords={finishing?.primerWords ?? null}
           cardsOff={finishing?.cardsOff === 1}
+          cardsPath={cardsPath}
+          onMakeCards={() => {
+            if (finishing && cardsPath !== null) startSourceCards(router, finishing, cardsPath);
+          }}
           visible={sheetOpen}
           onClose={() => setSheetOpen(false)}
         />

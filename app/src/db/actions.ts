@@ -316,7 +316,7 @@ export function requestPrimer(db: AppDb, sourceId: string): void {
   });
 }
 
-/** Undoes "Add to queue" on a newsletter: back to the inbox, out of the queue. */
+/** Off the queue without finishing or deleting it: the source waits in the inbox, where Add to queue brings it back. */
 export function returnToInbox(db: AppDb, sourceId: string): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { state: "inbox", queuePosition: null });

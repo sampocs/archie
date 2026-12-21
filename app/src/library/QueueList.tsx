@@ -112,7 +112,7 @@ function runMenuAction(entries: QueueEntry[], entry: QueueEntry, action: QueueMe
       haptic("light");
       break;
     }
-    case QueueMenuAction.BackToInbox:
+    case QueueMenuAction.RemoveFromQueue:
       returnToInbox(db, id);
       haptic("light");
       break;

@@ -11,11 +11,6 @@ const entry = (kind: QueueEntry["kind"], sourceKind = "article"): QueueEntry => 
 const actions = (items: { action: QueueMenuAction }[]) => items.map((item) => item.action);
 
 describe("queueMenuItems", () => {
-  it("offers a newsletter its way back to the inbox, and an article none", () => {
-    expect(actions(queueMenuItems(entry("source", "newsletter"), false))).toContain(QueueMenuAction.BackToInbox);
-    expect(actions(queueMenuItems(entry("source", "article"), false))).not.toContain(QueueMenuAction.BackToInbox);
-  });
-
   it("gives a queued primer its own ways off the queue, never deleting its source", () => {
     const primer = actions(queueMenuItems(entry("primer"), false));
     expect(primer).toEqual(expect.arrayContaining([QueueMenuAction.PrimerDone, QueueMenuAction.RemovePrimer]));

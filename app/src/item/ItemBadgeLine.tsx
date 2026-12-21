@@ -29,8 +29,9 @@ export function ItemBadgeLine({ source, label, onAddToQueue }: ItemBadgeLineProp
           {label ?? badge}
         </Text>
       </View>
-      {/* A briefed newsletter was already in a brief, so only a fresh inbox item is promised the next one. */}
-      {source.state === "inbox" ? (
+      {/* A briefed newsletter was already in a brief, so only a fresh inbox newsletter is promised the next one; an
+          article taken off the queue waits in the inbox too, but briefs cover newsletters only. */}
+      {source.state === "inbox" && source.kind === "newsletter" ? (
         <Text variant="secondary" tone="ink3" style={{ flex: 1 }}>
           In your next brief
         </Text>

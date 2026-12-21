@@ -196,15 +196,14 @@ def set_prep_me(db: orm.Session, *, user: models.User, payload: dict[str, object
 
 
 def return_to_inbox(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
-    """Undo "Add to queue": a queued newsletter goes back to the inbox."""
+    """Take a source off the queue without finishing or deleting it: it waits in the inbox, where Add to queue
+    brings it back. A newsletter lands where it came from; any other queued source joins it there."""
     parsed = rows.parse(_SourcePayload, payload)
     if parsed is None:
         return rows.MALFORMED
     source = rows.owned_source(db, user=user, source_id=parsed.id)
     if source is None:
         return rows.NO_SOURCE
-    if source.kind != models.SourceKind.NEWSLETTER:
-        return _NOT_NEWSLETTER
     if source.state != models.SourceState.QUEUED:
         return _NOT_QUEUED
 

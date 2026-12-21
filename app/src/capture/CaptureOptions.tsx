@@ -15,9 +15,8 @@ type CaptureOptionsProps = {
 };
 
 const REACTIONS: { reaction: Reaction; label: string }[] = [
-  { reaction: "easy", label: "Easy" },
-  { reaction: "mostly", label: "Mostly followed" },
-  { reaction: "lost", label: "Parts lost me" },
+  { reaction: "skimmed", label: "Skimmed" },
+  { reaction: "full", label: "All of it" },
 ];
 
 // Shared by the app's Add screen and the share extension, so it only uses theme components and react-native.

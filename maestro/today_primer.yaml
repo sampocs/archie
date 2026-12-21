@@ -1,8 +1,8 @@
 appId: com.sampocs.archie
 ---
-# A queued primer, end to end: finish an article with "Parts lost me", its primer lands in Up next, open it, Mark
-# as done (each at the end of what was read). Needs the owner's keys: the worker calls Anthropic for this article (a
-# few cents). Run it only against `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
+# A queued primer, end to end: finish an article with "Queue the primer" ticked, its primer lands in Up next, open
+# it, Mark as done (each at the end of what was read). Needs the owner's keys: the worker calls Anthropic for this
+# article (a few cents). Run it only against `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
 - runFlow: login.yaml
 - openLink: archie://dev/login?whitelisted=1
 - extendedWaitUntil:
@@ -59,9 +59,9 @@ appId: com.sampocs.archie
 - tapOn:
     id: "item-finish-end"
 - tapOn:
-    id: "finish-lost"
-# "Parts lost me" offers to queue the primer, ticked by default.
-- assertVisible:
+    id: "finish-skimmed"
+# Queue the primer starts unticked; tick it.
+- tapOn:
     id: "finish-queue-primer"
 - assertVisible: "✓, Queue the primer, .*"
 # Make cards would open a chat (and spend on it); this flow is about the primer, so untick it.

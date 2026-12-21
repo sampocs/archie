@@ -37,7 +37,7 @@ describe("chooseIntent with collections", () => {
   const pick = { kind: "existing" as const, id: "a" };
 
   it("seeds the pick and clears the library answers", () => {
-    const finished = { ...EMPTY_CHOICE, intent: "finished" as const, reaction: "easy" as const, note: "x" };
+    const finished = { ...EMPTY_CHOICE, intent: "finished" as const, reaction: "full" as const, note: "x" };
 
     expect(chooseIntent(finished, "collection", pick)).toEqual({ ...EMPTY_CHOICE, intent: "collection", collection: pick });
   });

@@ -4,7 +4,7 @@ import type { CollectionPick, Intent, Reaction } from "@/capture/types";
 import { decodeShareParam } from "./submit";
 
 const INTENTS: readonly string[] = ["finished", "queue"] satisfies Intent[];
-const REACTIONS: readonly string[] = ["easy", "mostly", "lost"] satisfies Reaction[];
+const REACTIONS: readonly string[] = ["skimmed", "full"] satisfies Reaction[];
 
 export type ShareParams = {
   url?: string;

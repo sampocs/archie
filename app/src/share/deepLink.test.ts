@@ -18,12 +18,12 @@ describe("sharedSourceFromParams", () => {
   it("restores a url and note that contain ?, &, = and ~ exactly as the share sheet had them", () => {
     const url = "https://a.com/x~y?q=1&r=a=b#frag";
     const note = "100% a & b = c ~ d";
-    const link = shareDeepLink({ url, choice: { ...EMPTY_CHOICE, intent: "finished", reaction: "easy", note } });
+    const link = shareDeepLink({ url, choice: { ...EMPTY_CHOICE, intent: "finished", reaction: "full", note } });
 
     expect(sharedSourceFromParams(routeParams(link))).toEqual({
       url,
       intent: "finished",
-      reaction: "easy",
+      reaction: "full",
       note,
       queuePrimer: false,
     });
@@ -34,7 +34,7 @@ describe("sharedSourceFromParams", () => {
       shareDeepLink({ url: "https://a.com/?x=1&y=2", choice: { ...EMPTY_CHOICE, intent: "queue", queuePrimer: true } }),
     );
 
-    expect(sharedSourceFromParams({ ...params, reaction: "easy", note: "ignored" })).toEqual({
+    expect(sharedSourceFromParams({ ...params, reaction: "full", note: "ignored" })).toEqual({
       url: "https://a.com/?x=1&y=2",
       intent: "queue",
       reaction: null,

@@ -10,7 +10,6 @@ import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
-import type { Signal } from "@/theme/tokens";
 import { useTheme } from "@/theme/useTheme";
 
 import { BottomSheet } from "./BottomSheet";
@@ -32,15 +31,14 @@ type FinishSheetProps = {
   onClose: () => void;
 };
 
-const VERDICTS: { reaction: Reaction; label: string; signal: Signal }[] = [
-  { reaction: "easy", label: "Easy", signal: "gotIt" },
-  { reaction: "mostly", label: "Mostly followed", signal: "partly" },
-  { reaction: "lost", label: "Parts lost me", signal: "missed" },
+const AMOUNTS: { reaction: Reaction; label: string }[] = [
+  { reaction: "skimmed", label: "Skimmed" },
+  { reaction: "full", label: "All of it" },
 ];
 
 /**
- * "How'd it go?": both the verdict and the note are optional, so Save alone marks the source done. "Parts lost me"
- * adds a "Queue the primer" row, ticked by default, so Save also queues the primer unless it's unticked. "Make cards"
+ * "How far did you get?": how much was taken in (Skimmed / All of it) and the note are both optional, so Save alone
+ * marks the source done. "Queue the primer" starts unticked; ticked, Save also queues the primer. "Make cards"
  * starts ticked unless the source's cards are off: Save with it ticked goes on to make them in a chat (or leaves them
  * waiting on Today when offline), and unticked turns the source's cards off like "Remove cards". Nothing makes
  * cards before that. A book's variant ("Finished <title>") asks only what stuck, which steers its refresher and cards;
@@ -51,7 +49,7 @@ export function FinishSheet(props: FinishSheetProps) {
   const theme = useTheme();
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [note, setNote] = useState("");
-  const [queuePrimer, setQueuePrimer] = useState(true);
+  const [queuePrimer, setQueuePrimer] = useState(false);
   const [makeCards, setMakeCards] = useState(!cardsOff);
   // Set by a Save that goes on to make cards; read once the sheet is gone.
   const cardsAfterClose = useRef(false);
@@ -64,10 +62,9 @@ export function FinishSheet(props: FinishSheetProps) {
   }, [visible]);
 
   function save(): void {
-    const withPrimer = reaction === "lost" && queuePrimer;
     const hasCardsRow = !book && cardsPath !== null;
     if (hasCardsRow && makeCards === cardsOff) setCardsOff(db, sourceId, !makeCards);
-    finishSource(db, { sourceId, reaction, note: note.trim() || null, queuePrimer: withPrimer });
+    finishSource(db, { sourceId, reaction, note: note.trim() || null, queuePrimer });
     haptic("success");
     requestSync();
     cardsAfterClose.current = hasCardsRow && makeCards;
@@ -102,15 +99,15 @@ export function FinishSheet(props: FinishSheetProps) {
 
   return (
     <BottomSheet visible={visible} onClose={onClose} onDismiss={afterClose} testID="finish-sheet">
-      <Text variant="headline">How'd it go?</Text>
+      <Text variant="headline">How far did you get?</Text>
       <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
-        {VERDICTS.map((verdict) => (
+        {AMOUNTS.map((amount) => (
           <Pressable
-            key={verdict.reaction}
-            testID={`finish-${verdict.reaction}`}
+            key={amount.reaction}
+            testID={`finish-${amount.reaction}`}
             onPress={() => {
               haptic("selection");
-              setReaction((current) => (current === verdict.reaction ? null : verdict.reaction));
+              setReaction((current) => (current === amount.reaction ? null : amount.reaction));
             }}
             style={{
               flex: 1,
@@ -118,22 +115,20 @@ export function FinishSheet(props: FinishSheetProps) {
               paddingVertical: theme.spacing.md,
               alignItems: "center",
               borderWidth: 1.5,
-              borderColor: reaction === verdict.reaction ? theme.signals[verdict.signal] : theme.colors.line,
+              borderColor: reaction === amount.reaction ? theme.colors.ink2 : theme.colors.line,
             }}
           >
-            <Text variant="secondary">{verdict.label}</Text>
+            <Text variant="secondary">{amount.label}</Text>
           </Pressable>
         ))}
       </View>
-      {reaction === "lost" ? (
-        <CheckRow
-          testID="finish-queue-primer"
-          title="Queue the primer"
-          detail={`${primerLength(primerWords)} so you can come back to it`}
-          checked={queuePrimer}
-          onToggle={() => setQueuePrimer((current) => !current)}
-        />
-      ) : null}
+      <CheckRow
+        testID="finish-queue-primer"
+        title="Queue the primer"
+        detail={`${primerLength(primerWords)} so you can come back to it`}
+        checked={queuePrimer}
+        onToggle={() => setQueuePrimer((current) => !current)}
+      />
       {cardsPath !== null ? (
         <CheckRow
           testID="finish-make-cards"

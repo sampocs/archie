@@ -126,7 +126,7 @@ def _validate_add_source(db: orm.Session, *, payload: _AddSourcePayload) -> str 
 
     finished = payload.intent == models.SourceIntent.FINISHED
     if payload.reaction is not None and payload.reaction not in set(models.Reaction):
-        return "reaction must be easy, mostly or lost"
+        return "reaction must be skimmed or full"
     if payload.reaction is not None and not finished:
         return "reaction needs intent finished"
     if payload.queue_primer and finished:

@@ -85,8 +85,11 @@ class ProcessingStatus(StrEnum):
 
 
 class Reaction(StrEnum):
-    """How the user says the material landed, which tunes later primers."""
+    """How much of the source the user says they took in; shown on the item, nothing else reads it."""
 
+    SKIMMED = "skimmed"
+    FULL = "full"
+    # Retired verdicts on how well it landed: older apps may still send them, and older sources keep them.
     EASY = "easy"
     MOSTLY = "mostly"
     LOST = "lost"

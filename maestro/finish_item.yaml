@@ -88,7 +88,7 @@ appId: com.sampocs.archie
       id: "today-cards-waiting"
       text: "Cards waiting for .*example\\.net.*"
     timeout: 15000
-# Nothing wrote cards behind the owner's back: the done item's menu still offers to make them.
+# Nothing wrote cards behind the owner's back: with no cards, the menu has nothing to edit or remove.
 - tapOn:
     id: "tab-library"
 - tapOn:
@@ -96,4 +96,6 @@ appId: com.sampocs.archie
 - tapOn: ".*example\\.net.*"
 - tapOn:
     id: "item-more"
-- assertVisible: "No cards for this"
+- assertVisible: "Change topic"
+- assertNotVisible: "Edit cards"
+- assertNotVisible: "Remove cards"

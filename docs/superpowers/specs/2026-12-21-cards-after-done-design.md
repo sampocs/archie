@@ -21,11 +21,14 @@ owner's own wording) and topic primers (their foundation cards come with the top
     banner, toast "Cards saved for later".
   - unticked: marks it done and turns its cards off ("No cards for this"), as the row did before.
   - for an account without Ask, the row is hidden: Done makes no cards.
-- **••• → Make review cards** on a ready item with no cards (or cards off): on a done item it opens the same chat
+- **••• → Make cards** on a ready item with no cards (or cards off): on a done item it opens the same chat
   (turning cards back on first); on an inbox or briefed one it goes deeper first (marks it done, writes its primer);
   on a queued one with cards off it only turns them back on (they're offered when it's marked done). Offline, the
   cards wait on Today. This covers an item added as Finished from the add or share sheet, or a chat left without
   saving.
+- **••• menu wording (owner, 2026-12-21)**: no subtexts. "Make cards" (was "Make review cards"); **Edit cards** on an
+  item with cards opens a chat about it whose prompt lists its cards with their ids (a chat item opens its own chat);
+  **Remove cards** (was "No cards for this") shows only when it has cards; "Queue the primer" loses its subtext.
 - **Today's banner** counts any waiting item, not just notes: "Cards waiting for **2 items**" when more than one.
 - **Newsletters**: going deeper writes the primer only and finishing one starts no re-analysis; both used to re-run
   analyze just to get cards.

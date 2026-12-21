@@ -14,23 +14,17 @@ describe("makeCardsAction", () => {
   });
 
   it("opens the chat for a done item with none, or whose cards are off even with leftover cards", () => {
-    expect(makeCardsAction(sourceRow(ready), 0, "chat")).toEqual({ kind: "chat", subtitle: "Opens a chat to pick them" });
+    expect(makeCardsAction(sourceRow(ready), 0, "chat")).toEqual({ kind: "chat" });
     expect(makeCardsAction(sourceRow({ ...ready, cardsOff: 1 }), 2, "chat")?.kind).toBe("chat");
   });
 
-  it("says the cards will wait on Today when the chat can't open now", () => {
-    expect(makeCardsAction(sourceRow(ready), 0, "later")).toEqual({
-      kind: "chat",
-      subtitle: "Offline · they'll wait on Today",
-    });
+  it("is still offered when the chat can't open now (the cards then wait on Today)", () => {
+    expect(makeCardsAction(sourceRow(ready), 0, "later")).toEqual({ kind: "chat" });
   });
 
   it("marks an inbox or briefed item done before its chat", () => {
     for (const state of ["inbox", "briefed"]) {
-      expect(makeCardsAction(sourceRow({ ...ready, state }), 0, "chat")).toEqual({
-        kind: "go_deeper",
-        subtitle: "Marks it done and opens a chat to pick them",
-      });
+      expect(makeCardsAction(sourceRow({ ...ready, state }), 0, "chat")).toEqual({ kind: "go_deeper" });
     }
   });
 
@@ -61,7 +55,6 @@ describe("makeCardsAction", () => {
     for (const state of ["inbox", "consumed"]) {
       expect(makeCardsAction(sourceRow({ ...ready, kind: "note", state, cardsOff: 1 }), 0, "chat")).toEqual({
         kind: "cards_on",
-        subtitle: "Writes cards for this again",
       });
     }
   });

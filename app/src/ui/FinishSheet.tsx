@@ -17,7 +17,7 @@ import { BottomSheet } from "./BottomSheet";
 import { haptic } from "./haptics";
 
 // `primerWords` gives the queued primer's reading time; null while the primer is still being written. `cardsOff` is the
-// source's "No cards for this", which the cards row starts from. `cardsPath` is where Make cards goes (null hides the
+// source's "Remove cards", which the cards row starts from. `cardsPath` is where Make cards goes (null hides the
 // row: no Ask on this account). `onMakeCards` runs once the sheet has finished closing after a Save with the row
 // ticked, so the chat it opens isn't pushed under a closing sheet. `book` turns the sheet into a book's "Finished it":
 // thoughts only.
@@ -42,7 +42,7 @@ const VERDICTS: { reaction: Reaction; label: string; signal: Signal }[] = [
  * "How'd it go?": both the verdict and the note are optional, so Save alone marks the source done. "Parts lost me"
  * adds a "Queue the primer" row, ticked by default, so Save also queues the primer unless it's unticked. "Make cards"
  * starts ticked unless the source's cards are off: Save with it ticked goes on to make them in a chat (or leaves them
- * waiting on Today when offline), and unticked turns the source's cards off like "No cards for this". Nothing makes
+ * waiting on Today when offline), and unticked turns the source's cards off like "Remove cards". Nothing makes
  * cards before that. A book's variant ("Finished <title>") asks only what stuck, which steers its refresher and cards;
  * Done finishes it.
  */

@@ -626,7 +626,7 @@ export function dropCard(db: AppDb, cardId: string): void {
   });
 }
 
-/** "No cards for this" retires the source's cards; turning cards back on only clears the flag, as the server does. */
+/** "Remove cards" retires the source's cards; turning cards back on only clears the flag, as the server does. */
 export function setCardsOff(db: AppDb, sourceId: string, off: boolean): void {
   db.transaction((tx) => {
     if (off) {

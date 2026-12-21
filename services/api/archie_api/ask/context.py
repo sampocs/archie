@@ -486,7 +486,22 @@ def _source_text(db: orm.Session, *, source_id: uuid.UUID) -> str:
         lines += [f"- {item['fact']}" for item in content.get("numbers", [])]
     if source.note:
         lines.append(f"The owner's note: {source.note}")
+    lines += _source_cards_lines(db, source_id=source.id)
     return "\n".join(lines)
+
+
+def _source_cards_lines(db: orm.Session, *, source_id: uuid.UUID) -> list[str]:
+    """The item's live review cards with their ids, so a request to change them needs no find_cards; none, nothing."""
+    cards = db.scalars(
+        sqlalchemy.select(models.Card)
+        .where(models.Card.source_id == source_id, models.Card.deleted_at.is_(None))
+        .order_by(models.Card.created_at, models.Card.id)
+    ).all()
+    if not cards:
+        return []
+    lines = ["Its review cards (change several at once with propose_card_changes on this source):"]
+    lines += [f"- (card id {card.id}) {card.question} → {card.answer}" for card in cards]
+    return lines
 
 
 def _stored_question(

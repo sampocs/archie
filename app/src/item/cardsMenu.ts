@@ -6,15 +6,13 @@ import type { SourceCardsPath } from "./sourceCards";
 type SourceRow = typeof sources.$inferSelect;
 
 /**
- * What the menu's "Make review cards" entry does, or null when it isn't offered. `chat` turns cards back on if they
- * are off and opens the chat that makes them (or leaves them waiting on Today); `go_deeper` first marks an inbox item
- * done; `cards_on` only turns them back on.
+ * What the menu's "Make cards" entry does, or null when it isn't offered. `chat` turns cards back on if they are off
+ * and opens the chat that makes them (or leaves them waiting on Today); `go_deeper` first marks an inbox item done;
+ * `cards_on` only turns them back on.
  */
-export type MakeCardsAction = { kind: "go_deeper" | "chat" | "cards_on"; subtitle: string };
+export type MakeCardsAction = { kind: "go_deeper" | "chat" | "cards_on" };
 
-const CARDS_ON: MakeCardsAction = { kind: "cards_on", subtitle: "Writes cards for this again" };
-const QUEUED_CARDS_ON: MakeCardsAction = { kind: "cards_on", subtitle: "Offers them when you mark it done" };
-const LATER_SUBTITLE = "Offline · they'll wait on Today";
+const CARDS_ON: MakeCardsAction = { kind: "cards_on" };
 
 /**
  * Offered on a ready source whose cards are off or that has none. A note only ever flips cards_off (its refresh makes
@@ -38,12 +36,8 @@ export function makeCardsAction(
   if (source.kind === BOOK_KIND) return CARDS_ON;
 
   const cardsOff = source.cardsOff === 1;
-  if (cardsPath === null || source.state === "queued") return cardsOff ? QUEUED_CARDS_ON : null;
+  if (cardsPath === null || source.state === "queued") return cardsOff ? CARDS_ON : null;
 
   const inInbox = source.state === "inbox" || source.state === "briefed";
-  if (inInbox) {
-    const subtitle = cardsPath === "chat" ? "Marks it done and opens a chat to pick them" : LATER_SUBTITLE;
-    return { kind: "go_deeper", subtitle };
-  }
-  return { kind: "chat", subtitle: cardsPath === "chat" ? "Opens a chat to pick them" : LATER_SUBTITLE };
+  return { kind: inInbox ? "go_deeper" : "chat" };
 }

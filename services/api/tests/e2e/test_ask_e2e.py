@@ -630,6 +630,30 @@ def test_a_chat_about_another_users_or_a_dropped_card_is_refused(live_stack: Liv
         assert (refused.status_code, refused.json()["detail"]) == (404, "about item not found")
 
 
+def test_an_items_about_text_lists_its_live_cards_with_their_ids(live_stack: LiveStack) -> None:
+    """Edit cards opens a chat about the item; its cards are in the prompt, so the model can change them by id."""
+    owner = live_stack.authed(live_stack.sign_in(apple_sub="owner", is_whitelisted=True))
+    live_id = _seed_card(live_stack, user_id=_user_id(owner))
+    engine = session.engine_for(live_stack.database_url)
+
+    with sqlalchemy.orm.Session(engine) as db:
+        source_id = db.get_one(models.Card, uuid.UUID(live_id)).source_id
+        changes.lock_user_writes(db, _user_id(owner))
+        dropped = models.Card(
+            id=uuid.uuid4(), user_id=_user_id(owner), source_id=source_id, kind=models.CardKind.CONCEPT.value,
+            question="A dropped question?", answer="Gone.", deleted_at=sqlalchemy.func.now(),
+            change_seq=changes.next_change_seq(),
+        )  # fmt: skip
+        db.add(dropped)
+        db.commit()
+        text = context.about_text(db, conversation=models.Conversation(about_source_id=source_id))
+    engine.dispose()
+
+    assert text is not None
+    assert f"- (card id {live_id}) What do reserves sit in? → Accounts at the Fed." in text
+    assert "A dropped question?" not in text
+
+
 def test_a_card_chats_about_text_names_the_card_its_text_and_origin_and_boosts_the_origin(
     live_stack: LiveStack,
 ) -> None:

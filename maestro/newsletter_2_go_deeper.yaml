@@ -9,7 +9,7 @@ appId: com.sampocs.archie
     visible: ".*Putting it to a vote.*"
     timeout: 180000
 - tapOn: ".*Putting it to a vote.*"
-# The summary has to be ready before Make review cards is offered.
+# The summary has to be ready before Make cards is offered.
 - extendedWaitUntil:
     notVisible: "Processing…"
     timeout: 120000
@@ -27,8 +27,8 @@ appId: com.sampocs.archie
     id: "item-finish"
 - tapOn:
     id: "item-more"
-# Make review cards marks it done and opens a chat about it that proposes its cards; nothing writes them unseen.
-- tapOn: "Make review cards"
+# Make cards marks it done and opens a chat about it that proposes its cards; nothing writes them unseen.
+- tapOn: "Make cards"
 - extendedWaitUntil:
     visible:
       id: "chat-screen"

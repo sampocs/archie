@@ -12,6 +12,8 @@ import { MoreMenu, type MenuItem } from "@/ui/NativeMenu";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
 import { TopicChooserSheet } from "@/ui/TopicChooserSheet";
 
+import { CHAT_KIND } from "@/ui/sourceLabels";
+
 import { makeCardsAction } from "./cardsMenu";
 import type { SourceCardsPath } from "./sourceCards";
 import { startSourceCards } from "./startSourceCards";
@@ -23,7 +25,7 @@ type SourceRow = typeof schema.sources.$inferSelect;
 type ItemMenuProps = {
   source: SourceRow;
   cardCount: number;
-  // Where Make review cards goes on an item whose cards come from a chat; null without Ask on this account.
+  // Where Make cards goes on an item whose cards come from a chat; null without Ask on this account.
   cardsPath: SourceCardsPath | null;
   primerWords: number | null;
   summaryVersions: number;
@@ -34,7 +36,7 @@ type Panel = "topic" | "snooze" | "episodes" | null;
 
 /**
  * The ••• button and its native menu, grouped by how often each is used: [Ask about this] [Remind me later…, Mark as
- * read/unread] [Queue the primer, Make review cards, No cards for this, Change topic, Summary versions, Primer
+ * read/unread] [Queue the primer, Make cards, Edit cards, Remove cards, Change topic, Summary versions, Primer
  * versions, Wrong episode?] [Delete]; and the sheets its picker entries open once the menu has closed.
  */
 export function ItemMenu({
@@ -53,6 +55,7 @@ export function ItemMenu({
   const queue = queueEntries(source, primerWords);
   const primerQueued = source.primerQueuePosition !== null;
   const makeCards = makeCardsAction(source, cardCount, cardsPath);
+  const hasCards = source.cardsOff === 0 && cardCount > 0;
 
   const items: MenuItem[] = [
     {
@@ -87,7 +90,6 @@ export function ItemMenu({
             testID: "menu-queue-primer",
             label: primerQueued ? "Primer is queued" : "Queue the primer",
             icon: "text.badge.plus",
-            subtitle: primerQueued ? undefined : "Adds it to your queue as its own item",
             startsGroup: true,
             onPress: () => {
               queuePrimer(db, source.id, !primerQueued);
@@ -100,9 +102,8 @@ export function ItemMenu({
       ? [
           {
             testID: "menu-review-cards",
-            label: "Make review cards",
+            label: "Make cards",
             icon: "rectangle.stack.badge.plus",
-            subtitle: makeCards.subtitle,
             onPress: () => {
               if (makeCards.kind === "go_deeper") goDeeper(db, source.id);
               else if (makeCards.kind === "cards_on" || source.cardsOff === 1) setCardsOff(db, source.id, false);
@@ -113,13 +114,18 @@ export function ItemMenu({
           },
         ]
       : []),
-    ...(source.cardsOff === 0
+    ...(hasCards
       ? [
           {
+            testID: "menu-edit-cards",
+            label: "Edit cards",
+            icon: "square.and.pencil",
+            onPress: () => editCards(router, source),
+          },
+          {
             testID: "menu-cards-off",
-            label: "No cards for this",
+            label: "Remove cards",
             icon: "rectangle.stack.badge.minus",
-            subtitle: "Removes its cards and makes no more",
             onPress: () => {
               setCardsOff(db, source.id, true);
               haptic("success");
@@ -169,4 +175,16 @@ export function ItemMenu({
       <EpisodesSheet sourceId={source.id} visible={panel === "episodes"} onClose={() => setPanel(null)} />
     </>
   );
+}
+
+/**
+ * Edit cards opens a chat whose model sees the item's cards (with their ids), so the owner can ask for any change and
+ * gets it back as one card-changes proposal. A chat item's cards came from its own chat, so that chat opens instead.
+ */
+function editCards(router: ReturnType<typeof useRouter>, source: SourceRow): void {
+  if (source.kind === CHAT_KIND && source.chatConversationId) {
+    router.push({ pathname: "/ask/[id]", params: { id: source.chatConversationId } });
+    return;
+  }
+  openChat(router, { kind: "source", id: source.id, title: source.title ?? source.url });
 }

@@ -27,7 +27,8 @@ owner's own wording) and topic primers (their foundation cards come with the top
   cards wait on Today. This covers an item added as Finished from the add or share sheet, or a chat left without
   saving.
 - **••• menu wording (owner, 2026-12-21)**: no subtexts. "Make cards" (was "Make review cards"); **Edit cards** on an
-  item with cards opens a chat about it whose prompt lists its cards with their ids (a chat item opens its own chat);
+  item with cards opens a chat about it that starts on its current cards (one at a time or See all, like a proposed
+  set, read live from the phone), and whose prompt lists them with their ids (a chat item opens its own chat);
   **Remove cards** (was "No cards for this") shows only when it has cards; "Queue the primer" loses its subtext.
 - **Today's banner** counts any waiting item, not just notes: "Cards waiting for **2 items**" when more than one.
 - **Newsletters**: going deeper writes the primer only and finishing one starts no re-analysis; both used to re-run

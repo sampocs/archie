@@ -178,13 +178,15 @@ export function ItemMenu({
 }
 
 /**
- * Edit cards opens a chat whose model sees the item's cards (with their ids), so the owner can ask for any change and
- * gets it back as one card-changes proposal. A chat item's cards came from its own chat, so that chat opens instead.
+ * Edit cards opens a chat on the item's current cards, which its model also sees (with their ids), so the owner can ask
+ * for any change and gets it back as one card-changes proposal. A chat item's cards came from its own chat, so that chat opens instead.
  */
 function editCards(router: ReturnType<typeof useRouter>, source: SourceRow): void {
   if (source.kind === CHAT_KIND && source.chatConversationId) {
     router.push({ pathname: "/ask/[id]", params: { id: source.chatConversationId } });
     return;
   }
-  openChat(router, { kind: "source", id: source.id, title: source.title ?? source.url });
+  openChat(router, { kind: "source", id: source.id, title: source.title ?? source.url }, undefined, false, {
+    editCards: true,
+  });
 }

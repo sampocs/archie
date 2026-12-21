@@ -59,3 +59,24 @@ appId: com.sampocs.archie
     element:
       id: "card-.*"
     timeout: 60000
+# Edit cards opens a chat on the item's current cards, not a blank one; nothing is sent until the owner asks.
+- tapOn:
+    id: "item-more"
+- tapOn: "Edit cards"
+- extendedWaitUntil:
+    visible:
+      id: "source-cards"
+    timeout: 15000
+- assertVisible:
+    id: "source-cards-card"
+- assertVisible: "Your .* cards? on this.*"
+- assertVisible: "What should change?"
+- assertNotVisible:
+    id: "chat-user-0"
+- tapOn:
+    id: "source-cards-see-all"
+- assertVisible:
+    id: "source-cards-list"
+# The list-or-pager choice is shared with card sets, so put it back for later flows.
+- tapOn:
+    id: "source-cards-one-at-a-time"

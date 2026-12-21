@@ -6,12 +6,13 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
 // Without an action (e.g. a failure notice) it is just the message.
-type ToastProps = { message: string; actionLabel?: string; onAction?: () => void; onHide: () => void };
+// `bottom`: its distance from the screen's bottom edge, e.g. to clear a tab bar; by default it sits on the safe area.
+type ToastProps = { message: string; actionLabel?: string; onAction?: () => void; onHide: () => void; bottom?: number };
 
 const VISIBLE_MS = 4000;
 
 /** A short message pinned to the bottom, with at most one action (e.g. Undo); it hides itself after a few seconds. */
-export function Toast({ message, actionLabel, onAction, onHide }: ToastProps) {
+export function Toast({ message, actionLabel, onAction, onHide, bottom }: ToastProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -27,7 +28,7 @@ export function Toast({ message, actionLabel, onAction, onHide }: ToastProps) {
         position: "absolute",
         left: theme.spacing.gutterCards,
         right: theme.spacing.gutterCards,
-        bottom: insets.bottom + theme.spacing.lg,
+        bottom: bottom ?? insets.bottom + theme.spacing.lg,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",

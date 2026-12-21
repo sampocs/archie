@@ -1,4 +1,5 @@
 import type { LayoutRectangle } from "react-native";
+import type { SFSymbol } from "expo-symbols";
 
 import type { QueueEntry } from "./visibility";
 
@@ -12,61 +13,84 @@ export enum QueueMenuAction {
   RemovePrimer = "removePrimer",
 }
 
-export type QueueMenuItem = { action: QueueMenuAction; label: string; destructive: boolean };
+// `startsGroup`: a thicker divider goes above it, as iOS menus set apart their sections (and the destructive tail).
+export type QueueMenuItem = {
+  action: QueueMenuAction;
+  label: string;
+  icon: SFSymbol;
+  destructive: boolean;
+  startsGroup: boolean;
+};
 
-const item = (action: QueueMenuAction, label: string, destructive = false): QueueMenuItem => ({
-  action,
-  label,
-  destructive,
-});
+const item = (
+  action: QueueMenuAction,
+  label: string,
+  icon: SFSymbol,
+  options: { destructive?: boolean; startsGroup?: boolean } = {},
+): QueueMenuItem => ({ action, label, icon, destructive: false, startsGroup: false, ...options });
 
 /**
  * What holding a queue row offers. A queued primer leaves the queue (done, or just off it) without touching its source;
  * a source leaves it finished, deleted, or just off it (to the inbox). Move to top is left out for the row already on
- * top.
+ * top. The icons match the item page's "…" menu where the two share an action.
  */
 export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuItem[] {
-  const top = isFirst ? [] : [item(QueueMenuAction.MoveToTop, "Move to top")];
+  const top = isFirst ? [] : [item(QueueMenuAction.MoveToTop, "Move to top", "arrow.up.to.line")];
+  const snooze = item(QueueMenuAction.Snooze, "Snooze…", "clock", { startsGroup: !isFirst });
 
   if (entry.kind === "primer") {
     return [
       ...top,
-      item(QueueMenuAction.Snooze, "Snooze…"),
-      item(QueueMenuAction.PrimerDone, "Mark done"),
-      item(QueueMenuAction.RemovePrimer, "Remove from queue"),
+      snooze,
+      item(QueueMenuAction.PrimerDone, "Mark done", "checkmark.circle"),
+      item(QueueMenuAction.RemovePrimer, "Remove from queue", "minus.circle"),
     ];
   }
 
   return [
     ...top,
-    item(QueueMenuAction.Snooze, "Snooze…"),
-    item(QueueMenuAction.Finish, "Finished…"),
-    item(QueueMenuAction.RemoveFromQueue, "Remove from queue"),
-    item(QueueMenuAction.Delete, "Delete", true),
+    snooze,
+    item(QueueMenuAction.Finish, "Finished…", "checkmark.circle"),
+    item(QueueMenuAction.RemoveFromQueue, "Remove from queue", "minus.circle"),
+    item(QueueMenuAction.Delete, "Delete", "trash", { destructive: true, startsGroup: true }),
   ];
 }
 
+// The measures of the item page's native "…" menu (iOS 26): rows, the space above the first and below the last, and
+// the gap between groups that holds their hairline divider.
 const MENU_WIDTH = 250;
-const ITEM_HEIGHT = 46;
+const ITEM_HEIGHT = 42;
+export const MENU_PADDING = 10;
+export const GROUP_GAP = 21;
 const GAP = 8;
 const SIDE_INSET = 16;
 
-export type MenuPlace = { top: number; left: number; width: number; itemHeight: number };
+// `itemTops`: each item's top, from the menu's top; the menu is as tall as `height`.
+export type MenuPlace = { top: number; left: number; width: number; itemHeight: number; itemTops: number[]; height: number };
 type Screen = { width: number; height: number; insetTop: number; insetBottom: number };
 
 /** Where a held row's menu goes: just below the row, or above it when it would run off the bottom of the screen. */
-export function queueMenuPlace(frame: LayoutRectangle, itemCount: number, screen: Screen): MenuPlace {
-  const height = itemCount * ITEM_HEIGHT;
+export function queueMenuPlace(frame: LayoutRectangle, items: QueueMenuItem[], screen: Screen): MenuPlace {
+  const itemTops: number[] = [];
+  let height = MENU_PADDING;
+  for (const entry of items) {
+    if (entry.startsGroup && itemTops.length > 0) height += GROUP_GAP;
+    itemTops.push(height);
+    height += ITEM_HEIGHT;
+  }
+  height += MENU_PADDING;
+
   const below = frame.y + frame.height + GAP;
   const fitsBelow = below + height <= screen.height - screen.insetBottom - GAP;
   const top = fitsBelow ? below : Math.max(screen.insetTop + GAP, frame.y - GAP - height);
   const left = Math.min(frame.x + SIDE_INSET, screen.width - MENU_WIDTH - SIDE_INSET);
-  return { top, left, width: MENU_WIDTH, itemHeight: ITEM_HEIGHT };
+  return { top, left, width: MENU_WIDTH, itemHeight: ITEM_HEIGHT, itemTops, height };
 }
 
-/** Which item a point (window coordinates) is over, or null outside the menu. */
-export function menuItemAt(place: MenuPlace, itemCount: number, x: number, y: number): number | null {
-  if (x < place.left || x > place.left + place.width || y < place.top) return null;
-  const index = Math.floor((y - place.top) / place.itemHeight);
-  return index < itemCount ? index : null;
+/** Which item a point (window coordinates) is over, or null outside the menu, in its padding or on a group divider. */
+export function menuItemAt(place: MenuPlace, x: number, y: number): number | null {
+  if (x < place.left || x > place.left + place.width) return null;
+  const offset = y - place.top;
+  const index = place.itemTops.findIndex((itemTop) => offset >= itemTop && offset < itemTop + place.itemHeight);
+  return index === -1 ? null : index;
 }

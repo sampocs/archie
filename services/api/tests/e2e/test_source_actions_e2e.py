@@ -458,8 +458,8 @@ def test_a_removed_prep_me_action_is_rejected_without_blocking_the_rest(
     assert results[0]["reason"] == "prep me was removed"
 
 
-def test_return_to_inbox_undoes_adding_a_newsletter_to_the_queue(live_stack: LiveStack, authed: httpx.Client) -> None:
-    """A newsletter read later goes back to the inbox with no position; an article or an inbox item is refused."""
+def test_return_to_inbox_takes_a_source_off_the_queue(live_stack: LiveStack, authed: httpx.Client) -> None:
+    """A newsletter read later, or a queued article, goes to the inbox with no position; an inbox item is refused."""
     inbox = _insert_source(
         live_stack,
         user_id=_user_id(authed),
@@ -477,11 +477,11 @@ def test_return_to_inbox_undoes_adding_a_newsletter_to_the_queue(live_stack: Liv
         _action("return_to_inbox", {"id": article}),
     )
 
-    row = _source(authed, inbox)
-    assert (row["state"], row["queue_position"]) == ("inbox", None)
-    assert results[0]["result"] == "applied"
-    assert [result["reason"] for result in results[1:]] == ["source is not queued", "source is not a newsletter"]
-    assert _source(authed, article)["state"] == "queued"
+    assert [result["result"] for result in results] == ["applied", "rejected", "applied"]
+    assert results[1]["reason"] == "source is not queued"
+    for source_id in (inbox, article):
+        row = _source(authed, source_id)
+        assert (row["state"], row["queue_position"]) == ("inbox", None)
 
 
 def test_an_infinite_queue_position_is_malformed(authed: httpx.Client) -> None:

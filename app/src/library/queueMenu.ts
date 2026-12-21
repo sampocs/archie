@@ -6,7 +6,7 @@ export enum QueueMenuAction {
   MoveToTop = "moveToTop",
   Snooze = "snooze",
   Finish = "finish",
-  BackToInbox = "backToInbox",
+  RemoveFromQueue = "removeFromQueue",
   Delete = "delete",
   PrimerDone = "primerDone",
   RemovePrimer = "removePrimer",
@@ -22,8 +22,8 @@ const item = (action: QueueMenuAction, label: string, destructive = false): Queu
 
 /**
  * What holding a queue row offers. A queued primer leaves the queue (done, or just off it) without touching its source;
- * a source can go back to the inbox only if it came from one (a newsletter), and every other way out is Finished or
- * Delete. Move to top is left out for the row already on top.
+ * a source leaves it finished, deleted, or just off it (to the inbox). Move to top is left out for the row already on
+ * top.
  */
 export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuItem[] {
   const top = isFirst ? [] : [item(QueueMenuAction.MoveToTop, "Move to top")];
@@ -37,12 +37,11 @@ export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuIt
     ];
   }
 
-  const inbox = entry.source.kind === "newsletter" ? [item(QueueMenuAction.BackToInbox, "Back to inbox")] : [];
   return [
     ...top,
     item(QueueMenuAction.Snooze, "Snooze…"),
     item(QueueMenuAction.Finish, "Finished…"),
-    ...inbox,
+    item(QueueMenuAction.RemoveFromQueue, "Remove from queue"),
     item(QueueMenuAction.Delete, "Delete", true),
   ];
 }

@@ -38,11 +38,6 @@ GREATWORK_URL = "https://www.paulgraham.com/greatwork.html"
 GREATWORK_TITLE = "How to Do Great Work"
 INVALID_API_KEY = "sk-ant-invalid"
 
-MIN_CARDS = 3
-MAX_CARDS = 5
-MIN_FOUNDATION_CARDS = 2
-# The card rules' ceiling on an answer.
-MAX_ANSWER_WORDS = 15
 CARE_NOTE = "how incentives shape what people work on"
 DROP_QUESTION = "What year did Paul Graham write this essay?"
 
@@ -74,8 +69,9 @@ def replay(request: pytest.FixtureRequest) -> Replay:
     return lambda name: recorder.use_cassette(f"{name}.yaml", allow_playback_repeats=True)
 
 
-def test_analyze_writes_a_summary_and_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """An educational essay gets a summary naming a known domain, 3-5 cards tied to it, and a costed Haiku call."""
+def test_analyze_writes_a_summary_and_no_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
+    """An educational essay gets a summary naming a known domain and a costed Haiku call, but no cards: those are made
+    in a chat once the source is done (the recording still carries the cards an older prompt asked for)."""
     source_id = _add_source(engine, text=GREATWORK_TEXT)
     _enqueue(engine, source_id, models.JobKind.ANALYZE)
 
@@ -93,15 +89,7 @@ def test_analyze_writes_a_summary_and_cards(engine: sqlalchemy.Engine, replay: R
     # The essay has no timestamps, so the model must not invent them.
     assert all(idea["timestamp"] is None for idea in summary.content["summary"]["key_ideas"])
 
-    cards = _cards(engine, source_id)
-    assert MIN_CARDS <= len(cards) <= MAX_CARDS
-    assert all(card.artifact_id == summary.id and card.deleted_at is None for card in cards)
-    assert all(card.kind in prompts.CARD_KINDS and card.question.strip() and card.answer.strip() for card in cards)
-    assert len({card.change_seq for card in cards}) == len(cards)
-    _assert_short_answers_with_detail(cards)
-    # Each card's detail is the model's lines, joined.
-    written = {card["question"]: "\n".join(card["detail"]) for card in summary.content["cards"]}
-    assert {card.question: card.detail for card in cards} == written
+    assert _cards(engine, source_id) == []
     assert _only_job(engine).status == models.JobStatus.DONE.value
     _assert_embed_queued(engine, source_id)
     assert [(call.step, call.model) for call in _llm_calls(engine)] == [(models.JobKind.ANALYZE.value, llm.HAIKU)]
@@ -110,11 +98,10 @@ def test_analyze_writes_a_summary_and_cards(engine: sqlalchemy.Engine, replay: R
 
 @pytest.mark.usefixtures("no_embed_jobs")
 def test_newsletter_analyze_writes_a_summary_but_no_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """Even when the model calls a newsletter educational, it gets a summary only: no cards, no primer, ready."""
+    """A newsletter gets a summary only: no cards, no primer, ready."""
     source_id = _add_source(engine, text=GREATWORK_TEXT, kind=models.SourceKind.NEWSLETTER)
     _enqueue(engine, source_id, models.JobKind.ANALYZE)
 
-    # The cassette's response is educational with cards, so only the newsletter rule can keep them out.
     with replay("analyze_greatwork"):
         loop.run_one(engine, handlers=handlers.HANDLERS)
 
@@ -125,22 +112,6 @@ def test_newsletter_analyze_writes_a_summary_but_no_cards(engine: sqlalchemy.Eng
     assert _source(engine, source_id).processing == models.ProcessingStatus.READY.value
     # A ready inbox newsletter is one the brief now covers.
     assert [job.kind for job in _jobs(engine)] == [models.JobKind.ANALYZE.value, models.JobKind.UPDATE_BRIEF.value]
-
-
-def test_a_newsletter_analyzed_after_going_deeper_gets_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """Once the user went deeper the newsletter is consumed, and the re-run analyze gives it cards."""
-    source_id = _add_source(engine, text=GREATWORK_TEXT, kind=models.SourceKind.NEWSLETTER)
-    with sqlalchemy.orm.Session(engine) as db:
-        source = db.get(models.Source, source_id)
-        assert source is not None
-        source.state = models.SourceState.CONSUMED.value
-        db.commit()
-    _enqueue(engine, source_id, models.JobKind.ANALYZE)
-
-    with replay("analyze_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-
-    assert MIN_CARDS <= len(_cards(engine, source_id)) <= MAX_CARDS
 
 
 @pytest.mark.usefixtures("no_embed_jobs")
@@ -160,7 +131,7 @@ def test_analyze_and_primer_together_make_the_source_ready(engine: sqlalchemy.En
     [primer] = _artifacts(engine, source_id, models.ArtifactKind.PRIMER)
     assert primer.is_current
     assert primer.model == llm.SONNET
-    assert primer.prompt_version == prompts.PRIMER_PROMPT_VERSION == "primer-v3"
+    assert primer.prompt_version == prompts.PRIMER_PROMPT_VERSION == "primer-v4"
     assert primer.content["markdown"].strip().startswith("#")
     assert "<foundation_cards>" not in primer.content["markdown"]
 
@@ -276,49 +247,29 @@ def test_entertainment_gets_a_summary_but_no_cards(engine: sqlalchemy.Engine, re
 
 
 @pytest.mark.usefixtures("no_embed_jobs")
-def test_a_second_analyze_adds_a_version_and_replaces_the_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """Re-running keeps summary v1 (no longer current), makes v2 current, retires v1's cards and inserts v2's."""
+def test_rewriting_the_summary_and_primer_leaves_the_sources_cards_alone(
+    engine: sqlalchemy.Engine, replay: Replay
+) -> None:
+    """A second analyze and primer add versions (v1 kept, no longer current) and touch none of the source's cards."""
     source_id = _add_source(engine, text=GREATWORK_TEXT)
-    _enqueue(engine, source_id, models.JobKind.ANALYZE)
+    _enqueue(engine, source_id, models.JobKind.ANALYZE, models.JobKind.PRIMER)
     with replay("analyze_greatwork"):
         loop.run_one(engine, handlers=handlers.HANDLERS)
-    first_cards = _cards(engine, source_id)
-    first_card_seqs = {card.id: card.change_seq for card in first_cards}
+    with replay("primer_greatwork"):
+        loop.run_one(engine, handlers=handlers.HANDLERS)
+    card_seq = _add_chat_card(engine, source_id)
 
-    _enqueue(engine, source_id, models.JobKind.ANALYZE)
+    _enqueue(engine, source_id, models.JobKind.ANALYZE, models.JobKind.PRIMER)
     with replay("analyze_greatwork"):
         loop.run_one(engine, handlers=handlers.HANDLERS)
-
-    first, second = _artifacts(engine, source_id, models.ArtifactKind.SUMMARY)
-    assert (first.version, first.is_current) == (1, False)
-    assert (second.version, second.is_current) == (2, True)
-
-    cards = _cards(engine, source_id)
-    retired = [card for card in cards if card.artifact_id == first.id]
-    live = [card for card in cards if card.artifact_id == second.id]
-    assert {card.id for card in retired} == set(first_card_seqs)
-    assert all(card.deleted_at is not None and card.change_seq > first_card_seqs[card.id] for card in retired)
-    assert MIN_CARDS <= len(live) <= MAX_CARDS
-    assert all(card.deleted_at is None for card in live)
-    assert len(cards) == len(retired) + len(live)
-
-
-@pytest.mark.usefixtures("no_embed_jobs")
-def test_a_rerun_that_finds_no_teaching_retires_the_old_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """If the new summary is not educational, the previous version's cards still go and none are added."""
-    source_id = _add_source(engine, text=GREATWORK_TEXT)
-    _enqueue(engine, source_id, models.JobKind.ANALYZE)
-    with replay("analyze_greatwork"):
+    with replay("primer_greatwork"):
         loop.run_one(engine, handlers=handlers.HANDLERS)
 
-    _enqueue(engine, source_id, models.JobKind.ANALYZE)
-    # The banter recording stands in for the model changing its mind about this source.
-    with replay("analyze_banter"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-
-    live = [card for card in _cards(engine, source_id) if card.deleted_at is None]
-    assert live == []
-    assert len(_cards(engine, source_id)) >= MIN_CARDS
+    for kind in (models.ArtifactKind.SUMMARY, models.ArtifactKind.PRIMER):
+        first, second = _artifacts(engine, source_id, kind)
+        assert (first.version, first.is_current, second.version, second.is_current) == (1, False, 2, True)
+    [card] = _cards(engine, source_id)
+    assert (card.deleted_at, card.change_seq) == (None, card_seq)
 
 
 def test_a_user_without_the_owners_keys_fails_at_once_without_a_model_call(engine: sqlalchemy.Engine) -> None:
@@ -450,8 +401,8 @@ def test_model_text_caps_untimed_text() -> None:
     assert text.count("§") == 200_000
 
 
-def test_a_primer_writes_two_or_three_foundation_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """The primer's foundation cards are stored on the source, tied to the primer artifact, and cut from its text."""
+def test_a_primer_writes_no_cards_and_drops_a_foundation_block(engine: sqlalchemy.Engine, replay: Replay) -> None:
+    """The primer is stored without the foundation-cards block an older prompt asked for, and no card is written."""
     source_id = _add_source(engine, text=GREATWORK_TEXT)
     _enqueue(engine, source_id, models.JobKind.PRIMER)
 
@@ -462,112 +413,8 @@ def test_a_primer_writes_two_or_three_foundation_cards(engine: sqlalchemy.Engine
     assert primer.prompt_version == prompts.PRIMER_PROMPT_VERSION
     assert "<foundation_cards>" not in primer.content["markdown"]
     assert "</foundation_cards>" not in primer.content["markdown"]
-
-    cards = _live_cards(engine, source_id)
-    assert MIN_FOUNDATION_CARDS <= len(cards) <= prompts.MAX_FOUNDATION_CARDS
-    assert all(card.kind == models.CardKind.FOUNDATION.value for card in cards)
-    assert all(card.artifact_id == primer.id and card.question.strip() and card.answer.strip() for card in cards)
-    assert len({card.change_seq for card in cards}) == len(cards)
-    _assert_short_answers_with_detail(cards)
-    _assert_embed_queued(engine, source_id)
-
-
-@pytest.mark.usefixtures("no_embed_jobs")
-def test_a_rewritten_primer_replaces_only_its_foundation_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """A second primer retires the first one's foundation cards and adds its own; the summary's cards stay."""
-    source_id = _add_source(engine, text=GREATWORK_TEXT)
-    _enqueue(engine, source_id, models.JobKind.ANALYZE, models.JobKind.PRIMER)
-    with replay("analyze_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-    with replay("primer_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-    summary_cards = {card.id: card.change_seq for card in _live_cards(engine, source_id, foundation=False)}
-    first_foundation = {card.id: card.change_seq for card in _live_cards(engine, source_id, foundation=True)}
-
-    _enqueue(engine, source_id, models.JobKind.PRIMER)
-    with replay("primer_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-
-    _first, second = _artifacts(engine, source_id, models.ArtifactKind.PRIMER)
-    retired = [card for card in _cards(engine, source_id) if card.id in first_foundation]
-    assert all(card.deleted_at is not None and card.change_seq > first_foundation[card.id] for card in retired)
-    live_foundation = _live_cards(engine, source_id, foundation=True)
-    assert MIN_FOUNDATION_CARDS <= len(live_foundation) <= prompts.MAX_FOUNDATION_CARDS
-    assert all(card.artifact_id == second.id for card in live_foundation)
-    assert {card.id: card.change_seq for card in _live_cards(engine, source_id, foundation=False)} == summary_cards
-
-
-@pytest.mark.usefixtures("no_embed_jobs")
-def test_reanalyzing_keeps_the_primers_foundation_cards(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """A re-run analyze replaces only the summary's cards: foundation cards belong to the primer."""
-    source_id = _add_source(engine, text=GREATWORK_TEXT)
-    _enqueue(engine, source_id, models.JobKind.ANALYZE, models.JobKind.PRIMER)
-    with replay("analyze_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-    with replay("primer_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-    first_summary_cards = {card.id for card in _live_cards(engine, source_id, foundation=False)}
-    foundation = {card.id: card.change_seq for card in _live_cards(engine, source_id, foundation=True)}
-
-    _enqueue(engine, source_id, models.JobKind.ANALYZE)
-    with replay("analyze_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-
-    assert {card.id: card.change_seq for card in _live_cards(engine, source_id, foundation=True)} == foundation
-    live_summary_cards = {card.id for card in _live_cards(engine, source_id, foundation=False)}
-    assert MIN_CARDS <= len(live_summary_cards) <= MAX_CARDS
-    assert live_summary_cards.isdisjoint(first_summary_cards)
-
-
-@pytest.mark.usefixtures("no_embed_jobs")
-def test_a_source_with_cards_off_gets_its_summary_and_primer_but_no_cards(
-    engine: sqlalchemy.Engine, replay: Replay
-) -> None:
-    """While the user has cards off, analyze writes no summary cards and the primer no foundation cards."""
-    source_id = _add_source(engine, text=GREATWORK_TEXT)
-    with sqlalchemy.orm.Session(engine) as db:
-        db.get_one(models.Source, source_id).cards_off = True
-        db.commit()
-    _enqueue(engine, source_id, models.JobKind.ANALYZE, models.JobKind.PRIMER)
-
-    with replay("analyze_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-    with replay("primer_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-
-    [summary] = _artifacts(engine, source_id, models.ArtifactKind.SUMMARY)
-    assert summary.content["is_educational"] is True
-    [_primer] = _artifacts(engine, source_id, models.ArtifactKind.PRIMER)
     assert _cards(engine, source_id) == []
-
-
-@pytest.mark.usefixtures("no_embed_jobs")
-def test_card_steps_tell_the_model_the_users_card_preferences(
-    engine: sqlalchemy.Engine, replay: Replay, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Analyze and primer both send the user's latest care and drop notes with the source's text."""
-    source_id = _add_source(engine, text=GREATWORK_TEXT)
-    _add_preferences(engine, source_id)
-    _enqueue(engine, source_id, models.JobKind.ANALYZE, models.JobKind.PRIMER)
-    sent_messages: list[str] = []
-    real_complete = llm.complete
-
-    def recording_complete(*args: object, **kwargs: object) -> llm.Completion:
-        sent_messages.append(str(kwargs["user_message"]))
-        return real_complete(*args, **kwargs)  # type: ignore[arg-type]
-
-    monkeypatch.setattr(llm, "complete", recording_complete)
-
-    with replay("analyze_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-    with replay("primer_greatwork"):
-        loop.run_one(engine, handlers=handlers.HANDLERS)
-
-    assert len(sent_messages) == 2
-    for message in sent_messages:
-        assert "</text>\n\n<card_preferences>" in message
-        assert f"- cares about: {CARE_NOTE}" in message
-        assert f"- doesn't want cards like: {DROP_QUESTION}" in message
+    _assert_embed_queued(engine, source_id)
 
 
 def test_split_primer_output_cuts_the_cards_block_and_caps_it() -> None:
@@ -659,15 +506,12 @@ def test_preferences_block_lists_each_note_in_order() -> None:
 
 
 @pytest.mark.usefixtures("no_embed_jobs")
-def test_reanalyzing_keeps_an_ask_edit_current_and_still_replaces_the_cards(
-    engine: sqlalchemy.Engine, replay: Replay
-) -> None:
-    """After an applied Ask edit, analyze's version 3 is stored but not current; its cards replace version 1's."""
+def test_reanalyzing_keeps_an_ask_edit_current(engine: sqlalchemy.Engine, replay: Replay) -> None:
+    """After an applied Ask edit, analyze's version 3 is stored but not current."""
     source_id = _add_source(engine, text=GREATWORK_TEXT)
     _enqueue(engine, source_id, models.JobKind.ANALYZE)
     with replay("analyze_greatwork"):
         loop.run_one(engine, handlers=handlers.HANDLERS)
-    first_cards = {card.id for card in _live_cards(engine, source_id)}
 
     with sqlalchemy.orm.Session(engine) as db:
         source = db.get_one(models.Source, source_id)
@@ -690,9 +534,6 @@ def test_reanalyzing_keeps_an_ask_edit_current_and_still_replaces_the_cards(
         (2, True, "chat_edit"),
         (3, False, "archie"),
     ]
-    live = _live_cards(engine, source_id)
-    assert live and all(card.artifact_id == summaries[2].id for card in live)
-    assert not first_cards & {card.id for card in live}
 
 
 def _add_source(
@@ -749,13 +590,23 @@ def _choose_topics(engine: sqlalchemy.Engine, source_id: uuid.UUID, *, filed_dom
         db.commit()
 
 
-def _add_preferences(engine: sqlalchemy.Engine, source_id: uuid.UUID) -> None:
-    """A care note and a dropped card's question for the source's user."""
+def _add_chat_card(engine: sqlalchemy.Engine, source_id: uuid.UUID) -> int:
+    """A live card on the source, as a chat's Save puts there; returns its change position."""
     with sqlalchemy.orm.Session(engine) as db:
-        user_id = db.get_one(models.Source, source_id).user_id
-        db.add(models.CardPreference(user_id=user_id, kind=models.CardPreferenceKind.CARE.value, note=CARE_NOTE))
-        db.add(models.CardPreference(user_id=user_id, kind=models.CardPreferenceKind.DROP.value, note=DROP_QUESTION))
+        source = db.get_one(models.Source, source_id)
+        changes.lock_user_writes(db, source.user_id)
+        card = models.Card(
+            id=uuid.uuid4(),
+            user_id=source.user_id,
+            source_id=source_id,
+            kind=models.CardKind.CONCEPT.value,
+            question="What makes great work?",
+            answer="Curiosity, delight and the desire to do something impressive.",
+            change_seq=changes.next_change_seq(),
+        )
+        db.add(card)
         db.commit()
+        return card.change_seq
 
 
 def _enqueue(engine: sqlalchemy.Engine, source_id: uuid.UUID, *steps: models.JobKind) -> None:
@@ -790,26 +641,9 @@ def _artifacts(
         )
 
 
-def _assert_short_answers_with_detail(cards: list[models.Card]) -> None:
-    """The card rules held: short answers, some detail, and no blank detail line."""
-    assert all(len(card.answer.split()) <= MAX_ANSWER_WORDS for card in cards)
-    assert any(card.detail for card in cards)
-    assert all(line.strip() for card in cards if card.detail for line in card.detail.split("\n"))
-
-
 def _cards(engine: sqlalchemy.Engine, source_id: uuid.UUID) -> list[models.Card]:
     with sqlalchemy.orm.Session(engine) as db:
         return list(db.scalars(sqlalchemy.select(models.Card).where(models.Card.source_id == source_id)))
-
-
-def _live_cards(
-    engine: sqlalchemy.Engine, source_id: uuid.UUID, *, foundation: bool | None = None
-) -> list[models.Card]:
-    """The source's live cards; only foundation cards (True) or only the summary's (False) when asked."""
-    live = [card for card in _cards(engine, source_id) if card.deleted_at is None]
-    if foundation is None:
-        return live
-    return [card for card in live if (card.kind == models.CardKind.FOUNDATION.value) == foundation]
 
 
 def _llm_calls(engine: sqlalchemy.Engine) -> list[models.LlmCall]:

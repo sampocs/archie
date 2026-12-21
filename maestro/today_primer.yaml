@@ -57,6 +57,9 @@ appId: com.sampocs.archie
 - assertVisible:
     id: "finish-queue-primer"
 - assertVisible: "✓, Queue the primer, .*"
+# Make cards would open a chat (and spend on it); this flow is about the primer, so untick it.
+- tapOn:
+    id: "finish-make-cards"
 - tapOn:
     id: "finish-save"
 - tapOn:

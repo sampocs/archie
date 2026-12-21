@@ -13,6 +13,8 @@ import { SnoozeSheet } from "@/ui/SnoozeSheet";
 import { TopicChooserSheet } from "@/ui/TopicChooserSheet";
 
 import { makeCardsAction } from "./cardsMenu";
+import type { SourceCardsPath } from "./sourceCards";
+import { startSourceCards } from "./startSourceCards";
 import { originalUrl } from "./originalUrl";
 import { EpisodesSheet } from "./EpisodesSheet";
 import { queueEntries } from "./menuVisibility";
@@ -21,6 +23,8 @@ type SourceRow = typeof schema.sources.$inferSelect;
 type ItemMenuProps = {
   source: SourceRow;
   cardCount: number;
+  // Where Make review cards goes on an item whose cards come from a chat; null without Ask on this account.
+  cardsPath: SourceCardsPath | null;
   primerWords: number | null;
   summaryVersions: number;
   primerVersions: number;
@@ -36,6 +40,7 @@ type Panel = "topic" | "snooze" | "episodes" | null;
 export function ItemMenu({
   source,
   cardCount,
+  cardsPath,
   primerWords,
   summaryVersions,
   primerVersions,
@@ -47,7 +52,7 @@ export function ItemMenu({
   const isRead = source.readAt !== null;
   const queue = queueEntries(source, primerWords);
   const primerQueued = source.primerQueuePosition !== null;
-  const makeCards = makeCardsAction(source, cardCount);
+  const makeCards = makeCardsAction(source, cardCount, cardsPath);
 
   const items: MenuItem[] = [
     {
@@ -100,9 +105,10 @@ export function ItemMenu({
             subtitle: makeCards.subtitle,
             onPress: () => {
               if (makeCards.kind === "go_deeper") goDeeper(db, source.id);
-              else setCardsOff(db, source.id, false);
+              else if (makeCards.kind === "cards_on" || source.cardsOff === 1) setCardsOff(db, source.id, false);
               haptic("success");
               requestSync();
+              if (makeCards.kind !== "cards_on" && cardsPath !== null) startSourceCards(router, source, cardsPath);
             },
           },
         ]

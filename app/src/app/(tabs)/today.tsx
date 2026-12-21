@@ -15,7 +15,7 @@ import { ProblemsSheet } from "@/problems/ProblemsSheet";
 import { useProblems } from "@/problems/useProblems";
 import { RefresherCard } from "@/notes/RefresherCard";
 import { useWaitingBanner } from "@/notes/useWaitingBanner";
-import type { WaitingBanner } from "@/notes/waiting";
+import { type WaitingBanner, waitingSubject } from "@/notes/waiting";
 import { upNext } from "@/library/visibility";
 import { useLibraryData } from "@/library/useLibraryData";
 import { cardsWord } from "@/review/labels";
@@ -276,10 +276,10 @@ export default function TodayScreen() {
   );
 }
 
-/** A slim banner at the top of Today for notes whose cards were saved for later; tapping it opens the oldest one's chat. */
+/** A slim banner at the top of Today for items whose cards were saved for later; tapping it opens the oldest one's chat. */
 function CardsWaitingBanner({ banner, onPress }: { banner: WaitingBanner; onPress: () => void }) {
   const theme = useTheme();
-  const subject = banner.count === 1 ? banner.title : `${banner.count} notes`;
+  const subject = waitingSubject(banner);
 
   return (
     <Tappable testID="today-cards-waiting" accessibilityRole="button" onPress={onPress}>

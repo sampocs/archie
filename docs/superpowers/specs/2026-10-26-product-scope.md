@@ -91,6 +91,7 @@ The ＋ in the Library header opens the add sheet: the same Finished / Queue flo
 - Swiping a card away as "don't care" removes it and teaches Carl what not to generate.
 - **Spaced repetition** (FSRS) schedules cards from my answers and runs on the phone. Fast, correct answers mean I see the card less often.
 - **Extra practice only brings cards sooner.** Reviewing ahead or practising a topic never pushes a card's due date later.
+- **Cards only after Done, through a chat (decided 2026-12-21).** Adding an article, post, video, podcast or newsletter makes no cards. Marking it done offers **Make cards** (ticked): Save opens an Ask chat about it that proposes its cards, which I shape and save onto it; offline they wait on Today's banner. A done item without cards offers Make review cards in its ••• menu. Books, notes and takes keep their own flows. See `2026-12-21-cards-after-done-design.md`.
 - **When cards join reviews**: a source's cards join once it's consumed. Foundation cards come from primers and topic primers and join once the primer is opened; a primer in the queue counts only once it is marked done, so a peek at it releases nothing. A source with none shows "No cards for this".
 - **Take cards**: a take's cards (2–4, in my own wording) join reviews as soon as they are written, shown as "Your take", and are rewritten when I save a new version.
 - **Order within a session**: foundation cards from primers first, then mechanisms, then rough numbers. Trivia is avoided.
@@ -118,7 +119,7 @@ The ＋ in the Library header opens the add sheet: the same Finished / Queue flo
 
 ## Cards
 
-- Carl generates **3–5 cards per consumed source**, focused on concepts, mechanisms ("why does X cause Y"), and **rough numbers** ("~1 GW," not "1.07 GW").
+- Carl proposes **3–5 cards per consumed source** in a chat once it's done, focused on concepts, mechanisms ("why does X cause Y"), and **rough numbers** ("~1 GW," not "1.07 GW").
 - Cards are generated **regardless of what I already know**. Reviews take care of that.
 - **Educational content only (decided 2026-10-31).** Entertainment, like a sports interview or banter, gets a summary and no cards. Educational parts of any show still get cards, e.g. NFL play schemes or how NFL contracts work. Carl decides per source, and per section within long episodes.
 - **Calibration before launch**: from imported notes, pick ~10 examples, mark what I'd actually want to be quizzed on, and adjust card generation until it matches.

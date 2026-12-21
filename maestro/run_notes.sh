@@ -36,7 +36,7 @@ cards = [
     {"kind": "mechanism", "question": "What do you get back for staking?", "answer": "An LST that earns the staking rewards."},
     {"kind": "concept", "question": "Why use an LST elsewhere?", "answer": "It stays usable while it earns."},
 ]
-print(json.dumps({"title": "Liquid Staking", "cheat_sheet": "", "cards": cards, "about_note_id": sys.argv[1]}))
+print(json.dumps({"title": "Liquid Staking", "cheat_sheet": "", "cards": cards, "about_source_id": sys.argv[1]}))
 PY
 )
 curl -fsS -X POST "$API/test/card-sets" -H "Authorization: Bearer $KEY" -H 'content-type: application/json' -d "$CARD_SET" >/dev/null

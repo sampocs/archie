@@ -271,14 +271,8 @@ export function finishSource(
 ): void {
   db.transaction((tx) => {
     const source = tx.select().from(schema.sources).where(eq(schema.sources.id, input.sourceId)).get();
-    // A finished newsletter is analyzed again so it gets cards, unless its cards are off. The phone can't see the
-    // server's jobs, so it only shows that for a ready one; for one still processing the server decides and the next
-    // pull shows it. A finished book always gets its refresher written.
-    const reanalyze =
-      (source?.kind === "newsletter" && source.processing === "ready" && source.cardsOff === 0) ||
-      source?.kind === BOOK_KIND
-        ? { processing: "processing", processingError: null }
-        : {};
+    // A finished book gets its refresher written. Nothing else is processed again: cards come from a chat afterwards.
+    const reanalyze = source?.kind === BOOK_KIND ? { processing: "processing", processingError: null } : {};
     updateSource(tx, input.sourceId, {
       state: "consumed",
       snoozedUntil: null,
@@ -632,7 +626,7 @@ export function dropCard(db: AppDb, cardId: string): void {
   });
 }
 
-/** "No cards for this" retires the source's cards; turning cards back on re-runs analyze, as the server does. */
+/** "No cards for this" retires the source's cards; turning cards back on only clears the flag, as the server does. */
 export function setCardsOff(db: AppDb, sourceId: string, off: boolean): void {
   db.transaction((tx) => {
     if (off) {
@@ -642,7 +636,9 @@ export function setCardsOff(db: AppDb, sourceId: string, off: boolean): void {
         .where(and(eq(schema.cards.sourceId, sourceId), isNull(schema.cards.deletedAt)))
         .run();
     } else {
-      updateSource(tx, sourceId, { cardsOff: 0, processing: "processing", processingError: null });
+      // The server only clears the flag (a refreshed note or finished book also gets its cards rewritten in the
+      // background): nothing to show as processing. Any other item's cards come from a chat.
+      updateSource(tx, sourceId, { cardsOff: 0 });
     }
     enqueue(tx, "set_cards_off", { id: sourceId, off });
   });
@@ -681,7 +677,7 @@ function refreshNoteIn(tx: Parameters<Parameters<AppDb["transaction"]>[0]>[0], s
 }
 
 /**
- * Records a note as waiting for its cards (Make cards later, tapped offline); Today's banner offers to finish it in a
+ * Records an item as waiting for its cards (Make cards tapped offline); Today's banner offers to finish it in a
  * chat. Local to this phone: no outbox entry. A second call keeps the first time.
  */
 export function markNoteCardsWaiting(db: Pick<AppDb, "insert">, sourceId: string): void {

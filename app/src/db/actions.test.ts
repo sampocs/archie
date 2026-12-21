@@ -235,13 +235,13 @@ describe("finishSource", () => {
     ]);
   });
 
-  it("re-runs a finished newsletter's analysis, so it shows as processing", () => {
+  it("leaves a finished newsletter ready: its cards come from a chat, not another analysis", () => {
     const db = makeTestDb();
-    seedSource(db, { kind: "newsletter", state: "queued", processing: "ready", processingError: "old" });
+    seedSource(db, { kind: "newsletter", state: "queued", processing: "ready" });
 
     finishSource(db, { sourceId: "s1", reaction: null, note: null });
 
-    expect(sourceById(db, "s1")).toMatchObject({ state: "consumed", processing: "processing", processingError: null });
+    expect(sourceById(db, "s1")).toMatchObject({ state: "consumed", processing: "ready" });
   });
 
   it("finishes a reading book with only its thoughts, writing its refresher and keeping its queued primer", () => {
@@ -261,14 +261,6 @@ describe("finishSource", () => {
     ]);
   });
 
-  it("leaves a newsletter that is still processing alone, since its queued analysis makes the cards", () => {
-    const db = makeTestDb();
-    seedSource(db, { kind: "newsletter", state: "queued", processing: "processing", processingError: "old" });
-
-    finishSource(db, { sourceId: "s1", reaction: null, note: null });
-
-    expect(sourceById(db, "s1")).toMatchObject({ state: "consumed", processing: "processing", processingError: "old" });
-  });
 });
 
 describe("addBook", () => {
@@ -813,13 +805,13 @@ describe("review actions", () => {
     expect(outboxEntries(db)).toEqual([{ type: "set_cards_off", payload: { id: "s1", off: true } }]);
   });
 
-  it("setCardsOff(false) turns cards back on and shows the source processing while analyze re-runs", () => {
+  it("setCardsOff(false) only turns cards back on: nothing is processed again", () => {
     const db = makeTestDb();
-    seedSource(db, { id: "s1", cardsOff: 1, processing: "failed", processingError: "boom" });
+    seedSource(db, { id: "s1", cardsOff: 1, processing: "ready" });
 
     setCardsOff(db, "s1", false);
 
-    expect(sourceById(db, "s1")).toMatchObject({ cardsOff: 0, processing: "processing", processingError: null });
+    expect(sourceById(db, "s1")).toMatchObject({ cardsOff: 0, processing: "ready" });
     expect(outboxEntries(db)).toEqual([{ type: "set_cards_off", payload: { id: "s1", off: false } }]);
   });
 });

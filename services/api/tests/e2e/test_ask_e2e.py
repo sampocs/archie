@@ -533,7 +533,7 @@ def _unfinished_answer_request(live_stack: LiveStack) -> tuple[sqlalchemy.Engine
             ),
             messages=[{"role": "user", "content": QUESTION}],
             boost=context.boost(db, conversation=conversation),
-            note_title=None,
+            card_source_title=None,
             day_zone=datetime.UTC,
             anthropic_key=config.Settings().require_anthropic_api_key(),
             openai_key=None,
@@ -644,7 +644,7 @@ def test_a_card_chats_about_text_names_the_card_its_text_and_origin_and_boosts_t
         chat = models.Conversation(about_card_id=card.id)
         text = context.about_text(db, conversation=chat)
         boosted = context.boost(db, conversation=chat)
-        assert context.note_title(db, conversation=chat) is None
+        assert context.card_source_title(db, conversation=chat) is None
         dropped_chat = models.Conversation(about_card_id=uuid.UUID(dropped_id))
         dropped_text = context.about_text(db, conversation=dropped_chat)
         dropped_boost = context.boost(db, conversation=dropped_chat)

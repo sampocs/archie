@@ -403,12 +403,13 @@ def boost(db: orm.Session, *, conversation: models.Conversation) -> search.ItemR
     return None
 
 
-def note_title(db: orm.Session, *, conversation: models.Conversation) -> str | None:
-    """The title of the note the chat is about, whose cards a card set in it makes; None when it isn't about a note."""
+def card_source_title(db: orm.Session, *, conversation: models.Conversation) -> str | None:
+    """The title of the library item the chat is about, whose own cards a card set in it makes; None when the chat
+    isn't about one. A chat item doesn't count: a set made in a chat about it becomes a new chat item."""
     if conversation.about_source_id is None:
         return None
     source = db.get_one(models.Source, conversation.about_source_id)
-    return (source.title or source.url) if source.kind == models.SourceKind.NOTE else None
+    return None if source.kind == models.SourceKind.CHAT else (source.title or source.url)
 
 
 def _card_origin_boost(db: orm.Session, *, card_id: uuid.UUID) -> search.ItemRef | None:
@@ -482,6 +483,7 @@ def _source_text(db: orm.Session, *, source_id: uuid.UUID) -> str:
         content = summary.content["summary"]
         lines.append(f"Gist: {content['gist']}")
         lines += [f"- {item['idea']}" for item in content.get("key_ideas", [])]
+        lines += [f"- {item['fact']}" for item in content.get("numbers", [])]
     if source.note:
         lines.append(f"The owner's note: {source.note}")
     return "\n".join(lines)

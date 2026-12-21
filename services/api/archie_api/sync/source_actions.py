@@ -98,8 +98,8 @@ class _QueuePositionPayload(_SourcePayload):
 def finish_source(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
     """Mark a queued source consumed, with the optional reaction and note, and queue its primer when asked.
 
-    A newsletter is analyzed again once consumed, which now gives it cards. A book being read is finished instead: the
-    note is the owner's thoughts on it, a reaction is refused, and its refresher is written.
+    Finishing makes no cards: the phone opens a chat for them. A book being read is finished instead: the note is the
+    owner's thoughts on it, a reaction is refused, and its refresher is written.
     """
     parsed = rows.parse(_FinishPayload, payload)
     if parsed is None:
@@ -122,12 +122,6 @@ def finish_source(db: orm.Session, *, user: models.User, payload: dict[str, obje
         source.note = parsed.note
     changes.touch(source)
 
-    # Analyze goes first, so a newsletter's primer (if this queues one) is written after its cards. An analyze
-    # already queued or running makes cards anyway (it checks the consumed state when it runs), and one without text
-    # has nothing to analyze; every other newsletter needs another pass, including one only writing its primer.
-    if source.kind == models.SourceKind.NEWSLETTER and _needs_reanalysis(db, source=source):
-        pipeline.set_processing(db, source=source, status=models.ProcessingStatus.PROCESSING)
-        pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.ANALYZE])
     if parsed.queue_primer:
         rows.queue_primer(db, source=source)
     return None
@@ -150,14 +144,6 @@ def _queue_entry_reason(source: models.Source, *, primer_entry: bool) -> str | N
     if primer_entry and source.kind == models.SourceKind.BOOK:
         return None
     return _NOT_QUEUEABLE.get(source.kind)
-
-
-def _needs_reanalysis(db: orm.Session, *, source: models.Source) -> bool:
-    # The finish-time analysis only makes cards, so a newsletter with cards off skips it.
-    if source.cards_off:
-        return False
-    has_text = pipeline.current_artifact(db, source_id=source.id, kind=models.ArtifactKind.TEXT) is not None
-    return has_text and not rows.has_pending_job(db, source=source, kind=models.JobKind.ANALYZE)
 
 
 def queue_primer(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
@@ -267,7 +253,7 @@ def snooze(db: orm.Session, *, user: models.User, payload: dict[str, object]) ->
 
 
 def go_deeper(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
-    """Consume an inbox item for real: write its primer and re-analyze it, which now gives it cards."""
+    """Consume an inbox item for real: write its primer. Its cards are made in a chat, as for any done source."""
     parsed = rows.parse(_SourcePayload, payload)
     if parsed is None:
         return rows.MALFORMED
@@ -285,10 +271,10 @@ def go_deeper(db: orm.Session, *, user: models.User, payload: dict[str, object])
     source.snoozed_until = None
     source.read_at = source.read_at or sqlalchemy.func.now()
 
-    # Going deeper asks for cards, so it undoes "No cards for this".
+    # Going deeper means wanting to keep it, so it undoes "No cards for this" and the item offers Make cards.
     source.cards_off = False
     pipeline.set_processing(db, source=source, status=models.ProcessingStatus.PROCESSING)
-    pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.ANALYZE, models.JobKind.PRIMER])
+    pipeline.enqueue_steps(db, source=source, steps=[models.JobKind.PRIMER])
     return None
 
 

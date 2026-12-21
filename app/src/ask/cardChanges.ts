@@ -16,12 +16,14 @@ export type ChangedCardText = { question: string; answer: string; detail: string
 
 /**
  * One row of a card-changes proposal. An edited row carries the card's text `before` it; a removed row's text is the
- * card as it is now. `kind` is set only for a new card.
+ * card as it is now. `kind` is set only for a new card. `number` is the card's number in the item's card list (a new
+ * card's the next one free), null on a row stored before cards were numbered.
  */
 export type CardChangeView = ChangedCardText & {
   change: CardChange;
   cardId: string | null;
   kind: string | null;
+  number: number | null;
   before: ChangedCardText | null;
 };
 
@@ -175,8 +177,35 @@ export function applyLabel(keptCount: number): string {
 const SKIPPED_WORDS: Record<CardChange, string> = { edited: "won't be changed", new: "won't be added", removed: "won't be removed" };
 
 /** A skipped row's one line: "Card 2 won't be removed". */
-export function skippedLine(change: CardChange, index: number): string {
-  return `Card ${index + 1} ${SKIPPED_WORDS[change]}`;
+export function skippedLine(change: CardChange, number: number): string {
+  return `Card ${number} ${SKIPPED_WORDS[change]}`;
+}
+
+/**
+ * The number a row shows: its card's number in the item's list, so it matches the list above and what the owner types
+ * ("remove card 3"); a row stored before cards were numbered falls back to its place in the proposal.
+ */
+export function rowNumber(row: Pick<CardChangeView, "number">, index: number): number {
+  return row.number ?? index + 1;
+}
+
+// Past this many, the untouched cards are counted rather than named.
+const MAX_NAMED_UNCHANGED = 5;
+
+/**
+ * The line under an open proposal naming the item's cards it leaves alone, so a gap in the row numbers reads as
+ * "untouched", not "missing": "Cards 2 and 7 stay as they are". `itemCardIds` is the item's live cards in list order;
+ * null when every card changes, or while the phone doesn't know the item's cards (or the rows aren't numbered).
+ */
+export function unchangedLine(changes: CardChangeView[], itemCardIds: string[]): string | null {
+  if (itemCardIds.length === 0 || changes.some((row) => row.number === null)) return null;
+  const changed = new Set(changes.map((row) => row.cardId));
+  const unchanged = itemCardIds.flatMap((id, index) => (changed.has(id) ? [] : [index + 1]));
+  if (unchanged.length === 0) return null;
+  if (unchanged.length === 1) return `Card ${unchanged[0]} stays as it is`;
+  if (unchanged.length > MAX_NAMED_UNCHANGED) return `The other ${unchanged.length} cards stay as they are`;
+  const named = `${unchanged.slice(0, -1).join(", ")} and ${unchanged[unchanged.length - 1]}`;
+  return `Cards ${named} stay as they are`;
 }
 
 /**
@@ -253,6 +282,7 @@ function parseChange(value: unknown): CardChangeView | null {
     change: record.change as CardChange,
     cardId: typeof record.card_id === "string" ? record.card_id : null,
     kind: typeof record.kind === "string" ? record.kind : null,
+    number: typeof record.number === "number" ? record.number : null,
     ...text,
     before: parseText(record.before),
   };

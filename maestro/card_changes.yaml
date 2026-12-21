@@ -33,6 +33,10 @@ appId: com.sampocs.archie
 - assertVisible: "Why can't a JWT be revoked early?"
 - assertVisible: ".*Keeps its review history.*"
 - assertVisible: "Apply 2"
+# Each row carries its card's own number in the item's list (the edited card, then the new card after the last one),
+# and a line names the item's other two cards, which stay as they are.
+- assertVisible: "Card [123]"
+- assertVisible: "Cards [123] and [123] stay as they are"
 # See change opens the edit's diff: the old question struck out, the new one added.
 - tapOn:
     id: "card-changes-see-change"
@@ -42,7 +46,7 @@ appId: com.sampocs.archie
 # Skip folds a row to what happens to its card instead and drops it from Apply's count; Undo brings it back.
 - tapOn:
     id: "card-changes-skip-0"
-- assertVisible: "Card 1 won't be changed"
+- assertVisible: "Card [123] won't be changed"
 - assertVisible: "Apply 1"
 - tapOn:
     id: "card-changes-unskip-0"

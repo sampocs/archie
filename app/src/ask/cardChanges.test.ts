@@ -10,6 +10,7 @@ import {
   openCardChanges,
   shownCardChangesStatus,
   skippedLine,
+  unchangedLine,
   waitingLine,
   viewOfCardChangesRow,
   viewOfCardChangesWire,
@@ -213,9 +214,39 @@ describe("opening the item", () => {
 
 describe("skipping a row", () => {
   it("says what happens to the card instead", () => {
-    expect(skippedLine("removed", 1)).toBe("Card 2 won't be removed");
-    expect(skippedLine("new", 0)).toBe("Card 1 won't be added");
-    expect(skippedLine("edited", 2)).toBe("Card 3 won't be changed");
+    expect(skippedLine("removed", 2)).toBe("Card 2 won't be removed");
+    expect(skippedLine("new", 8)).toBe("Card 8 won't be added");
+    expect(skippedLine("edited", 3)).toBe("Card 3 won't be changed");
+  });
+});
+
+describe("the cards a proposal leaves alone", () => {
+  const row = (cardId: string | null, number: number | null) => ({
+    change: (cardId === null ? "new" : "removed") as "new" | "removed",
+    cardId,
+    kind: null,
+    number,
+    question: "Q",
+    answer: "A",
+    detail: [],
+    before: null,
+  });
+  const seven = ["c1", "c2", "c3", "c4", "c5", "c6", "c7"];
+
+  it("names the untouched cards by their numbers in the item's list", () => {
+    const changes = [row("c1", 1), row("c3", 3), row("c4", 4), row("c5", 5), row("c6", 6)];
+    expect(unchangedLine(changes, seven)).toBe("Cards 2 and 7 stay as they are");
+    expect(unchangedLine([row("c1", 1), row(null, 8)], seven)).toBe("The other 6 cards stay as they are");
+    expect(unchangedLine([row("c1", 1), row("c2", 2), row("c3", 3), row("c5", 5)], seven)).toBe(
+      "Cards 4, 6 and 7 stay as they are",
+    );
+    expect(unchangedLine([row("c1", 1)], ["c1", "c2"])).toBe("Card 2 stays as it is");
+  });
+
+  it("says nothing when every card changes, the cards aren't known yet, or the rows predate numbers", () => {
+    expect(unchangedLine([row("c1", 1), row("c2", 2)], ["c1", "c2"])).toBeNull();
+    expect(unchangedLine([row("c1", 1)], [])).toBeNull();
+    expect(unchangedLine([row("c1", null)], seven)).toBeNull();
   });
 });
 

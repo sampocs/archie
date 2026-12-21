@@ -70,8 +70,10 @@ owner didn't ask to change exactly.
 - A split edits the original card into one of the parts (so it keeps its review history) and adds the rest as new \
 cards. A merge edits the card with more reviews to cover both and removes the other.
 - One rewrite of one card stays propose_card_edit, and removing a lone duplicate stays propose_card_removal.
-- To change an open card-changes proposal ("change the second one"), call propose_card_changes again with the whole \
+- To change an open card-changes proposal ("change card 3"), call propose_card_changes again with the whole \
 new set. Every row follows the card rules at the end of this prompt.
+- The owner names cards by their number in the item's numbered card list, and the proposal shows each row under that \
+same number (a new card takes the next number after the last card), so "card 6" is card 6 of that list.
 - A card set from the chat ("Make cards", "make me cards on this") stays propose_cards, except in a chat about a \
 card, where new cards go on the card's item as card changes. While a card set from propose_cards is open in this \
 chat, "add a card" changes that set instead."""

@@ -113,6 +113,13 @@ def _ask(authed: httpx.Client, *, conversation_id: str, text: str) -> list[tuple
     return events
 
 
+def _card_numbers(seeded: Seeded) -> tuple[int, int]:
+    """The seeded card's and the other card's numbers on the source: seeded together, they share a created_at, so
+    their ids order them, as on the phone."""
+    ordered = sorted([seeded.card_id, seeded.other_card_id])
+    return ordered.index(seeded.card_id) + 1, ordered.index(seeded.other_card_id) + 1
+
+
 def _seed(live_stack: LiveStack, *, user_id: int) -> Seeded:
     """An index-funds article with its summary and two cards (the first reviewed `REVIEWS` times), and another article
     with one card."""
@@ -393,12 +400,13 @@ def test_a_valid_proposal_reads_each_card_as_it_is_and_picks_new_card_kinds_by_i
             _row(models.CardChange.NEW, question=" Q? ", answer="A.", detail=[" one\nline ", ""]),
         ],
     )
+    _, other_number = _card_numbers(seeded)
     assert on_source.description == "Split"
     assert on_source.changes == [
         {"change": "removed", "card_id": str(seeded.other_card_id), "kind": "number", "question": OTHER_QUESTION,
-         "answer": OTHER_ANSWER, "detail": [], "before": None, "base_version": 1},
+         "answer": OTHER_ANSWER, "detail": [], "before": None, "base_version": 1, "number": other_number},
         {"change": "new", "card_id": None, "kind": "concept", "question": "Q?", "answer": "A.",
-         "detail": ["one line"], "before": None, "base_version": None},
+         "detail": ["one line"], "before": None, "base_version": None, "number": 3},
     ]  # fmt: skip
 
     new_row = _row(models.CardChange.NEW, kind="mechanism", question="Q?", answer="A.")
@@ -415,6 +423,8 @@ def test_a_valid_proposal_reads_each_card_as_it_is_and_picks_new_card_kinds_by_i
             "Reserves",
             "foundation",
         )
+        # The topic's card sits on an older primer version and is still its card 1; the new card comes after it.
+        assert [row["number"] for row in on_topic.changes] == [2, 1]
     engine.dispose()
 
 
@@ -422,7 +432,7 @@ def test_a_new_proposal_replaces_the_chats_open_one_and_history_lists_its_rows(
     live_stack: LiveStack,
 ) -> None:
     """Stored twice in one chat, only the newer proposal stays open; history's app record names the item, the status
-    and each numbered row, so "change the second one" can re-propose it."""
+    and each row under its card's number, so "change card 2" can re-propose it."""
     authed = live_stack.authed(live_stack.sign_in())
     seeded = _seed(live_stack, user_id=_user_id(authed))
     first = _seed_proposal(authed, seeded)
@@ -446,14 +456,15 @@ def test_a_new_proposal_replaces_the_chats_open_one_and_history_lists_its_rows(
     with sqlalchemy.orm.Session(engine) as db:
         notes = context.history(db, conversation_id=uuid.UUID(first["conversation_id"])).trailing_notes
     engine.dispose()
+    card_number, other_number = _card_numbers(seeded)
     assert notes[0].splitlines() == [
         f"[card changes proposed: Split the card — source {SOURCE_ID} — replaced by a later proposal]",
-        f"1. EDITED card {seeded.card_id} Q: What does an index fund buy?",
+        f"{card_number}. EDITED card {seeded.card_id} Q: What does an index fund buy?",
         "   A: Every stock in its index.",
         f"   - {DETAIL}",
-        "2. NEW (mechanism) Q: Why do an index fund's low fees matter?",
+        "3. NEW (mechanism) Q: Why do an index fund's low fees matter?",
         "   A: They compound into big differences over decades.",
-        f"3. REMOVED card {seeded.other_card_id} Q: {OTHER_QUESTION}",
+        f"{other_number}. REMOVED card {seeded.other_card_id} Q: {OTHER_QUESTION}",
     ]
     assert notes[1].startswith("[card changes proposed: Split it again — source")
     assert notes[1].splitlines()[0].endswith("waiting for the owner to apply it]")
@@ -488,7 +499,7 @@ def test_the_seed_route_makes_a_card_chat_and_checks_rows_as_the_tool_does(live_
 
 def test_apply_does_only_the_kept_rows_and_undo_brings_back_a_removed_card(live_stack: LiveStack) -> None:
     """Kept rows 1 and 3: the card is edited and the other card retired, no card is added, and history says which
-    rows happened; Undo restores both."""
+    cards changed (by their numbers, the source's two); Undo restores both."""
     authed = live_stack.authed(live_stack.sign_in())
     seeded = _seed(live_stack, user_id=_user_id(authed))
     proposal = _seed_proposal(authed, seeded)
@@ -503,7 +514,7 @@ def test_apply_does_only_the_kept_rows_and_undo_brings_back_a_removed_card(live_
     assert _card(live_stack, seeded.card_id).question == "What does an index fund buy?"
     with _db(live_stack) as db:
         notes = context.history(db, conversation_id=uuid.UUID(proposal["conversation_id"])).trailing_notes
-    assert notes[0].splitlines()[0].endswith("— the owner applied it (rows 1 and 3 only)]")
+    assert notes[0].splitlines()[0].endswith("— the owner applied it (cards 1 and 2 only)]")
 
     assert authed.post(f"/ask/card-changes/{proposal['id']}/undo").json()["status"] == "undone"
     assert {card.id for card in _live_cards_on_source(live_stack)} == {seeded.card_id, seeded.other_card_id}

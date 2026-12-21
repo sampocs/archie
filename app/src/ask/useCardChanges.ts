@@ -1,11 +1,11 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useMemo } from "react";
 
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 
-import { viewOfCardChangesRow, type CardChangesView } from "./cardChanges";
+import { viewOfCardChangesRow, type CardChangesItemKind, type CardChangesView } from "./cardChanges";
 
 /** The chat's stored card-changes proposals, grouped by the answer that proposed them, in the order they were proposed. */
 export function useConversationCardChanges(conversationId: string): Map<string, CardChangesView[]> {
@@ -46,4 +46,34 @@ export function useTopicIdOfPrimer(primerId: string | null): string | null {
     [primerId],
   );
   return primerId === null ? null : (data[0]?.topicId ?? null);
+}
+
+/**
+ * The ids of an item's live cards in the order its card list numbers them (oldest first, as the server numbers a
+ * proposal's rows); a topic's cards sit on any of its primer versions, so it needs the topic id (empty until known).
+ */
+export function useItemCardIds(kind: CardChangesItemKind, itemId: string, topicId: string | null): string[] {
+  const { data } = useLiveQuery(
+    db
+      .select({ id: schema.cards.id })
+      .from(schema.cards)
+      .where(and(isNull(schema.cards.deletedAt), itemCardsFilter(kind, itemId, topicId)))
+      .orderBy(asc(schema.cards.createdAt), asc(schema.cards.id)),
+    [kind, itemId, topicId],
+  );
+  return useMemo(() => data.map((row) => row.id), [data]);
+}
+
+function itemCardsFilter(kind: CardChangesItemKind, itemId: string, topicId: string | null): SQL {
+  switch (kind) {
+    case "source":
+      return eq(schema.cards.sourceId, itemId);
+    case "take":
+      return eq(schema.cards.takeId, itemId);
+    case "topic_primer":
+      return inArray(
+        schema.cards.topicPrimerId,
+        db.select({ id: schema.topicPrimers.id }).from(schema.topicPrimers).where(eq(schema.topicPrimers.topicId, topicId ?? "")),
+      );
+  }
 }

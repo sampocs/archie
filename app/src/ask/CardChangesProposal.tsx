@@ -23,7 +23,9 @@ import {
   cardChangesBlock,
   changeDiff,
   itemHref,
+  rowNumber,
   skippedLine,
+  unchangedLine,
   type CardChange,
   type CardChangeView,
   type CardChangesView,
@@ -38,7 +40,7 @@ import {
   PagerToggle,
 } from "./ProposalParts";
 import { ChangesBarContext } from "./useChangesBar";
-import { useCardChangesRow, useTopicIdOfPrimer } from "./useCardChanges";
+import { useCardChangesRow, useItemCardIds, useTopicIdOfPrimer } from "./useCardChanges";
 import { useCardSetMode } from "./useCardSets";
 
 type CardChangesProposalProps = {
@@ -83,6 +85,7 @@ export function CardChangesProposal({
   const proposal = useCardChangesRow(streamed.id) ?? streamed;
   const block = cardChangesBlock(proposal, replacedLive);
   const topicId = useTopicIdOfPrimer(proposal.itemKind === "topic_primer" ? proposal.itemId : null);
+  const itemCardIds = useItemCardIds(proposal.itemKind, proposal.itemId, topicId);
   const [page, setPage] = useState(0);
   const [mode, setMode] = useCardSetMode();
   const [shown, setShown] = useState(false);
@@ -115,7 +118,7 @@ export function CardChangesProposal({
           {proposal.changes.map((row, index) => (
             <View key={index} style={{ gap: theme.spacing.xs }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-                <Text variant="monoLabel" tone="ink3">{`${index + 1}`}</Text>
+                <Text variant="monoLabel" tone="ink3">{`${rowNumber(row, index)}`}</Text>
                 <Badge change={row.change} index={index} />
               </View>
               <CardText row={row} />
@@ -162,6 +165,7 @@ export function CardChangesProposal({
 
   const total = proposal.changes.length;
   const keptCount = keptIndices(kept).length;
+  const unchanged = unchangedLine(proposal.changes, itemCardIds);
   const toggle = (index: number) => {
     haptic("selection");
     onToggle(index);
@@ -188,6 +192,11 @@ export function CardChangesProposal({
           ))}
         </View>
       ) : null}
+      {unchanged ? (
+        <Text testID="card-changes-unchanged" variant="secondary" tone="ink3">
+          {unchanged}
+        </Text>
+      ) : null}
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <PagerToggle idPrefix="card-changes" mode={mode} page={page} total={total} onPage={setPage} onMode={setMode} />
         <DecideButtons
@@ -212,7 +221,8 @@ type RowProps = { row: CardChangeView; index: number; kept: boolean; onToggle: (
 /** One row of the pager: its badge and Skip, then the card as it will be (or as it is now, for a removal). */
 function ChangeFace({ row, index, kept, onToggle }: RowProps) {
   const theme = useTheme();
-  if (!kept) return <SkippedRow change={row.change} index={index} onUndo={onToggle} />;
+  const number = rowNumber(row, index);
+  if (!kept) return <SkippedRow change={row.change} index={index} number={number} onUndo={onToggle} />;
   return (
     <View
       testID="card-changes-row"
@@ -224,9 +234,11 @@ function ChangeFace({ row, index, kept, onToggle }: RowProps) {
         gap: theme.spacing.sm,
       }}
     >
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
+        <Text variant="monoLabel" tone="ink3">{`Card ${number}`}</Text>
         <Badge change={row.change} index={index} />
-        <SkipLink index={index} onPress={onToggle} />
+        <View style={{ flex: 1 }} />
+        <SkipLink index={index} number={number} onPress={onToggle} />
       </View>
       <CardText row={row} />
     </View>
@@ -236,33 +248,44 @@ function ChangeFace({ row, index, kept, onToggle }: RowProps) {
 /** One numbered row of See all: number, badge and Skip, then the card; a skipped one is a single line. */
 function ChangeListRow({ row, index, kept, onToggle }: RowProps) {
   const theme = useTheme();
-  if (!kept) return <SkippedRow change={row.change} index={index} onUndo={onToggle} />;
+  const number = rowNumber(row, index);
+  if (!kept) return <SkippedRow change={row.change} index={index} number={number} onUndo={onToggle} />;
   return (
     <View testID="card-changes-row" style={{ gap: theme.spacing.xs }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-        <Text variant="monoLabel" tone="ink3">{`${index + 1}`}</Text>
+        <Text variant="monoLabel" tone="ink3">{`${number}`}</Text>
         <Badge change={row.change} index={index} />
         <View style={{ flex: 1 }} />
-        <SkipLink index={index} onPress={onToggle} />
+        <SkipLink index={index} number={number} onPress={onToggle} />
       </View>
       <CardText row={row} />
     </View>
   );
 }
 
-function SkipLink({ index, onPress }: { index: number; onPress: () => void }) {
+function SkipLink({ index, number, onPress }: { index: number; number: number; onPress: () => void }) {
   return (
     <InlineAction
       testID={`card-changes-skip-${index}`}
       label="Skip"
-      accessibilityLabel={`Skip change ${index + 1}`}
+      accessibilityLabel={`Skip the change to card ${number}`}
       onPress={onPress}
     />
   );
 }
 
 /** A skipped row, folded to what happens to its card instead ("Card 2 won't be removed"), with Undo to take it back. */
-function SkippedRow({ change, index, onUndo }: { change: CardChange; index: number; onUndo: () => void }) {
+function SkippedRow({
+  change,
+  index,
+  number,
+  onUndo,
+}: {
+  change: CardChange;
+  index: number;
+  number: number;
+  onUndo: () => void;
+}) {
   const theme = useTheme();
   return (
     <View
@@ -278,12 +301,12 @@ function SkippedRow({ change, index, onUndo }: { change: CardChange; index: numb
       }}
     >
       <Text variant="secondary" tone="ink2" style={{ flex: 1 }}>
-        {skippedLine(change, index)}
+        {skippedLine(change, number)}
       </Text>
       <InlineAction
         testID={`card-changes-unskip-${index}`}
         label="Undo"
-        accessibilityLabel={`Undo skipping change ${index + 1}`}
+        accessibilityLabel={`Undo skipping the change to card ${number}`}
         onPress={onUndo}
       />
     </View>

@@ -3,7 +3,7 @@ import { chooseIntent, EMPTY_CHOICE } from "./types";
 describe("chooseIntent", () => {
   const finished = {
     intent: "finished" as const,
-    reaction: "easy" as const,
+    reaction: "full" as const,
     note: "good",
     queuePrimer: true,
     collection: null,

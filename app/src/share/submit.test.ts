@@ -16,7 +16,7 @@ jest.mock("expo-crypto", () => {
   return { randomUUID: () => `uuid-${++counter}` };
 });
 
-const finished = { intent: "finished" as const, reaction: "easy" as const, note: "clear", queuePrimer: false, collection: null };
+const finished = { intent: "finished" as const, reaction: "full" as const, note: "clear", queuePrimer: false, collection: null };
 const queued = { ...EMPTY_CHOICE, intent: "queue" as const, queuePrimer: true };
 
 describe("buildShareAction", () => {
@@ -32,7 +32,7 @@ describe("buildShareAction", () => {
     expect(action.payload).toMatchObject({
       url: "https://a.com/x",
       intent: "finished",
-      reaction: "easy",
+      reaction: "full",
       note: "clear",
       capture: { title: "T", text: "body" },
     });
@@ -241,7 +241,7 @@ describe("shareDeepLink", () => {
 
     expect(link.startsWith("share?")).toBe(true);
     expect(link).not.toMatch(/%/);
-    expect(params).toMatchObject({ intent: "finished", reaction: "easy" });
+    expect(params).toMatchObject({ intent: "finished", reaction: "full" });
     expect(decodeShareParam(params.url)).toBe("https://a.com/x?q=1&r=2");
     expect(decodeShareParam(params.note)).toBe("100% a & b ~ c");
     expect(Object.keys(params).sort()).toEqual(["intent", "note", "reaction", "url"]);

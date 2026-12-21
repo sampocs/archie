@@ -60,7 +60,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "item-finish"
 - tapOn:
-    id: "finish-mostly"
+    id: "finish-skimmed"
 # Ticked by default, with the offline line under it.
 - assertVisible: "✓, Make cards, Offline · they'll wait on Today until you're back"
 - tapOn:
@@ -70,7 +70,7 @@ appId: com.sampocs.archie
     timeout: 10000
 - assertNotVisible:
     id: "item-finish"
-- assertVisible: "Mostly followed"
+- assertVisible: "Skimmed"
 # Back online (the override also resets on a relaunch), Today's banner offers to finish the waiting item's cards.
 - openLink: archie://dev/offline?on=0
 - extendedWaitUntil:

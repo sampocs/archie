@@ -209,7 +209,7 @@ def test_a_capture_without_a_title_is_stored(live_stack: LiveStack) -> None:
 @pytest.mark.parametrize(
     ("extra", "intent", "reason"),
     [
-        ({"reaction": "great"}, "finished", "reaction must be easy, mostly or lost"),
+        ({"reaction": "great"}, "finished", "reaction must be skimmed or full"),
         ({"reaction": "easy"}, "queue", "reaction needs intent finished"),
         ({"queue_primer": True}, "finished", "queue_primer needs intent queue"),
         ({"note": "x" * 2001}, "queue", "note is longer than 2000 characters"),

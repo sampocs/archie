@@ -56,10 +56,12 @@ export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuIt
   ];
 }
 
+// The measures of the item page's native "…" menu (iOS 26): rows, the space above the first and below the last, and
+// the gap between groups that holds their hairline divider.
 const MENU_WIDTH = 250;
-const ITEM_HEIGHT = 44;
-// The divider between groups, as tall as iOS draws it.
-export const GROUP_GAP = 8;
+const ITEM_HEIGHT = 42;
+export const MENU_PADDING = 10;
+export const GROUP_GAP = 21;
 const GAP = 8;
 const SIDE_INSET = 16;
 
@@ -70,12 +72,13 @@ type Screen = { width: number; height: number; insetTop: number; insetBottom: nu
 /** Where a held row's menu goes: just below the row, or above it when it would run off the bottom of the screen. */
 export function queueMenuPlace(frame: LayoutRectangle, items: QueueMenuItem[], screen: Screen): MenuPlace {
   const itemTops: number[] = [];
-  let height = 0;
+  let height = MENU_PADDING;
   for (const entry of items) {
     if (entry.startsGroup && itemTops.length > 0) height += GROUP_GAP;
     itemTops.push(height);
     height += ITEM_HEIGHT;
   }
+  height += MENU_PADDING;
 
   const below = frame.y + frame.height + GAP;
   const fitsBelow = below + height <= screen.height - screen.insetBottom - GAP;
@@ -84,7 +87,7 @@ export function queueMenuPlace(frame: LayoutRectangle, items: QueueMenuItem[], s
   return { top, left, width: MENU_WIDTH, itemHeight: ITEM_HEIGHT, itemTops, height };
 }
 
-/** Which item a point (window coordinates) is over, or null outside the menu or on a group divider. */
+/** Which item a point (window coordinates) is over, or null outside the menu, in its padding or on a group divider. */
 export function menuItemAt(place: MenuPlace, x: number, y: number): number | null {
   if (x < place.left || x > place.left + place.width) return null;
   const offset = y - place.top;

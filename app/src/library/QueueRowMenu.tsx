@@ -28,13 +28,20 @@ const LIFT_SCALE = 1.02;
 // The row's content sits inside the card's padding; its lifted copy spans the card's width again.
 const ROW_INSET = 16;
 const DIM = { light: "rgba(14, 14, 12, 0.18)", dark: "rgba(0, 0, 0, 0.45)" } as const;
-// iOS menu colors over its material: the row separators, the thicker group divider, a pressed row, and red for
-// destructive items (systemRed).
-const MENU_RADIUS = 13;
-const ITEM_DIVIDER = { light: "rgba(60, 60, 67, 0.29)", dark: "rgba(84, 84, 88, 0.6)" } as const;
-const GROUP_DIVIDER = { light: "rgba(0, 0, 0, 0.08)", dark: "rgba(0, 0, 0, 0.3)" } as const;
-const HIGHLIGHT = { light: "rgba(0, 0, 0, 0.1)", dark: "rgba(255, 255, 255, 0.12)" } as const;
-const DESTRUCTIVE = "#FF3B30";
+// The item page's native "…" menu (iOS 26), matched: a warm glass panel with large corners and a bright rim, icons in a
+// column on the leading side, the system font, no lines between rows and a short inset hairline between groups, a
+// rounded highlight under the held item, and systemRed for destructive items.
+const MENU_RADIUS = 28;
+const PANEL = { light: "rgba(250, 249, 244, 0.86)", dark: "rgba(40, 38, 34, 0.86)" } as const;
+const RIM = { light: "rgba(255, 255, 255, 0.9)", dark: "rgba(255, 255, 255, 0.12)" } as const;
+const GROUP_DIVIDER = { light: "rgba(14, 14, 12, 0.1)", dark: "rgba(255, 255, 255, 0.14)" } as const;
+const HIGHLIGHT = { light: "rgba(14, 14, 12, 0.08)", dark: "rgba(255, 255, 255, 0.12)" } as const;
+const DESTRUCTIVE = { light: "#FF3B30", dark: "#FF453A" } as const;
+const DIVIDER_INSET = 24;
+const HIGHLIGHT_INSET = 8;
+const ICON_CENTER = 40;
+const ICON_BOX = 24;
+const TEXT_LEFT = 65;
 
 /**
  * The menu a held queue row opens. It is drawn in an overlay window rather than a modal: presenting a modal would
@@ -87,53 +94,83 @@ export function QueueRowMenu({ items, place, highlighted, preview, frame, onPick
             height: place.height,
             borderRadius: MENU_RADIUS,
             shadowColor: "#000000",
-            shadowOpacity: 0.18,
-            shadowRadius: 24,
+            shadowOpacity: 0.12,
+            shadowRadius: 30,
             shadowOffset: { width: 0, height: 10 },
           }}
         >
           <BlurView
-            tint={theme.scheme === "dark" ? "systemThickMaterialDark" : "systemThickMaterialLight"}
+            tint={theme.scheme === "dark" ? "systemMaterialDark" : "systemMaterialLight"}
             intensity={100}
-            style={{ flex: 1, borderRadius: MENU_RADIUS, overflow: "hidden" }}
+            style={{
+              flex: 1,
+              borderRadius: MENU_RADIUS,
+              borderCurve: "continuous",
+              overflow: "hidden",
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: RIM[theme.scheme],
+            }}
           >
-            {items.map((item, index) => (
-              <View key={item.action}>
-                {item.startsGroup && index > 0 ? (
-                  <View style={{ height: GROUP_GAP, backgroundColor: GROUP_DIVIDER[theme.scheme] }} />
-                ) : index > 0 ? (
-                  <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: ITEM_DIVIDER[theme.scheme] }} />
-                ) : null}
-                <Pressable
-                  testID={`queue-menu-${item.action}`}
-                  accessibilityRole="menuitem"
-                  accessibilityLabel={item.label}
-                  onPress={() => onPick(item)}
-                  style={({ pressed }) => ({
-                    height: place.itemHeight - (index > 0 && !item.startsGroup ? StyleSheet.hairlineWidth : 0),
-                    flexDirection: "row",
-                    alignItems: "center",
-                    paddingHorizontal: theme.spacing.lg,
-                    gap: theme.spacing.md,
-                    backgroundColor: pressed || index === highlighted ? HIGHLIGHT[theme.scheme] : "transparent",
-                  })}
-                >
-                  {/* The system font and size of an iOS menu row, as the item page's "…" menu draws it. */}
-                  <RNText
-                    numberOfLines={1}
-                    style={{ flex: 1, fontSize: 17, color: item.destructive ? DESTRUCTIVE : theme.colors.ink }}
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: PANEL[theme.scheme] }]} />
+            {items.map((item, index) => {
+              const top = place.itemTops[index];
+              const color = item.destructive ? DESTRUCTIVE[theme.scheme] : theme.colors.ink;
+              return (
+                <View key={item.action}>
+                  {item.startsGroup && index > 0 ? (
+                    <View
+                      style={{
+                        position: "absolute",
+                        top: top - GROUP_GAP / 2,
+                        left: DIVIDER_INSET,
+                        right: DIVIDER_INSET,
+                        height: StyleSheet.hairlineWidth * 2,
+                        backgroundColor: GROUP_DIVIDER[theme.scheme],
+                      }}
+                    />
+                  ) : null}
+                  <Pressable
+                    testID={`queue-menu-${item.action}`}
+                    accessibilityRole="menuitem"
+                    accessibilityLabel={item.label}
+                    onPress={() => onPick(item)}
+                    style={{ position: "absolute", top, left: 0, right: 0, height: place.itemHeight, justifyContent: "center" }}
                   >
-                    {item.label}
-                  </RNText>
-                  <SymbolView
-                    name={item.icon}
-                    size={19}
-                    tintColor={item.destructive ? DESTRUCTIVE : theme.colors.ink}
-                    style={{ width: 22, height: 22 }}
-                  />
-                </Pressable>
-              </View>
-            ))}
+                    {({ pressed }) => (
+                      <>
+                        {pressed || index === highlighted ? (
+                          <View
+                            style={{
+                              position: "absolute",
+                              top: 0,
+                              bottom: 0,
+                              left: HIGHLIGHT_INSET,
+                              right: HIGHLIGHT_INSET,
+                              borderRadius: place.itemHeight / 2,
+                              backgroundColor: HIGHLIGHT[theme.scheme],
+                            }}
+                          />
+                        ) : null}
+                        <SymbolView
+                          name={item.icon}
+                          size={17}
+                          weight="regular"
+                          tintColor={color}
+                          style={{ position: "absolute", left: ICON_CENTER - ICON_BOX / 2, width: ICON_BOX, height: ICON_BOX }}
+                        />
+                        {/* The system font at the size of an iOS menu row, as the native menu draws it. */}
+                        <RNText
+                          numberOfLines={1}
+                          style={{ marginLeft: TEXT_LEFT, marginRight: theme.spacing.lg, fontSize: 17, color }}
+                        >
+                          {item.label}
+                        </RNText>
+                      </>
+                    )}
+                  </Pressable>
+                </View>
+              );
+            })}
           </BlurView>
         </Animated.View>
       </Animated.View>

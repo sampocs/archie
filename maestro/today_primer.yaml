@@ -54,6 +54,8 @@ appId: com.sampocs.archie
     element:
       id: "item-finish-end"
     direction: DOWN
+    # The summary and primer run long; the default 20s isn't always enough to scroll to the end.
+    timeout: 90000
 - tapOn:
     id: "item-finish-end"
 - tapOn:
@@ -88,6 +90,8 @@ appId: com.sampocs.archie
     element:
       id: "primer-done-end"
     direction: DOWN
+    # The summary and primer run long; the default 20s isn't always enough to scroll to the end.
+    timeout: 90000
 - tapOn:
     id: "primer-done-end"
 # Mark as done takes it off the queue (other flows' queued items may still be in Up next).

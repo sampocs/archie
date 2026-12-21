@@ -13,6 +13,7 @@ import { ChatThread, useChatThread } from "@/ask/ChatThread";
 import { confirmDeleteChat, promptChatName } from "@/ask/chatPrompts";
 import { Composer } from "@/ask/Composer";
 import { ItemSheet } from "@/ask/ItemSheet";
+import { SourceCardsBlock } from "@/ask/SourceCardsBlock";
 import type { AboutKind } from "@/ask/types";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 import { ChangesBarContext, useChangesBar } from "@/ask/useChangesBar";
@@ -37,6 +38,8 @@ type Params = {
   fromNote?: string;
   // The cards review's card sheet showed and ticked (JSON), which the opening question `q` is about.
   pick?: string;
+  // Set by an item's Edit cards: the chat opens on that item's current cards.
+  editCards?: string;
 };
 
 export default function ChatScreen() {
@@ -89,6 +92,9 @@ export default function ChatScreen() {
     [conversation?.aboutSourceId],
   );
   const liveAboutSource = aboutSources[0]?.deletedAt === null ? aboutSources[0] : null;
+
+  const editingCards = params.editCards !== undefined && messages.length === 0;
+  const composerPlaceholder = openCardSet ? "Change something…" : editingCards ? "What should change?" : "Ask a follow-up";
 
   return (
     <View style={{ flex: 1 }}>
@@ -176,7 +182,7 @@ export default function ChatScreen() {
               </Text>
             ) : (
               <Composer
-                placeholder={openCardSet ? "Change something…" : "Ask a follow-up"}
+                placeholder={composerPlaceholder}
                 disabled={!online}
                 disabledLabel="Ask needs a connection"
                 sendDisabled={(pending !== null && !pending.live.failed) || unanswered === "waiting"}
@@ -188,6 +194,9 @@ export default function ChatScreen() {
       >
         <View ref={bar.rootRef} onLayout={bar.onRootLayout} testID="chat-screen" style={{ gap: theme.spacing.lg }}>
           <ChangesBarContext.Provider value={bar.register}>
+            {params.editCards && params.aboutKind === "source" && params.aboutId ? (
+              <SourceCardsBlock sourceId={params.aboutId} />
+            ) : null}
             <ChatThread thread={thread} online={online} onToast={setToast} />
           </ChangesBarContext.Provider>
         </View>

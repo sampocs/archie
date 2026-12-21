@@ -21,6 +21,7 @@ import { ConfirmPills, SenderPills } from "@/library/ConfirmCard";
 import { judgeNewsletterSender } from "@/library/senderActions";
 import { SENDER_EXPLANATION, SENDER_KICKER_SUFFIX, senderPrompt } from "@/library/senders";
 import { FullEmailSheet } from "@/item/FullEmailSheet";
+import { EndOfReadingDone } from "@/item/EndOfReadingDone";
 import { ItemActions } from "@/item/ItemActions";
 import { ItemBadgeLine } from "@/item/ItemBadgeLine";
 import { ItemHeader, REACTION_LABELS } from "@/item/ItemHeader";
@@ -274,6 +275,9 @@ export default function SourceScreen() {
             <ItemBadgeLine source={source} onAddToQueue={addToQueue} />
             <ItemActions source={source} primerWords={primerWords} onFinish={() => setFinishOpen(true)} />
             {summaryContent ? <SummarySections summary={summaryContent} source={source} /> : null}
+            {summaryContent && source.state === "queued" ? (
+              <EndOfReadingDone label="End of summary" testID="item-finish-end" onPress={() => setFinishOpen(true)} />
+            ) : null}
           </>
         )}
         {source.kind === "newsletter" ? (

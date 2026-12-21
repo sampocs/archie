@@ -1,7 +1,7 @@
 appId: com.sampocs.archie
 ---
 # A queued primer, end to end: finish an article with "Parts lost me", its primer lands in Up next, open it, Mark
-# as done. Needs the owner's keys: the worker calls Anthropic for this article (a few cents). Run it only against
+# as done at the end of each. Needs the owner's keys: the worker calls Anthropic for this article (a few cents). Run it only against
 # `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
 - runFlow: login.yaml
 - openLink: archie://dev/login?whitelisted=1
@@ -49,8 +49,13 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     visible: "◆ Primer · .* min"
     timeout: 240000
+# Read to the end of the summary and mark it done there (finish_item.yaml covers the button at the top).
+- scrollUntilVisible:
+    element:
+      id: "item-finish-end"
+    direction: DOWN
 - tapOn:
-    id: "item-finish"
+    id: "item-finish-end"
 - tapOn:
     id: "finish-lost"
 # "Parts lost me" offers to queue the primer, ticked by default.
@@ -76,7 +81,14 @@ appId: com.sampocs.archie
     id: "primer-for"
 - assertVisible:
     id: "primer-body"
-- tapOn:
+- assertVisible:
     id: "primer-done"
+# Read to the end of the primer and mark it done there, without scrolling back up.
+- scrollUntilVisible:
+    element:
+      id: "primer-done-end"
+    direction: DOWN
+- tapOn:
+    id: "primer-done-end"
 # Mark as done takes it off the queue (other flows' queued items may still be in Up next).
 - assertNotVisible: ".*Primer: How to Work Hard.*"

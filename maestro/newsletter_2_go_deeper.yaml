@@ -43,6 +43,9 @@ appId: com.sampocs.archie
 # The item's set has no cheat sheet: the newsletter already has its summary.
 - assertNotVisible:
     id: "card-set-cheat-sheet"
+# The set can still be laying out after it scrolls into view; a tap mid-layout lands on a card's Keep box instead.
+- waitForAnimationToEnd:
+    timeout: 5000
 # Saving closes the chat and the item together, and the toast follows.
 - tapOn:
     id: "card-set-save"

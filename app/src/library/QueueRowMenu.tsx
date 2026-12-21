@@ -2,7 +2,7 @@ import { BlurView } from "expo-blur";
 import { SymbolView } from "expo-symbols";
 import { ReactNode } from "react";
 import { Pressable, Text as RNText, StyleSheet, View, type LayoutRectangle } from "react-native";
-import Animated, { FadeIn, FadeOut, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { FullWindowOverlay } from "react-native-screens";
 
 import { useTheme } from "@/theme/useTheme";
@@ -53,7 +53,8 @@ export function QueueRowMenu({ items, place, highlighted, preview, frame, onPick
 
   return (
     <FullWindowOverlay>
-      <Animated.View entering={FadeIn.duration(OPEN_MS)} exiting={FadeOut.duration(OPEN_MS)} style={StyleSheet.absoluteFill}>
+      {/* No exit animation: a fading overlay window outlived the menu and swallowed the next hold on a row. */}
+      <Animated.View entering={FadeIn.duration(OPEN_MS)} style={StyleSheet.absoluteFill}>
         {/* A touch start, not a tap, closes it: a scroll that begins outside the menu shouldn't leave it hanging. */}
         <View
           testID="queue-menu-backdrop"

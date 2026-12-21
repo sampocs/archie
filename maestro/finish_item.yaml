@@ -57,6 +57,19 @@ appId: com.sampocs.archie
     visible:
       id: "item-finish"
     timeout: 10000
+    optional: true
+# The dev link goes back to the item, or to Library when the link opened a fresh navigation stack (it does on slower
+# runners); reopen the item from there.
+- runFlow:
+    when:
+      notVisible:
+        id: "item-finish"
+    commands:
+      - tapOn: ".*example\\.net.*"
+      - extendedWaitUntil:
+          visible:
+            id: "item-finish"
+          timeout: 10000
 - tapOn:
     id: "item-finish"
 - tapOn:

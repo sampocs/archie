@@ -45,13 +45,12 @@ appId: com.sampocs.archie
     visible:
       id: "up-next-0"
     timeout: 5000
-# A hold released in place opens the row's menu (and not the row); Snooze there snoozes it.
+# A hold released in place opens the row's menu (and not the row); Snooze there snoozes it. The menu's overlay
+# window hides the screen under it from Maestro, so Today is checked once the menu has closed.
 - longPressOn:
     id: "up-next-row-0"
 - assertVisible:
     id: "queue-menu"
-- assertVisible:
-    id: "today-date"
 - tapOn:
     id: "queue-menu-snooze"
 - tapOn:

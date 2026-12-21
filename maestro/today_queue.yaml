@@ -4,9 +4,10 @@ appId: com.sampocs.archie
 # Today's Up next shows 10 rows and loads the next 10 on scrolling near the end; its rows hold to reorder (checked by
 # hand: Maestro can't hold and then drag) and swipe to snooze, like Library's queue.
 - runFlow: login.yaml
+# 12 links: one is snoozed below, which leaves 11, one more than the first page of 10.
 - evalScript: ${output.n = 0}
 - repeat:
-    times: 11
+    times: 12
     commands:
       - evalScript: ${output.n = output.n + 1}
       - tapOn:
@@ -32,8 +33,18 @@ appId: com.sampocs.archie
           id: "add-save"
 - tapOn:
     id: "tab-today"
-- assertVisible:
-    id: "up-next-0"
+# The tab tap right after a save is sometimes swallowed while the add sheet closes.
+- runFlow:
+    when:
+      notVisible:
+        id: "today-date"
+    commands:
+      - tapOn:
+          id: "tab-today"
+- extendedWaitUntil:
+    visible:
+      id: "up-next-0"
+    timeout: 5000
 # A hold released in place neither opens the row nor moves it.
 - longPressOn:
     id: "up-next-row-0"

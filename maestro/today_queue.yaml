@@ -2,7 +2,7 @@ appId: com.sampocs.archie
 ---
 # Free to run: the dev test user isn't whitelisted, so the links fail at analyze but stay queued.
 # Today's Up next shows 10 rows and loads the next 10 on scrolling near the end; its rows hold to reorder (checked by
-# hand: Maestro can't hold and then drag) and swipe to snooze, like Library's queue.
+# hand: Maestro can't hold and then drag) and open a menu when held still, like Library's queue.
 - runFlow: login.yaml
 # 12 links: one is snoozed below, which leaves 11, one more than the first page of 10.
 - evalScript: ${output.n = 0}
@@ -45,19 +45,14 @@ appId: com.sampocs.archie
     visible:
       id: "up-next-0"
     timeout: 5000
-# A hold released in place neither opens the row nor moves it.
+# A hold released in place opens the row's menu (and not the row); Snooze there snoozes it. The menu's overlay
+# window hides the screen under it from Maestro, so Today is checked once the menu has closed.
 - longPressOn:
     id: "up-next-row-0"
 - assertVisible:
-    id: "today-date"
-# Swiping a row offers Snooze; the first Snooze in the tree belongs to the row just swiped open.
-- swipe:
-    from:
-      id: "up-next-row-0"
-    direction: LEFT
+    id: "queue-menu"
 - tapOn:
-    id: "swipe-snooze-.*"
-    index: 0
+    id: "queue-menu-snooze"
 - tapOn:
     id: "snooze-tomorrow"
 - assertVisible:

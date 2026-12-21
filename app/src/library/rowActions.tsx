@@ -24,7 +24,6 @@ import { useOnline } from "@/ui/useOnline";
 import type { LibrarySource } from "./join";
 import type { LibraryEntry, LibraryFilter } from "./sections";
 import type { SwipeAction } from "./SwipeRow";
-import type { QueueEntry } from "./visibility";
 
 // Swipe buttons and sheets are opened from any row, so the list hands rows these instead of each owning a sheet.
 export type RowActions = { openSnooze: (target: SnoozeTarget, id: string) => void; openFinish: (id: string) => void };
@@ -72,10 +71,6 @@ export function useRowActions(sources: LibrarySource[]): { rowActions: RowAction
     </>
   );
   return { rowActions, sheets };
-}
-
-export function queueLibraryEntry(entry: QueueEntry): LibraryEntry {
-  return { kind: entry.kind === "source" ? "source" : "queuedPrimer", source: entry.source };
 }
 
 /** The swipe buttons for a row: what fits its state, or none. Every action syncs right away. */

@@ -24,7 +24,14 @@ type CardChangesBarProps = {
  * proposal's Apply. Tapping the bar scrolls back up to the proposal; Apply applies the rows not skipped there, as the
  * proposal's own Apply does. Offline only the line shows, since Apply needs a connection.
  */
-export function CardChangesBar({ changes, kept, online, onView, onToast, onApplied }: CardChangesBarProps) {
+export function CardChangesBar({
+  changes,
+  kept,
+  online,
+  onView,
+  onToast,
+  onApplied,
+}: CardChangesBarProps) {
   const theme = useTheme();
   const { busy, act } = useCardChangesActions(onToast, onApplied);
   const keptCount = keptIndices(kept).length;
@@ -47,7 +54,12 @@ export function CardChangesBar({ changes, kept, online, onView, onToast, onAppli
         minHeight: 44,
       }}
     >
-      <Text variant="secondary" tone="onChrome" numberOfLines={1} style={{ flex: 1, fontFamily: fontFamily.semibold }}>
+      <Text
+        variant="secondary"
+        tone="onChrome"
+        numberOfLines={1}
+        style={{ flex: 1, fontFamily: fontFamily.semibold }}
+      >
         {`▤ ${waitingLine(keptCount)}`}
       </Text>
       {online ? (
@@ -56,7 +68,15 @@ export function CardChangesBar({ changes, kept, online, onView, onToast, onAppli
           disabled={off}
           hitSlop={6}
           onPress={() =>
-            act((key) => applyCardChanges({ proposalId: changes.id, kept: keptIndices(kept), sessionKey: key }), null)
+            act(
+              (key) =>
+                applyCardChanges({
+                  proposalId: changes.id,
+                  kept: keptIndices(kept),
+                  sessionKey: key,
+                }),
+              null,
+            )
           }
           style={{
             backgroundColor: theme.colors.surface,

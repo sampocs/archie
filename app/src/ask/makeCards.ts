@@ -19,7 +19,18 @@ export function endCards(input: {
   openChanges: boolean;
 }): EndCards | null {
   const last = input.turns.at(-1);
-  if (input.aboutKind === "card" || input.questionInFlight || input.openChanges || !last) return null;
-  if (last.role !== "assistant" || last.status !== "complete" || input.hasCardSet(last.id)) return null;
+  if (
+    input.aboutKind === "card" ||
+    input.questionInFlight ||
+    input.openChanges ||
+    !last
+  )
+    return null;
+  if (
+    last.role !== "assistant" ||
+    last.status !== "complete" ||
+    input.hasCardSet(last.id)
+  )
+    return null;
   return { answerId: last.id, update: input.openSet };
 }

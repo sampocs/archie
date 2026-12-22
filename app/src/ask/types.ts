@@ -6,7 +6,12 @@ import type { CardSetWire } from "./cardSets";
 
 /** Where an answer's text came from, read off its citations (never the model's own claim). */
 export type AnswerLabel = "library" | "web" | "background";
-export type OwnerKind = "source_text" | "source_summary" | "source_primer" | "topic_primer" | "take";
+export type OwnerKind =
+  | "source_text"
+  | "source_summary"
+  | "source_primer"
+  | "topic_primer"
+  | "take";
 export type AboutKind = "source" | "topic_primer" | "take" | "card";
 
 // Wire shapes stay snake_case: they are stored as the server sent them, in `messages.segments`.
@@ -20,9 +25,18 @@ export type LibraryCitation = {
   start_seconds: number | null;
   quote: string | null;
 };
-export type WebCitation = { kind: "web"; title: string; url: string; quote: string | null };
+export type WebCitation = {
+  kind: "web";
+  title: string;
+  url: string;
+  quote: string | null;
+};
 export type Citation = LibraryCitation | WebCitation;
-export type AnswerSegment = { label: AnswerLabel; text: string; citations: Citation[] };
+export type AnswerSegment = {
+  label: AnswerLabel;
+  text: string;
+  citations: Citation[];
+};
 
 /** One server-sent event of an answer stream. */
 export type AskEvent =
@@ -80,5 +94,7 @@ export function formatClock(seconds: number): string {
   const hours = Math.floor(whole / 3600);
   const minutes = Math.floor((whole % 3600) / 60);
   const secs = String(whole % 60).padStart(2, "0");
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}` : `${minutes}:${secs}`;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${secs}`
+    : `${minutes}:${secs}`;
 }

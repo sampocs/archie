@@ -4,7 +4,11 @@ import { apiFetch } from "@/api/client";
 import { useSession } from "@/auth/session";
 import { useOnline } from "@/ui/useOnline";
 
-import { getAskAvailable, loadAskAvailable, subscribeAskAvailable } from "./askAvailableStore";
+import {
+  getAskAvailable,
+  loadAskAvailable,
+  subscribeAskAvailable,
+} from "./askAvailableStore";
 
 /**
  * true / false once `/me` answered; null while unknown (offline at launch), which the screens treat as available.
@@ -14,12 +18,16 @@ import { getAskAvailable, loadAskAvailable, subscribeAskAvailable } from "./askA
 export function useAskAvailable(): boolean | null {
   const { sessionKey } = useSession();
   const online = useOnline();
-  const available = useSyncExternalStore(subscribeAskAvailable, () => getAskAvailable(sessionKey));
+  const available = useSyncExternalStore(subscribeAskAvailable, () =>
+    getAskAvailable(sessionKey),
+  );
 
   useEffect(() => {
     if (!sessionKey || !online || available !== null) return;
     void loadAskAvailable(sessionKey, async () => {
-      const me = (await apiFetch("/me", { sessionKey })) as { is_whitelisted?: boolean };
+      const me = (await apiFetch("/me", { sessionKey })) as {
+        is_whitelisted?: boolean;
+      };
       return me.is_whitelisted === true;
     });
   }, [sessionKey, online, available]);

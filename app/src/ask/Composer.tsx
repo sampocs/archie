@@ -1,7 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Keyboard, Pressable, View, type TextInputInstance } from "react-native";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  View,
+  type TextInputInstance,
+} from "react-native";
 
 import { useSession } from "@/auth/session";
 import { appendTranscript } from "@/review/sessionFlow";
@@ -93,7 +99,14 @@ export function Composer({
         style={variant === "bar" ? { paddingBottom: 10 } : null}
       >
         {recorder.status === "transcribing" ? (
-          <View style={{ width: ICON_SIZE, height: ICON_SIZE, alignItems: "center", justifyContent: "center" }}>
+          <View
+            style={{
+              width: ICON_SIZE,
+              height: ICON_SIZE,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
             <ActivityIndicator color={theme.colors.ink3} />
           </View>
         ) : (
@@ -111,7 +124,11 @@ export function Composer({
         hitSlop={8}
         style={variant === "bar" ? { paddingBottom: 10 } : null}
       >
-        <Ionicons name="arrow-up-circle" size={ICON_SIZE} color={cantSend ? theme.colors.ink3 : theme.colors.chrome} />
+        <Ionicons
+          name="arrow-up-circle"
+          size={ICON_SIZE}
+          color={cantSend ? theme.colors.ink3 : theme.colors.chrome}
+        />
       </Pressable>
     </>
   );
@@ -141,7 +158,11 @@ export function Composer({
             onChangeText={setText}
             placeholder={placeholder}
             multiline
-            style={{ minHeight: HERO_MIN_HEIGHT, maxHeight: HERO_MAX_HEIGHT, backgroundColor: "transparent" }}
+            style={{
+              minHeight: HERO_MIN_HEIGHT,
+              maxHeight: HERO_MAX_HEIGHT,
+              backgroundColor: "transparent",
+            }}
           />
           <View
             style={{
@@ -162,7 +183,13 @@ export function Composer({
   return (
     <View style={{ gap: theme.spacing.xs }}>
       {micNotice}
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: theme.spacing.sm }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-end",
+          gap: theme.spacing.sm,
+        }}
+      >
         <TextField
           testID="ask-composer-input"
           value={text}

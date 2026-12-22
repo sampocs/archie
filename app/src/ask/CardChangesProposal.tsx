@@ -24,8 +24,10 @@ import {
   changeDiff,
   itemHref,
   rowNumber,
+  setEntries,
   skippedLine,
   unchangedLine,
+  unchangedRunLine,
   type CardChange,
   type CardChangeView,
   type CardChangesView,
@@ -40,7 +42,11 @@ import {
   PagerToggle,
 } from "./ProposalParts";
 import { ChangesBarContext } from "./useChangesBar";
-import { useCardChangesRow, useItemCardIds, useTopicIdOfPrimer } from "./useCardChanges";
+import {
+  useCardChangesRow,
+  useItemCards,
+  useTopicIdOfPrimer,
+} from "./useCardChanges";
 import { useCardSetMode } from "./useCardSets";
 
 type CardChangesProposalProps = {
@@ -84,8 +90,10 @@ export function CardChangesProposal({
   // The stored row wins once the phone has it: it carries what Apply, Undo or Discard did.
   const proposal = useCardChangesRow(streamed.id) ?? streamed;
   const block = cardChangesBlock(proposal, replacedLive);
-  const topicId = useTopicIdOfPrimer(proposal.itemKind === "topic_primer" ? proposal.itemId : null);
-  const itemCardIds = useItemCardIds(proposal.itemKind, proposal.itemId, topicId);
+  const topicId = useTopicIdOfPrimer(
+    proposal.itemKind === "topic_primer" ? proposal.itemId : null,
+  );
+  const itemCards = useItemCards(proposal.itemKind, proposal.itemId, topicId);
   const [page, setPage] = useState(0);
   const [mode, setMode] = useCardSetMode();
   const [shown, setShown] = useState(false);
@@ -96,7 +104,13 @@ export function CardChangesProposal({
 
   const href = itemHref(proposal.itemKind, proposal.itemId, topicId);
   const openItem = href ? () => router.push(href) : null;
-  const header = <HeaderLine testID="card-changes-item" text={`▤ Cards · ${proposal.title}`} onPress={openItem} />;
+  const header = (
+    <HeaderLine
+      testID="card-changes-item"
+      text={`▤ Cards · ${proposal.title}`}
+      onPress={openItem}
+    />
+  );
 
   if (block.kind === "collapsed" && !shown) {
     return (
@@ -105,31 +119,66 @@ export function CardChangesProposal({
         statusTestID="card-changes-status"
         left={block.left}
         right={block.right}
-        action={{ testID: "card-changes-show", label: "Show", onPress: () => setShown(true) }}
+        action={{
+          testID: "card-changes-show",
+          label: "Show",
+          onPress: () => setShown(true),
+        }}
       />
     );
   }
 
   if (block.kind === "collapsed") {
     return (
-      <Card testID={`card-changes-${id}`} style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}>
+      <Card
+        testID={`card-changes-${id}`}
+        style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}
+      >
         {header}
-        <View testID="card-changes-read-only" style={{ gap: theme.spacing.md, opacity: READ_ONLY_OPACITY }}>
+        <View
+          testID="card-changes-read-only"
+          style={{ gap: theme.spacing.md, opacity: READ_ONLY_OPACITY }}
+        >
           {proposal.changes.map((row, index) => (
             <View key={index} style={{ gap: theme.spacing.xs }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-                <Text variant="monoLabel" tone="ink3">{`${rowNumber(row, index)}`}</Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: theme.spacing.sm,
+                }}
+              >
+                <Text
+                  variant="monoLabel"
+                  tone="ink3"
+                >{`${rowNumber(row, index)}`}</Text>
                 <Badge change={row.change} index={index} />
               </View>
               <CardText row={row} />
             </View>
           ))}
         </View>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: theme.spacing.md }}>
-          <Text testID="card-changes-status" variant="secondary" tone="ink3" style={{ flexShrink: 1 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: theme.spacing.md,
+          }}
+        >
+          <Text
+            testID="card-changes-status"
+            variant="secondary"
+            tone="ink3"
+            style={{ flexShrink: 1 }}
+          >
             {block.readOnly}
           </Text>
-          <InlineAction testID="card-changes-hide" label="Hide" onPress={() => setShown(false)} />
+          <InlineAction
+            testID="card-changes-hide"
+            label="Hide"
+            onPress={() => setShown(false)}
+          />
         </View>
       </Card>
     );
@@ -138,14 +187,30 @@ export function CardChangesProposal({
   if (block.kind === "applied" || block.kind === "undone") {
     const applied = block.kind === "applied";
     return (
-      <Card testID={`card-changes-${id}`} style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}>
+      <Card
+        testID={`card-changes-${id}`}
+        style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}
+      >
         {header}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.spacing.md,
+          }}
+        >
           <Text
             testID="card-changes-status"
             variant="secondary"
             tone={applied ? undefined : "ink3"}
-            style={applied ? { color: theme.signals.gotIt, fontFamily: fontFamily.semibold } : undefined}
+            style={
+              applied
+                ? {
+                    color: theme.signals.gotIt,
+                    fontFamily: fontFamily.semibold,
+                  }
+                : undefined
+            }
           >
             {applied ? block.line : "Undone"}
           </Text>
@@ -154,10 +219,21 @@ export function CardChangesProposal({
               testID="card-changes-undo"
               label="Undo"
               disabled={busy}
-              onPress={() => act((key) => undoCardChanges({ proposalId: id, sessionKey: key }), UNDO_CONFLICT)}
+              onPress={() =>
+                act(
+                  (key) => undoCardChanges({ proposalId: id, sessionKey: key }),
+                  UNDO_CONFLICT,
+                )
+              }
             />
           ) : null}
-          {applied && openItem ? <InlineAction testID="card-changes-open" label="Open" onPress={openItem} /> : null}
+          {applied && openItem ? (
+            <InlineAction
+              testID="card-changes-open"
+              label="Open"
+              onPress={openItem}
+            />
+          ) : null}
         </View>
       </Card>
     );
@@ -165,7 +241,14 @@ export function CardChangesProposal({
 
   const total = proposal.changes.length;
   const keptCount = keptIndices(kept).length;
-  const unchanged = unchangedLine(proposal.changes, itemCardIds);
+  // One at a time shows only the changes, so a line names the rest; See all shows them in place, dimmed.
+  const unchanged =
+    mode === "pager"
+      ? unchangedLine(
+          proposal.changes,
+          itemCards.map((card) => card.id),
+        )
+      : null;
   const toggle = (index: number) => {
     haptic("selection");
     onToggle(index);
@@ -183,13 +266,44 @@ export function CardChangesProposal({
       </Text>
       {mode === "pager" && total > 0 ? (
         // Keyed by page, so an open See change closes on the next row.
-        <ChangeFace key={page} row={proposal.changes[page]} index={page} kept={kept[page]} onToggle={() => toggle(page)} />
+        <ChangeFace
+          key={page}
+          row={proposal.changes[page]}
+          index={page}
+          kept={kept[page]}
+          onToggle={() => toggle(page)}
+        />
       ) : null}
       {mode === "list" ? (
         <View testID="card-changes-list" style={{ gap: theme.spacing.md }}>
-          {proposal.changes.map((row, index) => (
-            <ChangeListRow key={index} row={row} index={index} kept={kept[index]} onToggle={() => toggle(index)} />
-          ))}
+          {setEntries(proposal.changes, itemCards).map((entry) => {
+            if (entry.kind === "unchanged") {
+              return (
+                <UnchangedRow
+                  key={`card-${entry.number}`}
+                  text={`${entry.number}  ${entry.question}`}
+                />
+              );
+            }
+            if (entry.kind === "unchanged-run") {
+              return (
+                <UnchangedRow
+                  key={`run-${entry.from}`}
+                  text={unchangedRunLine(entry.from, entry.to)}
+                />
+              );
+            }
+            const row = proposal.changes[entry.index];
+            return (
+              <ChangeListRow
+                key={entry.index}
+                row={row}
+                index={entry.index}
+                kept={kept[entry.index]}
+                onToggle={() => toggle(entry.index)}
+              />
+            );
+          })}
         </View>
       ) : null}
       {unchanged ? (
@@ -197,8 +311,21 @@ export function CardChangesProposal({
           {unchanged}
         </Text>
       ) : null}
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <PagerToggle idPrefix="card-changes" mode={mode} page={page} total={total} onPage={setPage} onMode={setMode} />
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <PagerToggle
+          idPrefix="card-changes"
+          mode={mode}
+          page={page}
+          total={total}
+          onPage={setPage}
+          onMode={setMode}
+        />
         <DecideButtons
           online={online}
           idPrefix="card-changes"
@@ -207,22 +334,48 @@ export function CardChangesProposal({
           actionDisabled={keptCount === 0}
           disabled={!ready || busy}
           onAction={() =>
-            act((key) => applyCardChanges({ proposalId: id, kept: keptIndices(kept), sessionKey: key }), null)
+            act(
+              (key) =>
+                applyCardChanges({
+                  proposalId: id,
+                  kept: keptIndices(kept),
+                  sessionKey: key,
+                }),
+              null,
+            )
           }
-          onDiscard={() => act((key) => discardCardChanges({ proposalId: id, sessionKey: key }), null)}
+          onDiscard={() =>
+            act(
+              (key) => discardCardChanges({ proposalId: id, sessionKey: key }),
+              null,
+            )
+          }
         />
       </View>
     </Card>
   );
 }
 
-type RowProps = { row: CardChangeView; index: number; kept: boolean; onToggle: () => void };
+type RowProps = {
+  row: CardChangeView;
+  index: number;
+  kept: boolean;
+  onToggle: () => void;
+};
 
 /** One row of the pager: its badge and Skip, then the card as it will be (or as it is now, for a removal). */
 function ChangeFace({ row, index, kept, onToggle }: RowProps) {
   const theme = useTheme();
   const number = rowNumber(row, index);
-  if (!kept) return <SkippedRow change={row.change} index={index} number={number} onUndo={onToggle} />;
+  if (!kept)
+    return (
+      <SkippedRow
+        change={row.change}
+        index={index}
+        number={number}
+        onUndo={onToggle}
+      />
+    );
   return (
     <View
       testID="card-changes-row"
@@ -234,7 +387,13 @@ function ChangeFace({ row, index, kept, onToggle }: RowProps) {
         gap: theme.spacing.sm,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.spacing.sm,
+        }}
+      >
         <Text variant="monoLabel" tone="ink3">{`Card ${number}`}</Text>
         <Badge change={row.change} index={index} />
         <View style={{ flex: 1 }} />
@@ -249,10 +408,24 @@ function ChangeFace({ row, index, kept, onToggle }: RowProps) {
 function ChangeListRow({ row, index, kept, onToggle }: RowProps) {
   const theme = useTheme();
   const number = rowNumber(row, index);
-  if (!kept) return <SkippedRow change={row.change} index={index} number={number} onUndo={onToggle} />;
+  if (!kept)
+    return (
+      <SkippedRow
+        change={row.change}
+        index={index}
+        number={number}
+        onUndo={onToggle}
+      />
+    );
   return (
     <View testID="card-changes-row" style={{ gap: theme.spacing.xs }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: theme.spacing.sm,
+        }}
+      >
         <Text variant="monoLabel" tone="ink3">{`${number}`}</Text>
         <Badge change={row.change} index={index} />
         <View style={{ flex: 1 }} />
@@ -263,7 +436,43 @@ function ChangeListRow({ row, index, kept, onToggle }: RowProps) {
   );
 }
 
-function SkipLink({ index, number, onPress }: { index: number; number: number; onPress: () => void }) {
+/** An untouched card of See all, dimmed to one line ("2  Why is solar…  UNCHANGED"), or a fold of several. */
+function UnchangedRow({ text }: { text: string }) {
+  const theme = useTheme();
+  return (
+    <View
+      testID="card-changes-unchanged-row"
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.sm,
+        opacity: UNCHANGED_OPACITY,
+      }}
+    >
+      <Text
+        variant="secondary"
+        tone="ink3"
+        numberOfLines={1}
+        style={{ flex: 1 }}
+      >
+        {text}
+      </Text>
+      <Text variant="monoLabel" tone="ink3">
+        UNCHANGED
+      </Text>
+    </View>
+  );
+}
+
+function SkipLink({
+  index,
+  number,
+  onPress,
+}: {
+  index: number;
+  number: number;
+  onPress: () => void;
+}) {
   return (
     <InlineAction
       testID={`card-changes-skip-${index}`}
@@ -317,7 +526,11 @@ function SkippedRow({
 function Badge({ change, index }: { change: CardChange; index: number }) {
   const color = useChangeColor(change);
   return (
-    <Text testID={`card-changes-badge-${index}`} variant="monoLabel" style={{ color }}>
+    <Text
+      testID={`card-changes-badge-${index}`}
+      variant="monoLabel"
+      style={{ color }}
+    >
       {CHANGE_BADGES[change]}
     </Text>
   );
@@ -332,23 +545,44 @@ function CardText({ row }: { row: CardChangeView }) {
   const removedColor = useChangeColor("removed");
   const [diffOpen, setDiffOpen] = useState(false);
   const removed = row.change === "removed";
-  const struck = removed ? { textDecorationLine: "line-through" as const, color: removedColor } : undefined;
+  const struck = removed
+    ? { textDecorationLine: "line-through" as const, color: removedColor }
+    : undefined;
 
   return (
     <View style={{ gap: theme.spacing.sm }}>
-      <Text style={[{ fontFamily: fontFamily.semibold }, struck]}>{row.question}</Text>
+      <Text style={[{ fontFamily: fontFamily.semibold }, struck]}>
+        {row.question}
+      </Text>
       <DashedRule />
       <Text variant="secondary" tone="ink2" style={struck}>
         {row.answer}
       </Text>
       <DetailBullets lines={row.detail} tone="ink3" style={struck} />
       {row.change === "edited" ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+          }}
+        >
           <Text variant="secondary" tone="ink3">
             {"Keeps its review history · "}
           </Text>
-          <Tappable testID="card-changes-see-change" hitSlop={8} onPress={() => setDiffOpen((open) => !open)}>
-            <Text variant="secondary" tone="ink2" style={{ textDecorationLine: "underline", fontFamily: fontFamily.semibold }}>
+          <Tappable
+            testID="card-changes-see-change"
+            hitSlop={8}
+            onPress={() => setDiffOpen((open) => !open)}
+          >
+            <Text
+              variant="secondary"
+              tone="ink2"
+              style={{
+                textDecorationLine: "underline",
+                fontFamily: fontFamily.semibold,
+              }}
+            >
               {diffOpen ? "Hide change" : "See change"}
             </Text>
           </Tappable>
@@ -371,6 +605,9 @@ function useChangeColor(change: CardChange): string {
   return change === "removed" ? theme.signals.missed : theme.signals.partly;
 }
 
+// How faded an untouched card is in an open proposal's See all.
+const UNCHANGED_OPACITY = 0.55;
+
 // How faded a replaced, discarded or changed-since proposal's rows are once Show opens them.
 const READ_ONLY_OPACITY = 0.6;
 
@@ -381,12 +618,21 @@ const READ_ONLY_OPACITY = 0.6;
 export function useCardChangesActions(
   onToast: (message: string) => void,
   onApplied?: () => void,
-): { busy: boolean; act: (send: (sessionKey: string) => Promise<{ status: string }>, conflict: string | null) => void } {
+): {
+  busy: boolean;
+  act: (
+    send: (sessionKey: string) => Promise<{ status: string }>,
+    conflict: string | null,
+  ) => void;
+} {
   const navigation = useNavigation();
   const { sessionKey } = useSession();
   const [busy, setBusy] = useState(false);
 
-  function act(send: (sessionKey: string) => Promise<{ status: string }>, conflict: string | null): void {
+  function act(
+    send: (sessionKey: string) => Promise<{ status: string }>,
+    conflict: string | null,
+  ): void {
     if (!sessionKey || busy) return;
     setBusy(true);
     send(sessionKey)

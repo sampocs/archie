@@ -1,4 +1,9 @@
-import { API_URL, ClientError, NetworkError, UnauthorizedError } from "@/api/client";
+import {
+  API_URL,
+  ClientError,
+  NetworkError,
+  UnauthorizedError,
+} from "@/api/client";
 
 import type { AboutKind, AskEvent } from "./types";
 
@@ -15,7 +20,18 @@ export type AskBody = {
   card_pick: { shown: string[]; picked: string[] } | null;
 };
 
-const EVENT_TYPES = new Set(["delta", "block", "searching", "done", "error", "editing", "edit", "drafting_cards", "cards", "card_changes"]);
+const EVENT_TYPES = new Set([
+  "delta",
+  "block",
+  "searching",
+  "done",
+  "error",
+  "editing",
+  "edit",
+  "drafting_cards",
+  "cards",
+  "card_changes",
+]);
 
 /** The body of an answer that was opened (the server answered 200) broke before it ended. */
 export class StreamCutError extends Error {}
@@ -44,7 +60,10 @@ function parseFrame(frame: string): AskEvent | null {
   }
   if (!EVENT_TYPES.has(name)) return null;
   try {
-    return { type: name, ...(JSON.parse(data.join("\n")) as object) } as AskEvent;
+    return {
+      type: name,
+      ...(JSON.parse(data.join("\n")) as object),
+    } as AskEvent;
   } catch {
     return null;
   }
@@ -65,21 +84,25 @@ export async function streamAnswer(input: {
 }): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/ask/conversations/${input.conversationId}/messages`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-        Authorization: `Bearer ${input.sessionKey}`,
+    response = await fetch(
+      `${API_URL}/ask/conversations/${input.conversationId}/messages`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+          Authorization: `Bearer ${input.sessionKey}`,
+        },
+        body: JSON.stringify(input.body),
+        signal: input.signal,
       },
-      body: JSON.stringify(input.body),
-      signal: input.signal,
-    });
+    );
   } catch (error) {
     throw new NetworkError(String(error));
   }
   if (response.status === 401) throw new UnauthorizedError("401 from ask");
-  if (response.status >= 500) throw new NetworkError(`${response.status} from ask`);
+  if (response.status >= 500)
+    throw new NetworkError(`${response.status} from ask`);
   if (!response.ok) throw new ClientError(`${response.status} from ask`);
 
   const reader = response.body?.getReader();
@@ -90,7 +113,9 @@ export async function streamAnswer(input: {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      parser.push(decoder.decode(value, { stream: true })).forEach(input.onEvent);
+      parser
+        .push(decoder.decode(value, { stream: true }))
+        .forEach(input.onEvent);
     }
   } catch (error) {
     throw new StreamCutError(String(error));

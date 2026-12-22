@@ -15,11 +15,18 @@ import { STRUCK, Tick } from "./ProposalParts";
  * Above a question asked from review's card sheet, in Archie's place: the cards the sheet showed, ticked as they were
  * sent, so the chat keeps them in view. A card since removed is struck; one this phone no longer has is left out.
  */
-export function CardPickBlock({ pick, index }: { pick: CardPick; index: number }) {
+export function CardPickBlock({
+  pick,
+  index,
+}: {
+  pick: CardPick;
+  index: number;
+}) {
   const theme = useTheme();
-  const { data } = useLiveQuery(db.select().from(schema.cards).where(inArray(schema.cards.id, pick.shown)), [
-    pick.shown.join(","),
-  ]);
+  const { data } = useLiveQuery(
+    db.select().from(schema.cards).where(inArray(schema.cards.id, pick.shown)),
+    [pick.shown.join(",")],
+  );
   const byId = new Map(data.map((card) => [card.id, card]));
   const cards = pick.shown.flatMap((id) => byId.get(id) ?? []);
 
@@ -43,11 +50,18 @@ export function CardPickBlock({ pick, index }: { pick: CardPick; index: number }
                 opacity: picked ? 1 : STRUCK,
               }}
             >
-              <Tick testID={`chat-pick-${index}-tick-${row}`} label={card.question} kept={picked} />
+              <Tick
+                testID={`chat-pick-${index}-tick-${row}`}
+                label={card.question}
+                kept={picked}
+              />
               <Text
                 testID={`chat-pick-${index}-row-${row}`}
                 numberOfLines={2}
-                style={{ flex: 1, textDecorationLine: gone ? "line-through" : "none" }}
+                style={{
+                  flex: 1,
+                  textDecorationLine: gone ? "line-through" : "none",
+                }}
               >
                 {card.question}
               </Text>

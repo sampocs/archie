@@ -25,7 +25,10 @@ export function getAskAvailable(sessionKey: string | null): boolean | null {
  * Fetches `/me` when this key is still unknown and no fetch for it is running, so callers can invoke it on every
  * mount and every return to online. A failure leaves the key unknown for the next call to retry.
  */
-export async function loadAskAvailable(sessionKey: string, fetchWhitelisted: () => Promise<boolean>): Promise<void> {
+export async function loadAskAvailable(
+  sessionKey: string,
+  fetchWhitelisted: () => Promise<boolean>,
+): Promise<void> {
   if (answers.has(sessionKey) || inFlight.has(sessionKey)) return;
 
   inFlight.add(sessionKey);

@@ -2,7 +2,12 @@ import { useEffect, useRef } from "react";
 import { View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
-import { chatFromSnapshot, claudeSharePageUrl, claudeSnapshotPath, type ImportedChat } from "./claudeShare";
+import {
+  chatFromSnapshot,
+  claudeSharePageUrl,
+  claudeSnapshotPath,
+  type ImportedChat,
+} from "./claudeShare";
 
 export type ReadFailure = "unshared" | "unreadable" | "unreachable";
 
@@ -28,7 +33,10 @@ export function ClaudeChatReader({ shareId, onChat, onFailure }: Props) {
   const settled = useRef(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => settle(() => onFailure("unreachable")), READ_TIMEOUT_MS);
+    const timer = setTimeout(
+      () => settle(() => onFailure("unreachable")),
+      READ_TIMEOUT_MS,
+    );
     return () => clearTimeout(timer);
     // The reader lives for one share id; a new id mounts a new reader.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,13 +59,17 @@ export function ClaudeChatReader({ shareId, onChat, onFailure }: Props) {
       settle(() => onFailure("unshared"));
       return;
     }
-    const chat = reply.status === 200 ? chatFromSnapshot(parseJson(reply.body)) : null;
+    const chat =
+      reply.status === 200 ? chatFromSnapshot(parseJson(reply.body)) : null;
     settle(() => (chat ? onChat(chat) : onFailure("unreadable")));
   }
 
   return (
     // Out of the layout flow, so the screen's gaps don't count it and nothing moves when it goes.
-    <View style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }} pointerEvents="none">
+    <View
+      style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }}
+      pointerEvents="none"
+    >
       <WebView
         source={{ uri: claudeSharePageUrl(shareId) }}
         injectedJavaScript={readScript(shareId)}
@@ -94,7 +106,9 @@ function parseReply(data: string): Reply | null {
   const value = parseJson(data);
   if (typeof value !== "object" || value === null) return null;
   const { status, body } = value as Partial<Reply>;
-  return typeof status === "number" && typeof body === "string" ? { status, body } : null;
+  return typeof status === "number" && typeof body === "string"
+    ? { status, body }
+    : null;
 }
 
 function parseJson(text: string): unknown {

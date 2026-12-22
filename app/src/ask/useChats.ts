@@ -7,7 +7,10 @@ import * as schema from "@/db/schema";
 
 import type { ConversationRow, MessageRow } from "./types";
 
-export type ChatListItem = { conversation: ConversationRow; lastAnswer: MessageRow | null };
+export type ChatListItem = {
+  conversation: ConversationRow;
+  lastAnswer: MessageRow | null;
+};
 
 /** Live chats, newest activity first, each with its latest answer. */
 export function useChats(): ChatListItem[] {
@@ -27,8 +30,13 @@ export function useChats(): ChatListItem[] {
   );
 
   return useMemo(() => {
-    const latest = new Map(answers.map((answer) => [answer.conversationId, answer]));
-    return conversations.map((conversation) => ({ conversation, lastAnswer: latest.get(conversation.id) ?? null }));
+    const latest = new Map(
+      answers.map((answer) => [answer.conversationId, answer]),
+    );
+    return conversations.map((conversation) => ({
+      conversation,
+      lastAnswer: latest.get(conversation.id) ?? null,
+    }));
   }, [conversations, answers]);
 }
 
@@ -42,7 +50,10 @@ export function useChat(conversationId: string): {
   conversationLoaded: boolean;
 } {
   const { data: conversations, updatedAt: conversationRead } = useLiveQuery(
-    db.select().from(schema.conversations).where(eq(schema.conversations.id, conversationId)),
+    db
+      .select()
+      .from(schema.conversations)
+      .where(eq(schema.conversations.id, conversationId)),
     [conversationId],
   );
   const { data: messages, updatedAt: messagesRead } = useLiveQuery(

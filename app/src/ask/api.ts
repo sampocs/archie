@@ -1,7 +1,10 @@
 import { apiFetch } from "@/api/client";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
-import type { PulledCardChangeProposal, PulledCardSetProposal } from "@/sync/engine";
+import type {
+  PulledCardChangeProposal,
+  PulledCardSetProposal,
+} from "@/sync/engine";
 
 import { cardChangesValues } from "./cardChanges";
 import { cardSetValues } from "./cardSets";
@@ -27,9 +30,15 @@ export async function saveCardSet(input: {
 }
 
 /** Discards a proposed card set; stored at once, as for Save. */
-export async function discardCardSet(input: { proposalId: string; sessionKey: string }): Promise<PulledCardSetProposal> {
+export async function discardCardSet(input: {
+  proposalId: string;
+  sessionKey: string;
+}): Promise<PulledCardSetProposal> {
   return storeAnswer(
-    await apiFetch(`/ask/card-sets/${input.proposalId}/discard`, { method: "POST", sessionKey: input.sessionKey }),
+    await apiFetch(`/ask/card-sets/${input.proposalId}/discard`, {
+      method: "POST",
+      sessionKey: input.sessionKey,
+    }),
   );
 }
 
@@ -62,9 +71,15 @@ export async function applyCardChanges(input: {
 }
 
 /** Undoes an applied card-changes proposal, all or nothing (a 409 when a card changed since); stored at once. */
-export async function undoCardChanges(input: { proposalId: string; sessionKey: string }): Promise<PulledCardChangeProposal> {
+export async function undoCardChanges(input: {
+  proposalId: string;
+  sessionKey: string;
+}): Promise<PulledCardChangeProposal> {
   return storeCardChanges(
-    await apiFetch(`/ask/card-changes/${input.proposalId}/undo`, { method: "POST", sessionKey: input.sessionKey }),
+    await apiFetch(`/ask/card-changes/${input.proposalId}/undo`, {
+      method: "POST",
+      sessionKey: input.sessionKey,
+    }),
   );
 }
 
@@ -74,7 +89,10 @@ export async function discardCardChanges(input: {
   sessionKey: string;
 }): Promise<PulledCardChangeProposal> {
   return storeCardChanges(
-    await apiFetch(`/ask/card-changes/${input.proposalId}/discard`, { method: "POST", sessionKey: input.sessionKey }),
+    await apiFetch(`/ask/card-changes/${input.proposalId}/discard`, {
+      method: "POST",
+      sessionKey: input.sessionKey,
+    }),
   );
 }
 
@@ -100,6 +118,10 @@ export async function importClaudeChat(input: {
   await apiFetch("/ask/imports", {
     method: "POST",
     sessionKey: input.sessionKey,
-    body: { conversation_id: input.conversationId, title: input.chat.title, messages: input.chat.messages },
+    body: {
+      conversation_id: input.conversationId,
+      title: input.chat.title,
+      messages: input.chat.messages,
+    },
   });
 }

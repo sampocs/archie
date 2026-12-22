@@ -7,7 +7,10 @@ export type CardPick = { shown: string[]; picked: string[] };
 const CARD_PICK_KEY = "card_pick";
 
 /** What the sheet sends: the shown ids with the ticked ones, or null when nothing is ticked. */
-export function cardPickOf(shownIds: string[], ticked: boolean[]): CardPick | null {
+export function cardPickOf(
+  shownIds: string[],
+  ticked: boolean[],
+): CardPick | null {
   const picked = shownIds.filter((_, index) => ticked[index]);
   return picked.length === 0 ? null : { shown: shownIds, picked };
 }
@@ -27,7 +30,9 @@ export function segmentValue(segments: string | null, key: string): unknown {
     return null;
   }
   if (!Array.isArray(parsed)) return null;
-  const segment: unknown = parsed.find((entry) => typeof entry === "object" && entry !== null && key in entry);
+  const segment: unknown = parsed.find(
+    (entry) => typeof entry === "object" && entry !== null && key in entry,
+  );
   return segment ? (segment as Record<string, unknown>)[key] : null;
 }
 

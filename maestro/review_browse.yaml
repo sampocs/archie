@@ -152,8 +152,12 @@ appId: com.sampocs.archie
 - tapOn:
     id: "done-go-over"
 - assertVisible: "1 of 1"
+# With the keyboard up, the first press of the submit button goes through rather than only closing the keyboard.
+- tapOn:
+    id: "review-answer-input"
 - tapOn:
     id: "review-submit"
+    retryTapIfNoChange: false
 - tapOn:
     id: "self-grade-got_it"
 - tapOn:

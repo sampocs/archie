@@ -1,5 +1,16 @@
-import { createContext, useCallback, useRef, useState, type ComponentRef } from "react";
-import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, View } from "react-native";
+import {
+  createContext,
+  useCallback,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import type {
+  LayoutChangeEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  View,
+} from "react-native";
 import type { ScrollView } from "react-native-gesture-handler";
 
 type ViewNode = ComponentRef<typeof View>;
@@ -14,7 +25,9 @@ const SCROLL_MARGIN = 16;
  * Lets the open card-changes proposal hand its outer view to the page, so the page can tell when it is scrolled out of
  * view and scroll back to it. Null outside a page that tracks it.
  */
-export const ChangesBarContext = createContext<((view: ViewNode | null) => void) | null>(null);
+export const ChangesBarContext = createContext<
+  ((view: ViewNode | null) => void) | null
+>(null);
 
 /** What a chat page wires up for the waiting-changes bar: from `useChangesBar`. */
 export type ChangesBar = {
@@ -62,7 +75,10 @@ export function useChangesBar(): ChangesBar {
       (_x: number, y: number, _width: number, height: number) => {
         const top = rootTop.current + y;
         proposalTop.current = top;
-        const viewport = { top: scrollY.current, bottom: scrollY.current + viewportHeight.current };
+        const viewport = {
+          top: scrollY.current,
+          bottom: scrollY.current + viewportHeight.current,
+        };
         setOffScreen(!onScreen({ top, bottom: top + height }, viewport));
       },
       () => setOffScreen(false),
@@ -103,11 +119,19 @@ export function useChangesBar(): ChangesBar {
 
   const scrollToProposal = useCallback(() => {
     if (proposalTop.current === null) return;
-    scrollRef.current?.scrollTo({ y: Math.max(0, proposalTop.current - SCROLL_MARGIN), animated: true });
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, proposalTop.current - SCROLL_MARGIN),
+      animated: true,
+    });
   }, []);
 
   return {
-    screen: { scrollRef, onScroll, onScrollLayout, onContentSizeChange: measure },
+    screen: {
+      scrollRef,
+      onScroll,
+      onScrollLayout,
+      onContentSizeChange: measure,
+    },
     rootRef,
     onRootLayout,
     register,

@@ -206,21 +206,29 @@ def proposal_note(proposal: models.EditProposal) -> str:
 
 
 def card_changes_note(proposal: models.CardChangeProposal) -> str:
-    """A `[card changes proposed: …]` line with its item and what the owner did with it, then its numbered rows (an
-    edited or new card with its answer and detail lines, a removed card by its question), so the model can re-propose
-    it with one change ("change the second one")."""
+    """A `[card changes proposed: …]` line with its item and what the owner did with it, then its rows by card number
+    as the owner sees them (an edited or new card with its answer and detail lines, a removed card by its question), so
+    the model can re-propose it with one change ("change card 3")."""
     status = models.CardChangesStatus(proposal.status)
+    numbers = [_card_number(index, row) for index, row in enumerate(proposal.changes)]
     # Apply records the kept rows; when the owner unticked some, the model must know which ones happened.
     kept = proposal.kept or []
-    kept_rows = _spoken_list([str(index + 1) for index in kept]) if kept else ""
-    partly = f" (rows {kept_rows} only)" if 0 < len(kept) < len(proposal.changes) else ""
+    kept_cards = _spoken_list([str(number) for number in sorted(numbers[index] for index in kept)]) if kept else ""
+    partly = f" (cards {kept_cards} only)" if 0 < len(kept) < len(proposal.changes) else ""
     note = f"{_CARD_CHANGES_STATUS_NOTES[status]}{partly}"
     header = f"[card changes proposed: {proposal.description} — {proposal.item_kind} {proposal.item_id} — {note}]"
-    return "\n".join([header, *(_card_change_line(number, row) for number, row in enumerate(proposal.changes, 1))])
+    rows = [_card_change_line(number, row) for number, row in zip(numbers, proposal.changes, strict=True)]
+    return "\n".join([header, *rows])
+
+
+def _card_number(index: int, row: dict[str, Any]) -> int:
+    """The row's card number; a row stored before cards were numbered falls back to its place in the proposal."""
+    number = row.get(card_change_tools.NUMBER_KEY)
+    return number if isinstance(number, int) else index + 1
 
 
 def _card_change_line(number: int, row: dict[str, Any]) -> str:
-    """One numbered row of a card-changes note."""
+    """One row of a card-changes note, headed by its card number."""
     change = models.CardChange(row[card_change_tools.CHANGE_KEY])
     question = row[card_change_tools.QUESTION_KEY]
     if change == models.CardChange.REMOVED:
@@ -499,8 +507,12 @@ def _source_cards_lines(db: orm.Session, *, source_id: uuid.UUID) -> list[str]:
     ).all()
     if not cards:
         return []
-    lines = ["Its review cards (change several at once with propose_card_changes on this source):"]
-    lines += [f"- (card id {card.id}) {card.question} → {card.answer}" for card in cards]
+    # Numbered as the owner's Edit cards list shows them, so "card 3" means the same card to both.
+    lines = [
+        "Its review cards, numbered as the owner sees them (change several at once with propose_card_changes on "
+        "this source):"
+    ]
+    lines += [f"{number}. (card id {card.id}) {card.question} → {card.answer}" for number, card in enumerate(cards, 1)]
     return lines
 
 

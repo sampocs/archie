@@ -650,7 +650,7 @@ def test_an_items_about_text_lists_its_live_cards_with_their_ids(live_stack: Liv
     engine.dispose()
 
     assert text is not None
-    assert f"- (card id {live_id}) What do reserves sit in? → Accounts at the Fed." in text
+    assert f"1. (card id {live_id}) What do reserves sit in? → Accounts at the Fed." in text
     assert "A dropped question?" not in text
 
 

@@ -21,18 +21,30 @@ appId: com.sampocs.archie
       id: "card-page"
     timeout: 10000
 # The card's page continues its chat, which ends in the card-changes block: the item's line, then one row at a time.
+# The block arrives with a sync, and the shared CI runner scrolls slowly, so scroll to the block before scrolling to its
+# Apply, and give the scroll longer than a local run needs.
+- scrollUntilVisible:
+    element:
+      id: "card-changes-[0-9a-f]{8}-.*"
+    direction: DOWN
+    visibilityPercentage: 10
+    timeout: 30000
 - scrollUntilVisible:
     element:
       id: "card-changes-apply"
     direction: DOWN
     centerElement: true
-    timeout: 15000
+    timeout: 30000
 - assertVisible: ".*Cards · JWT vs session tokens.*"
 - assertVisible: "1 / 2"
 - assertVisible: "EDITED"
 - assertVisible: "Why can't a JWT be revoked early?"
 - assertVisible: ".*Keeps its review history.*"
 - assertVisible: "Apply 2"
+# Each row carries its card's own number in the item's list (the edited card, then the new card after the last one),
+# and a line names the item's other two cards, which stay as they are.
+- assertVisible: "Card [123]"
+- assertVisible: "Cards [123] and [123] stay as they are"
 # See change opens the edit's diff: the old question struck out, the new one added.
 - tapOn:
     id: "card-changes-see-change"
@@ -42,7 +54,7 @@ appId: com.sampocs.archie
 # Skip folds a row to what happens to its card instead and drops it from Apply's count; Undo brings it back.
 - tapOn:
     id: "card-changes-skip-0"
-- assertVisible: "Card 1 won't be changed"
+- assertVisible: "Card [123] won't be changed"
 - assertVisible: "Apply 1"
 - tapOn:
     id: "card-changes-unskip-0"
@@ -72,7 +84,8 @@ appId: com.sampocs.archie
     notVisible:
       id: "card-changes-bar"
     timeout: 5000
-# See all lists both rows, the new card with its badge. The open diff pushed the footer under the composer.
+# See all lists the item's whole set in order: both rows (the new card with its badge) and the two untouched cards,
+# dimmed. The open diff pushed the footer under the composer.
 - scrollUntilVisible:
     element:
       id: "card-changes-see-all"
@@ -84,6 +97,9 @@ appId: com.sampocs.archie
     id: "card-changes-list"
 - assertVisible: "NEW"
 - assertVisible: "What can cut a JWT's life short?"
+- assertVisible:
+    id: "card-changes-unchanged-row"
+    index: 1
 # Maestro counts the footer as visible even while the composer covers it, and can't centre it at the end of the chat,
 # so swipe to the end, where the proposal is last and its footer sits above the composer.
 - swipe:

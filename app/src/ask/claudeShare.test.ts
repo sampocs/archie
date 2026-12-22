@@ -1,14 +1,30 @@
-import { chatFromSnapshot, claudeShareId, MAX_IMPORTED_MESSAGE_LENGTH } from "./claudeShare";
+import {
+  chatFromSnapshot,
+  claudeShareId,
+  MAX_IMPORTED_MESSAGE_LENGTH,
+} from "./claudeShare";
 
 const ID = "a229d291-6800-4cb8-a0df-896a47602ca0";
 const text = (words: string) => ({ type: "text", text: words });
-const human = (...content: object[]) => ({ sender: "human", text: "", content });
-const assistant = (...content: object[]) => ({ sender: "assistant", text: "", content });
+const human = (...content: object[]) => ({
+  sender: "human",
+  text: "",
+  content,
+});
+const assistant = (...content: object[]) => ({
+  sender: "assistant",
+  text: "",
+  content,
+});
 
 describe("claudeShareId", () => {
   it("finds the id in a link, in shared text or with odd casing", () => {
     expect(claudeShareId(`https://claude.ai/share/${ID}`)).toBe(ID);
-    expect(claudeShareId(`Look at this: https://claude.ai/share/${ID.toUpperCase()}?utm=x`)).toBe(ID);
+    expect(
+      claudeShareId(
+        `Look at this: https://claude.ai/share/${ID.toUpperCase()}?utm=x`,
+      ),
+    ).toBe(ID);
     expect(claudeShareId(`https://www.claude.ai/share/${ID}`)).toBe(ID);
   });
 
@@ -45,7 +61,12 @@ describe("chatFromSnapshot", () => {
   });
 
   it("reads the flat text when a message has no text blocks", () => {
-    const snapshot = { chat_messages: [{ sender: "human", text: "Hi?" }, { sender: "assistant", text: "Hello." }] };
+    const snapshot = {
+      chat_messages: [
+        { sender: "human", text: "Hi?" },
+        { sender: "assistant", text: "Hello." },
+      ],
+    };
 
     expect(chatFromSnapshot(snapshot)?.messages).toEqual([
       { role: "user", text: "Hi?" },
@@ -73,16 +94,22 @@ describe("chatFromSnapshot", () => {
   });
 
   it("is null when nothing was answered or the body isn't a snapshot", () => {
-    expect(chatFromSnapshot({ chat_messages: [human(text("Hello?"))] })).toBeNull();
+    expect(
+      chatFromSnapshot({ chat_messages: [human(text("Hello?"))] }),
+    ).toBeNull();
     expect(chatFromSnapshot({ error: "not found" })).toBeNull();
     expect(chatFromSnapshot("<html>Just a moment...</html>")).toBeNull();
   });
 
   it("cuts a message past the server's limit without splitting an emoji", () => {
     const long = "a".repeat(MAX_IMPORTED_MESSAGE_LENGTH - 1) + "😀😀";
-    const chat = chatFromSnapshot({ chat_messages: [human(text("Q")), assistant(text(long))] });
+    const chat = chatFromSnapshot({
+      chat_messages: [human(text("Q")), assistant(text(long))],
+    });
 
-    expect(Array.from(chat?.messages[1].text ?? "")).toHaveLength(MAX_IMPORTED_MESSAGE_LENGTH);
+    expect(Array.from(chat?.messages[1].text ?? "")).toHaveLength(
+      MAX_IMPORTED_MESSAGE_LENGTH,
+    );
     expect(chat?.messages[1].text.endsWith("a😀")).toBe(true);
   });
 });

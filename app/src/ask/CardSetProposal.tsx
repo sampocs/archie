@@ -82,13 +82,24 @@ export function CardSetProposal({
   const [page, setPage] = useState(0);
   const [mode, setMode] = useCardSetMode();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const { busy, keptCount, save, discard } = useCardSetDecision(cardSet, kept, onToast);
+  const { busy, keptCount, save, discard } = useCardSetDecision(
+    cardSet,
+    kept,
+    onToast,
+  );
   const id = cardSet.id;
 
   // A set that is over without a save: "Earlier proposal · Replaced" or "Cheat sheet · … · Discarded" ("Cards · … ·
   // Discarded" for a note's set).
   if (block.kind === "collapsed") {
-    return <CollapsedLine testID={`card-set-${id}`} statusTestID="card-set-status" left={block.left} right={block.right} />;
+    return (
+      <CollapsedLine
+        testID={`card-set-${id}`}
+        statusTestID="card-set-status"
+        left={block.left}
+        right={block.right}
+      />
+    );
   }
 
   const sheet = (
@@ -100,16 +111,36 @@ export function CardSetProposal({
     />
   );
   const cheatSheetLine = hasCheatSheet(cardSet) ? (
-    <HeaderLine testID="card-set-cheat-sheet" text={`▤ Cheat sheet · ${cardSet.title}`} onPress={() => setSheetOpen(true)} />
+    <HeaderLine
+      testID="card-set-cheat-sheet"
+      text={`▤ Cheat sheet · ${cardSet.title}`}
+      onPress={() => setSheetOpen(true)}
+    />
   ) : null;
 
   if (block.kind === "saved") {
     const itemId = block.itemId;
     return (
-      <Card testID={`card-set-${id}`} style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}>
+      <Card
+        testID={`card-set-${id}`}
+        style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}
+      >
         {cheatSheetLine}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
-          <Text testID="card-set-status" variant="secondary" style={{ color: theme.signals.gotIt, fontFamily: fontFamily.semibold }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: theme.spacing.md,
+          }}
+        >
+          <Text
+            testID="card-set-status"
+            variant="secondary"
+            style={{
+              color: theme.signals.gotIt,
+              fontFamily: fontFamily.semibold,
+            }}
+          >
             {block.line}
           </Text>
           {itemId ? (
@@ -119,7 +150,10 @@ export function CardSetProposal({
               onPress={() =>
                 opensByGoingBack(fromNote, itemId)
                   ? router.back()
-                  : router.push({ pathname: "/source/[id]", params: { id: itemId } })
+                  : router.push({
+                      pathname: "/source/[id]",
+                      params: { id: itemId },
+                    })
               }
             />
           ) : null}
@@ -136,20 +170,47 @@ export function CardSetProposal({
   };
 
   return (
-    <Card testID={`card-set-${id}`} style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}>
+    <Card
+      testID={`card-set-${id}`}
+      style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}
+    >
       {cheatSheetLine}
       {mode === "pager" && total > 0 ? (
-        <CardFace card={cardSet.cards[page]} index={page} kept={kept[page]} onToggle={() => toggle(page)} />
+        <CardFace
+          card={cardSet.cards[page]}
+          index={page}
+          kept={kept[page]}
+          onToggle={() => toggle(page)}
+        />
       ) : null}
       {mode === "list" ? (
         <View testID="card-set-list" style={{ gap: theme.spacing.sm }}>
           {cardSet.cards.map((card, index) => (
-            <ListRow key={index} card={card} index={index} kept={kept[index]} onToggle={() => toggle(index)} />
+            <ListRow
+              key={index}
+              card={card}
+              index={index}
+              kept={kept[index]}
+              onToggle={() => toggle(index)}
+            />
           ))}
         </View>
       ) : null}
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <PagerToggle idPrefix="card-set" mode={mode} page={page} total={total} onPage={setPage} onMode={setMode} />
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <PagerToggle
+          idPrefix="card-set"
+          mode={mode}
+          page={page}
+          total={total}
+          onPage={setPage}
+          onMode={setMode}
+        />
         <DecideButtons
           online={online}
           idPrefix="card-set"
@@ -177,12 +238,18 @@ export function useCardSetDecision(
 ): { busy: boolean; keptCount: number; save: () => void; discard: () => void } {
   const router = useRouter();
   const navigation = useNavigation();
-  const { fromNote, aboutTitle } = useLocalSearchParams<{ fromNote?: string; aboutTitle?: string }>();
+  const { fromNote, aboutTitle } = useLocalSearchParams<{
+    fromNote?: string;
+    aboutTitle?: string;
+  }>();
   const { sessionKey } = useSession();
   const [busy, setBusy] = useState(false);
   const keptCount = keptIndices(kept).length;
 
-  function act(send: (sessionKey: string) => Promise<unknown>, done: (() => void) | null): void {
+  function act(
+    send: (sessionKey: string) => Promise<unknown>,
+    done: (() => void) | null,
+  ): void {
     if (!sessionKey || busy) return;
     setBusy(true);
     send(sessionKey)
@@ -209,8 +276,13 @@ export function useCardSetDecision(
   // together and the app-wide toast follows to the screen below. If the owner left the chat while it saved, nothing
   // is closed under them, but the toast still shows wherever they are.
   function afterSave(count: number): void {
-    if (!fromNote || hasCheatSheet(cardSet)) return onToast(savedToast(cardSet));
-    setPendingRefreshToast({ sourceId: fromNote, title: aboutTitle ?? "your note", cardCount: count });
+    if (!fromNote || hasCheatSheet(cardSet))
+      return onToast(savedToast(cardSet));
+    setPendingRefreshToast({
+      sourceId: fromNote,
+      title: aboutTitle ?? "your note",
+      cardCount: count,
+    });
     if (navigation.isFocused()) router.dismiss(2);
   }
 
@@ -219,15 +291,34 @@ export function useCardSetDecision(
     keptCount,
     save: () =>
       act(
-        (key) => saveCardSet({ proposalId: cardSet.id, kept: keptIndices(kept), sessionKey: key }),
+        (key) =>
+          saveCardSet({
+            proposalId: cardSet.id,
+            kept: keptIndices(kept),
+            sessionKey: key,
+          }),
         () => afterSave(keptCount),
       ),
-    discard: () => act((key) => discardCardSet({ proposalId: cardSet.id, sessionKey: key }), null),
+    discard: () =>
+      act(
+        (key) => discardCardSet({ proposalId: cardSet.id, sessionKey: key }),
+        null,
+      ),
   };
 }
 
 /** One card of the pager, tappable as a whole to flip Keep: CARD n with its tick, the question, then the answer under a dashed rule. */
-function CardFace({ card, index, kept, onToggle }: { card: ProposedCard; index: number; kept: boolean; onToggle: () => void }) {
+function CardFace({
+  card,
+  index,
+  kept,
+  onToggle,
+}: {
+  card: ProposedCard;
+  index: number;
+  kept: boolean;
+  onToggle: () => void;
+}) {
   const theme = useTheme();
   return (
     <Tappable
@@ -245,12 +336,27 @@ function CardFace({ card, index, kept, onToggle }: { card: ProposedCard; index: 
           gap: theme.spacing.sm,
         }}
       >
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
           <Text variant="monoLabel" tone="ink3">{`Card ${index + 1}`}</Text>
-          <KeepMark testID={`card-set-keep-${index}`} label={`Keep card ${index + 1}`} kept={kept} />
+          <KeepMark
+            testID={`card-set-keep-${index}`}
+            label={`Keep card ${index + 1}`}
+            kept={kept}
+          />
         </View>
         <View style={{ gap: theme.spacing.sm, opacity: kept ? 1 : STRUCK }}>
-          <Text style={{ fontFamily: fontFamily.semibold, textDecorationLine: kept ? "none" : "line-through" }}>
+          <Text
+            style={{
+              fontFamily: fontFamily.semibold,
+              textDecorationLine: kept ? "none" : "line-through",
+            }}
+          >
             {card.question}
           </Text>
           <DashedRule />
@@ -265,22 +371,46 @@ function CardFace({ card, index, kept, onToggle }: { card: ProposedCard; index: 
 }
 
 /** One numbered row of See all, tappable as a whole to flip Keep. */
-function ListRow({ card, index, kept, onToggle }: { card: ProposedCard; index: number; kept: boolean; onToggle: () => void }) {
+function ListRow({
+  card,
+  index,
+  kept,
+  onToggle,
+}: {
+  card: ProposedCard;
+  index: number;
+  kept: boolean;
+  onToggle: () => void;
+}) {
   const theme = useTheme();
   return (
     <Tappable
       // Not one accessible element: that would hide the card's text from VoiceOver. The tick carries the checkbox.
       accessible={false}
       onPress={onToggle}
-      style={{ flexDirection: "row", gap: theme.spacing.sm, alignItems: "flex-start" }}
+      style={{
+        flexDirection: "row",
+        gap: theme.spacing.sm,
+        alignItems: "flex-start",
+      }}
     >
       <View style={{ paddingTop: 2 }}>
-        <Tick testID={`card-set-keep-${index}`} label={`Keep card ${index + 1}`} kept={kept} />
+        <Tick
+          testID={`card-set-keep-${index}`}
+          label={`Keep card ${index + 1}`}
+          kept={kept}
+        />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="secondary" tone={kept ? "ink" : "ink3"}>
           <Text variant="monoLabel" tone="ink3">{`${index + 1}  `}</Text>
-          <Text style={{ fontFamily: fontFamily.semibold, textDecorationLine: kept ? "none" : "line-through" }} tone={kept ? "ink" : "ink3"}>
+          <Text
+            style={{
+              fontFamily: fontFamily.semibold,
+              textDecorationLine: kept ? "none" : "line-through",
+            }}
+            tone={kept ? "ink" : "ink3"}
+          >
             {card.question}
           </Text>
         </Text>

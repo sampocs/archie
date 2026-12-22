@@ -43,6 +43,9 @@ ANSWER_KEY = "answer"
 DETAIL_KEY = "detail"
 BEFORE_KEY = "before"
 BASE_VERSION_KEY = "base_version"
+# The card's number in the item's card list (oldest first, as Edit cards shows it and the model reads it); a new card
+# takes the next free number. Older rows have none.
+NUMBER_KEY = "number"
 
 PROPOSE_CARD_CHANGES_TOOL: dict[str, Any] = {
     "name": PROPOSE_CARD_CHANGES,
@@ -220,6 +223,7 @@ def proposal_of(db: sqlalchemy.orm.Session, *, user_id: int, tool_input: object)
         _checked_row(db, user_id=user_id, item=item, row=row, number=number)
         for number, row in enumerate(parsed.changes, start=1)
     ]
+    _number_rows(rows, card_ids=[card.id for card in item_cards(db, item=item)])
     return Proposal(
         id=uuid.uuid4(),
         item=item,
@@ -255,6 +259,19 @@ def live_item(
     if current is None:
         return None
     return Item(kind=kind, id=current.id, title=topic.name, topic_id=topic.id)
+
+
+def item_cards(db: sqlalchemy.orm.Session, *, item: Item) -> list[models.Card]:
+    """The item's live cards in the order the owner sees them numbered (oldest first)."""
+    statement = sqlalchemy.select(models.Card).where(models.Card.deleted_at.is_(None))
+    if item.kind == models.SearchItemKind.SOURCE:
+        statement = statement.where(models.Card.source_id == item.id)
+    elif item.kind == models.SearchItemKind.TAKE:
+        statement = statement.where(models.Card.take_id == item.id)
+    else:
+        primer_ids = sqlalchemy.select(models.TopicPrimer.id).where(models.TopicPrimer.topic_id == item.topic_id)
+        statement = statement.where(models.Card.topic_primer_id.in_(primer_ids))
+    return list(db.scalars(statement.order_by(models.Card.created_at, models.Card.id)))
 
 
 def card_is_on_item(db: sqlalchemy.orm.Session, *, card: models.Card, item: Item) -> bool:
@@ -350,6 +367,19 @@ def add_proposal(
     db.add(row)
     db.flush()
     return row
+
+
+def _number_rows(rows: list[dict[str, Any]], *, card_ids: Sequence[uuid.UUID]) -> None:
+    """Give each row its card's number in the item's list, and new cards the numbers after the last card, so the
+    proposal names a card the way the owner does ("remove card 3")."""
+    numbers = {str(card_id): number for number, card_id in enumerate(card_ids, start=1)}
+    next_number = len(card_ids) + 1
+    for row in rows:
+        if row[CARD_ID_KEY] is not None:
+            row[NUMBER_KEY] = numbers[row[CARD_ID_KEY]]
+            continue
+        row[NUMBER_KEY] = next_number
+        next_number += 1
 
 
 def _checked_row(db: sqlalchemy.orm.Session, *, user_id: int, item: Item, row: ChangeIn, number: int) -> dict[str, Any]:

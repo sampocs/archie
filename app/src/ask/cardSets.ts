@@ -5,7 +5,12 @@ import type { PulledCardSetProposal } from "@/sync/engine";
 import { segmentValue } from "./cardPick";
 
 export type CardSetStatus = "proposed" | "saved" | "replaced" | "discarded";
-export type ProposedCard = { kind: string; question: string; answer: string; detail: string[] };
+export type ProposedCard = {
+  kind: string;
+  question: string;
+  answer: string;
+  detail: string[];
+};
 export type CardSetRow = typeof schema.cardSetProposals.$inferSelect;
 
 // The `cards` event's data is the row as the pull sends it.
@@ -26,7 +31,10 @@ export type CardSetView = {
 export type CardSetMode = "pager" | "list";
 
 /** Whether a saved set's Open should go back: the chat was opened from that same item's page, which is still below it. */
-export function opensByGoingBack(fromNote: string | undefined, itemId: string): boolean {
+export function opensByGoingBack(
+  fromNote: string | undefined,
+  itemId: string,
+): boolean {
   return fromNote === itemId;
 }
 
@@ -36,7 +44,12 @@ export const MAKE_CARDS_MESSAGE = "Make cards";
 /** What "Update cards" sends while a set is open: Ask brings that set up to date with the chat since it was proposed. */
 export const UPDATE_CARDS_MESSAGE = "Update cards";
 
-const STATUSES = new Set<string>(["proposed", "saved", "replaced", "discarded"]);
+const STATUSES = new Set<string>([
+  "proposed",
+  "saved",
+  "replaced",
+  "discarded",
+]);
 
 /** A stored card set for the chat; a row of an unknown status (a newer server) reads as null. */
 export function viewOfCardSetRow(row: CardSetRow): CardSetView | null {
@@ -58,14 +71,18 @@ export function viewOfCardSetWire(wire: CardSetWire): CardSetView {
     title: wire.title,
     cheatSheet: wire.cheat_sheet,
     cards: wire.cards.map(withDetail),
-    status: STATUSES.has(wire.status) ? (wire.status as CardSetStatus) : "proposed",
+    status: STATUSES.has(wire.status)
+      ? (wire.status as CardSetStatus)
+      : "proposed",
     savedSourceId: wire.saved_source_id,
     kept: wire.kept,
   };
 }
 
 /** The columns of a pulled (or just-returned) card set, for an upsert. */
-export function cardSetValues(row: PulledCardSetProposal): Omit<CardSetRow, "id"> {
+export function cardSetValues(
+  row: PulledCardSetProposal,
+): Omit<CardSetRow, "id"> {
   return {
     conversationId: row.conversation_id,
     messageId: row.message_id,
@@ -84,7 +101,10 @@ export function cardSetValues(row: PulledCardSetProposal): Omit<CardSetRow, "id"
  * The status the block shows. A still-proposed stored set reads as replaced once the live answer holds a newer set
  * (`replacedLive`), as the server marks it when it saves that one; any other stored status wins.
  */
-export function shownCardSetStatus(view: Pick<CardSetView, "status">, replacedLive = false): CardSetStatus {
+export function shownCardSetStatus(
+  view: Pick<CardSetView, "status">,
+  replacedLive = false,
+): CardSetStatus {
   return view.status === "proposed" && replacedLive ? "replaced" : view.status;
 }
 
@@ -95,17 +115,28 @@ export type CardSetBlock =
   | { kind: "collapsed"; left: string; right: string };
 
 /** The block for a set as it now stands (see `shownCardSetStatus`). */
-export function cardSetBlock(view: CardSetView, replacedLive = false): CardSetBlock {
+export function cardSetBlock(
+  view: CardSetView,
+  replacedLive = false,
+): CardSetBlock {
   switch (shownCardSetStatus(view, replacedLive)) {
     case "proposed":
       return { kind: "proposed" };
     case "saved":
-      return { kind: "saved", line: savedLine(view), itemId: view.savedSourceId };
+      return {
+        kind: "saved",
+        line: savedLine(view),
+        itemId: view.savedSourceId,
+      };
     case "replaced":
       return { kind: "collapsed", left: "Earlier proposal", right: "Replaced" };
     case "discarded": {
       const what = hasCheatSheet(view) ? "Cheat sheet" : "Cards";
-      return { kind: "collapsed", left: `${what} · ${view.title}`, right: "Discarded" };
+      return {
+        kind: "collapsed",
+        left: `${what} · ${view.title}`,
+        right: "Discarded",
+      };
     }
   }
 }
@@ -165,7 +196,11 @@ export function seededTicks(
 ): boolean[] | null {
   const newest = messages.findLast((message) => message.role === "user");
   const choice = newest ? storedChoice(newest.segments) : null;
-  if (choice?.proposal_id !== view.id || choice.card_count !== view.cards.length) return null;
+  if (
+    choice?.proposal_id !== view.id ||
+    choice.card_count !== view.cards.length
+  )
+    return null;
   return view.cards.map((_, index) => choice.kept.includes(index));
 }
 
@@ -173,16 +208,29 @@ export function seededTicks(
  * The Keep ticks a question carries (`card_set_choice`, as a question's stored segment holds them): the open set's kept
  * indices out of its card count. The server takes `proposal_id` and `kept`.
  */
-export type CardSetChoice = { proposal_id: string; kept: number[]; card_count: number };
+export type CardSetChoice = {
+  proposal_id: string;
+  kept: number[];
+  card_count: number;
+};
 
 /** What the next question carries for the chat's open set: nothing when there is none or every card is still kept. */
-export function cardSetChoice(view: Pick<CardSetView, "id"> | null, kept: boolean[]): CardSetChoice | null {
+export function cardSetChoice(
+  view: Pick<CardSetView, "id"> | null,
+  kept: boolean[],
+): CardSetChoice | null {
   if (!view || kept.every(Boolean)) return null;
-  return { proposal_id: view.id, kept: keptIndices(kept), card_count: kept.length };
+  return {
+    proposal_id: view.id,
+    kept: keptIndices(kept),
+    card_count: kept.length,
+  };
 }
 
 /** "Kept 3 of 5 cards": the muted line under a question that carried Keep ticks. */
-export function choiceLine(choice: Pick<CardSetChoice, "kept" | "card_count">): string {
+export function choiceLine(
+  choice: Pick<CardSetChoice, "kept" | "card_count">,
+): string {
   return `Kept ${choice.kept.length} of ${cardsWord(choice.card_count)}`;
 }
 
@@ -192,7 +240,12 @@ export function storedChoice(segments: string | null): CardSetChoice | null {
   const choice = segmentValue(segments, "card_set_choice");
   if (typeof choice !== "object" || choice === null) return null;
   const { proposal_id, kept, card_count } = choice as Record<string, unknown>;
-  if (typeof proposal_id !== "string" || typeof card_count !== "number" || !Array.isArray(kept)) return null;
+  if (
+    typeof proposal_id !== "string" ||
+    typeof card_count !== "number" ||
+    !Array.isArray(kept)
+  )
+    return null;
   if (!kept.every((index) => typeof index === "number")) return null;
   return { proposal_id, kept: kept as number[], card_count };
 }
@@ -240,14 +293,23 @@ type LooseCard = Omit<ProposedCard, "detail"> & { detail?: string[] };
 
 /** A card with its detail lines; an older server's card (or stored row) has none. */
 function withDetail(card: LooseCard): ProposedCard {
-  const detail = Array.isArray(card.detail) ? card.detail.filter((line) => typeof line === "string") : [];
-  return { kind: card.kind, question: card.question, answer: card.answer, detail };
+  const detail = Array.isArray(card.detail)
+    ? card.detail.filter((line) => typeof line === "string")
+    : [];
+  return {
+    kind: card.kind,
+    question: card.question,
+    answer: card.answer,
+    detail,
+  };
 }
 
 function parseKept(json: string | null): number[] | null {
   if (json === null) return null;
   const parsed = parseJson(json);
-  return Array.isArray(parsed) ? parsed.filter((index): index is number => typeof index === "number") : null;
+  return Array.isArray(parsed)
+    ? parsed.filter((index): index is number => typeof index === "number")
+    : null;
 }
 
 function parseJson(text: string): unknown {

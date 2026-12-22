@@ -51,7 +51,11 @@ export function AnswerView({
   return (
     <View testID={`chat-answer-${index}`} style={{ gap: theme.spacing.lg }}>
       {sections.map((section, sectionIndex) => (
-        <View key={sectionIndex} testID={`answer-section-${section.label}`} style={{ gap: theme.spacing.sm }}>
+        <View
+          key={sectionIndex}
+          testID={`answer-section-${section.label}`}
+          style={{ gap: theme.spacing.sm }}
+        >
           {showsSectionLabel(section, quietLabels) ? (
             <Text variant="kicker" tone="ink2">
               {ANSWER_LABEL_TEXT[section.label]}
@@ -59,7 +63,13 @@ export function AnswerView({
           ) : null}
           <Markdown text={section.text.trim()} />
           {section.citations.length > 0 ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: theme.spacing.sm,
+              }}
+            >
               {section.citations.map((citation, chipIndex) => (
                 <Pressable
                   key={chipIndex}
@@ -81,7 +91,9 @@ export function AnswerView({
       ))}
       {streamingText ? <Markdown text={streamingText.trim()} /> : null}
       {children}
-      {thinking && sentAt !== undefined ? <ThinkingRow label={thinking} startedAt={sentAt} /> : null}
+      {thinking && sentAt !== undefined ? (
+        <ThinkingRow label={thinking} startedAt={sentAt} />
+      ) : null}
       {failed ? (
         <Pressable testID="chat-retry" onPress={onRetry} hitSlop={8}>
           <Text testID="chat-failed" tone="ink2">
@@ -95,13 +107,20 @@ export function AnswerView({
 }
 
 // A web chip links out; a library chip opens its item, or the player at the passage's time when it has one.
-function openCitation(citation: Citation, router: ReturnType<typeof useRouter>): void {
+function openCitation(
+  citation: Citation,
+  router: ReturnType<typeof useRouter>,
+): void {
   if (citation.kind === "web") {
     void Linking.openURL(citation.url);
     return;
   }
   if (citation.source_id) {
-    const source = db.select().from(schema.sources).where(eq(schema.sources.id, citation.source_id)).get();
+    const source = db
+      .select()
+      .from(schema.sources)
+      .where(eq(schema.sources.id, citation.source_id))
+      .get();
     if (source && citation.start_seconds !== null) {
       const atTime = timestampUrl(source, formatClock(citation.start_seconds));
       if (atTime !== source.url) {
@@ -109,7 +128,10 @@ function openCitation(citation: Citation, router: ReturnType<typeof useRouter>):
         return;
       }
     }
-    router.push({ pathname: "/source/[id]", params: { id: citation.source_id } });
+    router.push({
+      pathname: "/source/[id]",
+      params: { id: citation.source_id },
+    });
     return;
   }
   if (citation.topic_primer_id) {
@@ -118,8 +140,10 @@ function openCitation(citation: Citation, router: ReturnType<typeof useRouter>):
       .from(schema.topicPrimers)
       .where(eq(schema.topicPrimers.id, citation.topic_primer_id))
       .get();
-    if (primer) router.push({ pathname: "/topic/[id]", params: { id: primer.topicId } });
+    if (primer)
+      router.push({ pathname: "/topic/[id]", params: { id: primer.topicId } });
     return;
   }
-  if (citation.take_id) router.push({ pathname: "/take/[id]", params: { id: citation.take_id } });
+  if (citation.take_id)
+    router.push({ pathname: "/take/[id]", params: { id: citation.take_id } });
 }

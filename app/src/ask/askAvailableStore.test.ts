@@ -15,7 +15,9 @@ describe("askAvailableStore", () => {
 
   it("stays unknown when /me fails, then a retry reaches an already mounted consumer", async () => {
     const seen: (boolean | null)[] = [];
-    const unsubscribe = subscribeAskAvailable(() => seen.push(getAskAvailable("key-a")));
+    const unsubscribe = subscribeAskAvailable(() =>
+      seen.push(getAskAvailable("key-a")),
+    );
 
     await loadAskAvailable("key-a", () => Promise.reject(new Error("offline")));
     expect(getAskAvailable("key-a")).toBeNull();
@@ -36,7 +38,10 @@ describe("askAvailableStore", () => {
   it("asks once per key: skips when answered and while a fetch is running", async () => {
     const fetchWhitelisted = jest.fn(() => Promise.resolve(true));
 
-    await Promise.all([loadAskAvailable("key-a", fetchWhitelisted), loadAskAvailable("key-a", fetchWhitelisted)]);
+    await Promise.all([
+      loadAskAvailable("key-a", fetchWhitelisted),
+      loadAskAvailable("key-a", fetchWhitelisted),
+    ]);
     await loadAskAvailable("key-a", fetchWhitelisted);
 
     expect(fetchWhitelisted).toHaveBeenCalledTimes(1);

@@ -7,8 +7,21 @@ import { useCardSetDecision } from "./CardSetProposal";
 import { keptIndices, type CardSetView } from "./cardSets";
 
 /** Make cards under the chat's last answer, when no set is open. */
-export function MakeCardsButton({ index, onPress }: { index: number; onPress: () => void }) {
-  return <Button testID={`answer-make-cards-${index}`} variant="secondary" label="Make cards" onPress={onPress} />;
+export function MakeCardsButton({
+  index,
+  onPress,
+}: {
+  index: number;
+  onPress: () => void;
+}) {
+  return (
+    <Button
+      testID={`answer-make-cards-${index}`}
+      variant="secondary"
+      label="Make cards"
+      onPress={onPress}
+    />
+  );
 }
 
 /**

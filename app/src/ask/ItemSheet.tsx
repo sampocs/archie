@@ -18,18 +18,26 @@ import { parseSummary } from "@/ui/summaryContent";
 
 const SHEET_BODY_HEIGHT_SHARE = 0.75;
 
-type ItemSheetProps = { sourceId: string; visible: boolean; onClose: () => void };
+type ItemSheetProps = {
+  sourceId: string;
+  visible: boolean;
+  onClose: () => void;
+};
 
 /** The item a chat is about, beside the chat: its write-up (or the original note), all read from the synced tables. */
 export function ItemSheet({ sourceId, visible, onClose }: ItemSheetProps) {
   const theme = useTheme();
   const { height } = useWindowDimensions();
   const [showOriginal, setShowOriginal] = useState(false);
-  const { data: sources } = useLiveQuery(db.select().from(schema.sources).where(eq(schema.sources.id, sourceId)), [
-    sourceId,
-  ]);
+  const { data: sources } = useLiveQuery(
+    db.select().from(schema.sources).where(eq(schema.sources.id, sourceId)),
+    [sourceId],
+  );
   const { data: artifacts } = useLiveQuery(
-    db.select().from(schema.artifacts).where(eq(schema.artifacts.sourceId, sourceId)),
+    db
+      .select()
+      .from(schema.artifacts)
+      .where(eq(schema.artifacts.sourceId, sourceId)),
     [sourceId],
   );
 
@@ -41,27 +49,41 @@ export function ItemSheet({ sourceId, visible, onClose }: ItemSheetProps) {
   const source = sources[0];
   if (!source) return null;
 
-  const summary = artifacts.find((artifact) => artifact.kind === "summary" && artifact.isCurrent === 1);
+  const summary = artifacts.find(
+    (artifact) => artifact.kind === "summary" && artifact.isCurrent === 1,
+  );
   const summaryContent = summary ? parseSummary(summary.content) : null;
   const isNote = source.kind === "note";
   const original = isNote ? source.noteMarkdown : null;
-  const originalShown = original !== null && (showOriginal || summaryContent === null);
+  const originalShown =
+    original !== null && (showOriginal || summaryContent === null);
   const kicker = isNote
-    ? { label: "Notes", suffix: source.domain ? asDomain(source.domain) : undefined }
+    ? {
+        label: "Notes",
+        suffix: source.domain ? asDomain(source.domain) : undefined,
+      }
     : source.kind === CHAT_KIND
       ? { label: kindLabel(CHAT_KIND), suffix: undefined }
       : { label: undefined, suffix: kindLabel(source.kind) };
 
   return (
     <BottomSheet visible={visible} onClose={onClose} testID="item-sheet">
-      <Kicker domain={colorDomain(source)} label={kicker.label} suffix={kicker.suffix} />
+      <Kicker
+        domain={colorDomain(source)}
+        label={kicker.label}
+        suffix={kicker.suffix}
+      />
       <Text variant="articleTitle">{source.title ?? source.url}</Text>
       <ScrollView style={{ maxHeight: height * SHEET_BODY_HEIGHT_SHARE }}>
         <View style={{ gap: theme.spacing.lg }}>
           {originalShown ? (
             <>
               {summaryContent ? (
-                <Pressable testID="item-sheet-writeup" onPress={() => setShowOriginal(false)} hitSlop={8}>
+                <Pressable
+                  testID="item-sheet-writeup"
+                  onPress={() => setShowOriginal(false)}
+                  hitSlop={8}
+                >
                   <Text variant="headline">‹ Write-up</Text>
                 </Pressable>
               ) : null}
@@ -75,7 +97,11 @@ export function ItemSheet({ sourceId, visible, onClose }: ItemSheetProps) {
             <>
               <SummarySections summary={summaryContent} source={source} />
               {original ? (
-                <Pressable testID="item-sheet-original" onPress={() => setShowOriginal(true)} hitSlop={8}>
+                <Pressable
+                  testID="item-sheet-original"
+                  onPress={() => setShowOriginal(true)}
+                  hitSlop={8}
+                >
                   <Text variant="headline">See original note ›</Text>
                 </Pressable>
               ) : null}

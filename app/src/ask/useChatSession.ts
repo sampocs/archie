@@ -21,7 +21,11 @@ import type { AboutKind, MessageRow } from "./types";
 
 export type { PendingQuestion };
 
-export type SendQuestion = (text: string, webSearch: boolean, cardPick?: CardPick | null) => void;
+export type SendQuestion = (
+  text: string,
+  webSearch: boolean,
+  cardPick?: CardPick | null,
+) => void;
 
 const POLL_MS = 5_000;
 
@@ -43,7 +47,8 @@ export function useChatSession(input: {
 }): { pending: PendingQuestion | null; send: SendQuestion } {
   const { sessionKey } = useSession();
   const [overlay, setOverlay] = useState<PendingQuestion | null>(null);
-  const pending = overlay && !handedOver(overlay, input.messages) ? overlay : null;
+  const pending =
+    overlay && !handedOver(overlay, input.messages) ? overlay : null;
   // Leaving the chat does not abort the stream: the server finishes and saves the answer, and the next pull brings it.
   const mounted = useRef(true);
 
@@ -55,7 +60,10 @@ export function useChatSession(input: {
   }, []);
 
   // While waiting on the server, pull every few seconds; give up on the answer after ANSWER_WAIT_MS.
-  const waitingSince = overlay && overlay.live.waiting && !overlay.live.failed ? overlay.sentAt : null;
+  const waitingSince =
+    overlay && overlay.live.waiting && !overlay.live.failed
+      ? overlay.sentAt
+      : null;
   const userMessageId = overlay?.userMessageId;
   useEffect(() => {
     if (waitingSince === null) return;
@@ -64,7 +72,10 @@ export function useChatSession(input: {
       () =>
         setOverlay((current) =>
           current && current.userMessageId === userMessageId
-            ? { ...current, live: { ...current.live, waiting: false, failed: true } }
+            ? {
+                ...current,
+                live: { ...current.live, waiting: false, failed: true },
+              }
             : current,
         ),
       Math.max(0, waitingSince + ANSWER_WAIT_MS - Date.now()),
@@ -90,7 +101,9 @@ export function useChatSession(input: {
       const update = (change: (live: LiveAnswer) => LiveAnswer) => {
         if (!mounted.current) return;
         setOverlay((current) =>
-          current && current.userMessageId === userMessageId ? { ...current, live: change(current.live) } : current,
+          current && current.userMessageId === userMessageId
+            ? { ...current, live: change(current.live) }
+            : current,
         );
       };
       const choice = input.cardSetChoice;
@@ -113,7 +126,10 @@ export function useChatSession(input: {
           web_search: webSearch,
           about: input.messages.length === 0 ? input.about : null,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          card_set_choice: choice && { proposal_id: choice.proposal_id, kept: choice.kept },
+          card_set_choice: choice && {
+            proposal_id: choice.proposal_id,
+            kept: choice.kept,
+          },
           card_pick: cardPick,
         },
         sessionKey,
@@ -124,11 +140,24 @@ export function useChatSession(input: {
           if (error instanceof UnauthorizedError) void clearSession();
           // A body that broke after the server answered 200 means it holds the question: wait for its answer.
           if (error instanceof StreamCutError) return update(endOfStream);
-          update((live) => ({ ...live, failed: true, searching: null, editing: false, draftingCards: false }));
+          update((live) => ({
+            ...live,
+            failed: true,
+            searching: null,
+            editing: false,
+            draftingCards: false,
+          }));
         })
         .finally(() => requestSync());
     },
-    [input.conversationId, input.messages.length, input.about, input.cardSetChoice, pending, sessionKey],
+    [
+      input.conversationId,
+      input.messages.length,
+      input.about,
+      input.cardSetChoice,
+      pending,
+      sessionKey,
+    ],
   );
 
   return { pending, send };

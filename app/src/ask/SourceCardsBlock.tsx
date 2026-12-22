@@ -28,7 +28,12 @@ export function SourceCardsBlock({ sourceId }: { sourceId: string }) {
     db
       .select()
       .from(schema.cards)
-      .where(and(eq(schema.cards.sourceId, sourceId), isNull(schema.cards.deletedAt)))
+      .where(
+        and(
+          eq(schema.cards.sourceId, sourceId),
+          isNull(schema.cards.deletedAt),
+        ),
+      )
       .orderBy(asc(schema.cards.createdAt), asc(schema.cards.id)),
     [sourceId],
   );
@@ -43,7 +48,9 @@ export function SourceCardsBlock({ sourceId }: { sourceId: string }) {
     <View testID="source-cards" style={{ gap: theme.spacing.sm }}>
       <Text tone="ink2">{`Your ${total} ${total === 1 ? "card" : "cards"} on this. Ask for any change: reword, add or remove.`}</Text>
       <Card style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}>
-        {mode === "pager" ? <CardFace card={cards[shown]} index={shown} /> : null}
+        {mode === "pager" ? (
+          <CardFace card={cards[shown]} index={shown} />
+        ) : null}
         {mode === "list" ? (
           <View testID="source-cards-list" style={{ gap: theme.spacing.sm }}>
             {cards.map((card, index) => (
@@ -51,7 +58,14 @@ export function SourceCardsBlock({ sourceId }: { sourceId: string }) {
             ))}
           </View>
         ) : null}
-        <PagerToggle idPrefix="source-cards" mode={mode} page={shown} total={total} onPage={setPage} onMode={setMode} />
+        <PagerToggle
+          idPrefix="source-cards"
+          mode={mode}
+          page={shown}
+          total={total}
+          onPage={setPage}
+          onMode={setMode}
+        />
       </Card>
     </View>
   );

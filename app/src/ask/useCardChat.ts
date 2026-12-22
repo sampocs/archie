@@ -13,10 +13,16 @@ import { isFallbackIdTaken, latestCardChat } from "./cardChat";
  * the first question sent; replaced by a fresh id once that chat is deleted). `loaded` is false until the phone's chats have been read, so the page doesn't start a
  * new chat on the render before an existing one shows up.
  */
-export function useCardChat(cardId: string): { conversationId: string; loaded: boolean } {
+export function useCardChat(cardId: string): {
+  conversationId: string;
+  loaded: boolean;
+} {
   const [newId, setNewId] = useState(() => randomUUID());
   const { data, updatedAt } = useLiveQuery(
-    db.select().from(schema.conversations).where(eq(schema.conversations.aboutCardId, cardId)),
+    db
+      .select()
+      .from(schema.conversations)
+      .where(eq(schema.conversations.aboutCardId, cardId)),
     [cardId],
   );
   const latest = useMemo(() => latestCardChat(data, cardId), [data, cardId]);
@@ -25,5 +31,8 @@ export function useCardChat(cardId: string): { conversationId: string; loaded: b
   const spent = latest === null && isFallbackIdTaken(data, cardId, newId);
   if (spent) setNewId(randomUUID());
 
-  return { conversationId: latest?.id ?? newId, loaded: updatedAt !== undefined };
+  return {
+    conversationId: latest?.id ?? newId,
+    loaded: updatedAt !== undefined,
+  };
 }

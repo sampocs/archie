@@ -10,14 +10,21 @@
 
 export type ImportedRole = "user" | "assistant";
 export type ImportedMessage = { role: ImportedRole; text: string };
-export type ImportedChat = { title: string | null; messages: ImportedMessage[] };
+export type ImportedChat = {
+  title: string | null;
+  messages: ImportedMessage[];
+};
 
 // The server's limits: more messages than this keeps the latest ones, and a longer message is cut.
 export const MAX_IMPORTED_MESSAGES = 400;
 export const MAX_IMPORTED_MESSAGE_LENGTH = 200_000;
 
-const SHARE_LINK = /https?:\/\/(?:www\.)?claude\.ai\/share\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
-const SENDER_ROLES: Record<string, ImportedRole> = { human: "user", assistant: "assistant" };
+const SHARE_LINK =
+  /https?:\/\/(?:www\.)?claude\.ai\/share\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+const SENDER_ROLES: Record<string, ImportedRole> = {
+  human: "user",
+  assistant: "assistant",
+};
 
 /** The share id of the first Claude share link in `text`, lowercased; null when there is none. */
 export function claudeShareId(text: string): string | null {
@@ -51,10 +58,15 @@ export function chatFromSnapshot(raw: unknown): ImportedChat | null {
   if (turns.at(-1)?.role === "user") turns.pop();
 
   // Keeps the latest turns, still starting with a question: the length stays even, so the cut lands on a pair.
-  const kept = turns.slice(-MAX_IMPORTED_MESSAGES).map((turn) => ({ ...turn, text: cut(turn.text) }));
+  const kept = turns
+    .slice(-MAX_IMPORTED_MESSAGES)
+    .map((turn) => ({ ...turn, text: cut(turn.text) }));
   if (kept.length < 2) return null;
 
-  const title = typeof raw.snapshot_name === "string" && raw.snapshot_name.trim() ? raw.snapshot_name.trim() : null;
+  const title =
+    typeof raw.snapshot_name === "string" && raw.snapshot_name.trim()
+      ? raw.snapshot_name.trim()
+      : null;
   return { title, messages: kept };
 }
 
@@ -65,11 +77,15 @@ function messageOf(entry: unknown): ImportedMessage | null {
 
   const blocks = Array.isArray(entry.content) ? entry.content : [];
   const fromBlocks = blocks
-    .filter((block): block is { type: "text"; text: string } => isRecord(block) && block.type === "text")
+    .filter(
+      (block): block is { type: "text"; text: string } =>
+        isRecord(block) && block.type === "text",
+    )
     .map((block) => (typeof block.text === "string" ? block.text.trim() : ""))
     .filter(Boolean)
     .join("\n\n");
-  const text = fromBlocks || (typeof entry.text === "string" ? entry.text.trim() : "");
+  const text =
+    fromBlocks || (typeof entry.text === "string" ? entry.text.trim() : "");
   return text ? { role, text } : null;
 }
 

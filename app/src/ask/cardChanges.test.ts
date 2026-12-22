@@ -9,7 +9,9 @@ import {
   onScreen,
   openCardChanges,
   shownCardChangesStatus,
+  setEntries,
   skippedLine,
+  unchangedLine,
   waitingLine,
   viewOfCardChangesRow,
   viewOfCardChangesWire,
@@ -26,7 +28,11 @@ const edited = {
   question: "Why is a JWT hard to revoke?",
   answer: "Nothing is looked up.",
   detail: ["The signature is trusted."],
-  before: { question: "Why is a JWT hard to revoke, and where does it live?", answer: "Nothing is looked up.", detail: [] },
+  before: {
+    question: "Why is a JWT hard to revoke, and where does it live?",
+    answer: "Nothing is looked up.",
+    detail: [],
+  },
   base_version: 3,
 };
 const added = {
@@ -68,24 +74,33 @@ const wire = (overrides: Partial<CardChangesWire> = {}): CardChangesWire => ({
   ...overrides,
 });
 
-const view = (overrides: Partial<CardChangesWire> = {}): CardChangesView => viewOfCardChangesWire(wire(overrides))!;
+const view = (overrides: Partial<CardChangesWire> = {}): CardChangesView =>
+  viewOfCardChangesWire(wire(overrides))!;
 
 describe("reading a proposal", () => {
   it("reads the wire's rows with their change, card, text and before", () => {
     const read = view();
     expect(read.itemKind).toBe("source");
-    expect(read.changes.map((row) => [row.change, row.cardId, row.kind])).toEqual([
+    expect(
+      read.changes.map((row) => [row.change, row.cardId, row.kind]),
+    ).toEqual([
       ["edited", "c1", "concept"],
       ["new", null, "mechanism"],
       ["removed", "c2", "concept"],
     ]);
     expect(read.changes[0].detail).toEqual(["The signature is trusted."]);
-    expect(read.changes[0].before?.question).toBe("Why is a JWT hard to revoke, and where does it live?");
+    expect(read.changes[0].before?.question).toBe(
+      "Why is a JWT hard to revoke, and where does it live?",
+    );
     expect(read.changes[1].before).toBeNull();
   });
 
   it("stores what it pulled and reads the same proposal back from the row", () => {
-    const pulled = wire({ status: "applied", kept: [0, 1], applied: [{ index: 0, card_id: "c1", version: 4 }] });
+    const pulled = wire({
+      status: "applied",
+      kept: [0, 1],
+      applied: [{ index: 0, card_id: "c1", version: 4 }],
+    });
     const values = cardChangesValues(pulled);
     expect(values.kept).toBe("[0,1]");
     expect(JSON.parse(values.applied!)).toEqual(pulled.applied);
@@ -108,12 +123,22 @@ describe("reading a proposal", () => {
   });
 
   it("reads a whole proposal it can't fully read as null, so kept indices never shift", () => {
-    expect(viewOfCardChangesWire(wire({ changes: [edited, { ...added, change: "merged" }] }))).toBeNull();
-    expect(viewOfCardChangesWire(wire({ changes: [edited, { change: "new" }] }))).toBeNull();
+    expect(
+      viewOfCardChangesWire(
+        wire({ changes: [edited, { ...added, change: "merged" }] }),
+      ),
+    ).toBeNull();
+    expect(
+      viewOfCardChangesWire(wire({ changes: [edited, { change: "new" }] })),
+    ).toBeNull();
     expect(viewOfCardChangesWire(wire({ item_kind: "collection" }))).toBeNull();
     const values = cardChangesValues(wire());
-    expect(viewOfCardChangesRow({ id: "cc1", ...values, status: "archived" })).toBeNull();
-    expect(viewOfCardChangesRow({ id: "cc1", ...values, changes: "not json" })).toBeNull();
+    expect(
+      viewOfCardChangesRow({ id: "cc1", ...values, status: "archived" }),
+    ).toBeNull();
+    expect(
+      viewOfCardChangesRow({ id: "cc1", ...values, changes: "not json" }),
+    ).toBeNull();
   });
 
   it("reads an unknown streamed status as open", () => {
@@ -134,37 +159,60 @@ describe("the block", () => {
   });
 
   it("keeps any decided status even when the live answer holds newer card changes", () => {
-    expect(shownCardChangesStatus(view({ status: "applied" }), true)).toBe("applied");
-    expect(cardChangesBlock(view({ status: "undone" }), true)).toEqual({ kind: "undone" });
+    expect(shownCardChangesStatus(view({ status: "applied" }), true)).toBe(
+      "applied",
+    );
+    expect(cardChangesBlock(view({ status: "undone" }), true)).toEqual({
+      kind: "undone",
+    });
   });
 
   it("collapses discarded and changed-since proposals to one line", () => {
-    expect(cardChangesBlock(view({ status: "discarded" }))).toMatchObject({ kind: "collapsed", right: "Discarded" });
-    expect(cardChangesBlock(view({ status: "stale" }))).toMatchObject({ kind: "collapsed", right: "Changed since" });
-    expect(cardChangesBlock(view({ status: "replaced" }))).toMatchObject({ kind: "collapsed", right: "Replaced" });
+    expect(cardChangesBlock(view({ status: "discarded" }))).toMatchObject({
+      kind: "collapsed",
+      right: "Discarded",
+    });
+    expect(cardChangesBlock(view({ status: "stale" }))).toMatchObject({
+      kind: "collapsed",
+      right: "Changed since",
+    });
+    expect(cardChangesBlock(view({ status: "replaced" }))).toMatchObject({
+      kind: "collapsed",
+      right: "Replaced",
+    });
   });
 
   it("shows what Apply did to the kept rows once applied", () => {
-    expect(cardChangesBlock(view({ status: "applied", kept: [0, 1] }))).toEqual({
-      kind: "applied",
-      line: "Applied · 1 edited, 1 added",
-    });
+    expect(cardChangesBlock(view({ status: "applied", kept: [0, 1] }))).toEqual(
+      {
+        kind: "applied",
+        line: "Applied · 1 edited, 1 added",
+      },
+    );
   });
 });
 
 describe("the applied line", () => {
   it("names only the non-zero parts, edited then added then removed", () => {
-    expect(appliedLine(view({ kept: [0, 1, 2] }))).toBe("Applied · 1 edited, 1 added, 1 removed");
+    expect(appliedLine(view({ kept: [0, 1, 2] }))).toBe(
+      "Applied · 1 edited, 1 added, 1 removed",
+    );
     expect(appliedLine(view({ kept: [2] }))).toBe("Applied · 1 removed");
-    expect(appliedLine(view({ kept: [1, 0] }))).toBe("Applied · 1 edited, 1 added");
+    expect(appliedLine(view({ kept: [1, 0] }))).toBe(
+      "Applied · 1 edited, 1 added",
+    );
   });
 
   it("counts several rows of one change", () => {
-    expect(appliedLine(view({ changes: [added, added, removed], kept: [0, 1, 2] }))).toBe("Applied · 2 added, 1 removed");
+    expect(
+      appliedLine(view({ changes: [added, added, removed], kept: [0, 1, 2] })),
+    ).toBe("Applied · 2 added, 1 removed");
   });
 
   it("counts every row when the phone doesn't know which were kept", () => {
-    expect(appliedLine(view({ kept: null }))).toBe("Applied · 1 edited, 1 added, 1 removed");
+    expect(appliedLine(view({ kept: null }))).toBe(
+      "Applied · 1 edited, 1 added, 1 removed",
+    );
   });
 
   it("ignores kept indices past the rows, and says only Applied when none count", () => {
@@ -182,14 +230,21 @@ describe("Keep ticks and Apply", () => {
   });
 
   it("badges each change", () => {
-    expect(view().changes.map((row) => CHANGE_BADGES[row.change])).toEqual(["EDITED", "NEW", "REMOVED"]);
+    expect(view().changes.map((row) => CHANGE_BADGES[row.change])).toEqual([
+      "EDITED",
+      "NEW",
+      "REMOVED",
+    ]);
   });
 });
 
 describe("See change", () => {
   it("diffs an edited row's card before and after, question, answer and detail", () => {
     expect(changeDiff(view().changes[0])).toEqual([
-      { kind: "removed", text: "Question: Why is a JWT hard to revoke, and where does it live?" },
+      {
+        kind: "removed",
+        text: "Question: Why is a JWT hard to revoke, and where does it live?",
+      },
       { kind: "added", text: "Question: Why is a JWT hard to revoke?" },
       { kind: "same", text: "Answer: Nothing is looked up." },
       { kind: "added", text: "Detail:" },
@@ -204,18 +259,74 @@ describe("See change", () => {
 
 describe("opening the item", () => {
   it("opens a source or take by its id, and a topic by the primer's topic once known", () => {
-    expect(itemHref("source", "s1", null)).toEqual({ pathname: "/source/[id]", params: { id: "s1" } });
-    expect(itemHref("take", "t1", null)).toEqual({ pathname: "/take/[id]", params: { id: "t1" } });
-    expect(itemHref("topic_primer", "p1", "topic1")).toEqual({ pathname: "/topic/[id]", params: { id: "topic1" } });
+    expect(itemHref("source", "s1", null)).toEqual({
+      pathname: "/source/[id]",
+      params: { id: "s1" },
+    });
+    expect(itemHref("take", "t1", null)).toEqual({
+      pathname: "/take/[id]",
+      params: { id: "t1" },
+    });
+    expect(itemHref("topic_primer", "p1", "topic1")).toEqual({
+      pathname: "/topic/[id]",
+      params: { id: "topic1" },
+    });
     expect(itemHref("topic_primer", "p1", null)).toBeNull();
   });
 });
 
 describe("skipping a row", () => {
   it("says what happens to the card instead", () => {
-    expect(skippedLine("removed", 1)).toBe("Card 2 won't be removed");
-    expect(skippedLine("new", 0)).toBe("Card 1 won't be added");
-    expect(skippedLine("edited", 2)).toBe("Card 3 won't be changed");
+    expect(skippedLine("removed", 2)).toBe("Card 2 won't be removed");
+    expect(skippedLine("new", 8)).toBe("Card 8 won't be added");
+    expect(skippedLine("edited", 3)).toBe("Card 3 won't be changed");
+  });
+});
+
+describe("the cards a proposal leaves alone", () => {
+  const row = (cardId: string | null, number: number | null) => ({
+    change: (cardId === null ? "new" : "removed") as "new" | "removed",
+    cardId,
+    kind: null,
+    number,
+    question: "Q",
+    answer: "A",
+    detail: [],
+    before: null,
+  });
+  const seven = ["c1", "c2", "c3", "c4", "c5", "c6", "c7"];
+
+  it("names the untouched cards by their numbers in the item's list", () => {
+    const changes = [
+      row("c1", 1),
+      row("c3", 3),
+      row("c4", 4),
+      row("c5", 5),
+      row("c6", 6),
+    ];
+    expect(unchangedLine(changes, seven)).toBe(
+      "Cards 2 and 7 stay as they are",
+    );
+    expect(unchangedLine([row("c1", 1), row(null, 8)], seven)).toBe(
+      "The other 6 cards stay as they are",
+    );
+    expect(
+      unchangedLine(
+        [row("c1", 1), row("c2", 2), row("c3", 3), row("c5", 5)],
+        seven,
+      ),
+    ).toBe("Cards 4, 6 and 7 stay as they are");
+    expect(unchangedLine([row("c1", 1)], ["c1", "c2"])).toBe(
+      "Card 2 stays as it is",
+    );
+  });
+
+  it("says nothing when every card changes, the cards aren't known yet, or the rows predate numbers", () => {
+    expect(
+      unchangedLine([row("c1", 1), row("c2", 2)], ["c1", "c2"]),
+    ).toBeNull();
+    expect(unchangedLine([row("c1", 1)], [])).toBeNull();
+    expect(unchangedLine([row("c1", null)], seven)).toBeNull();
   });
 });
 
@@ -228,7 +339,8 @@ describe("the waiting bar's line", () => {
 });
 
 describe("the open card changes", () => {
-  const byMessage = (...views: CardChangesView[]) => new Map(views.map((v, index) => [`m${index}`, [v]]));
+  const byMessage = (...views: CardChangesView[]) =>
+    new Map(views.map((v, index) => [`m${index}`, [v]]));
 
   it("is the latest still-proposed one", () => {
     const older = view({ id: "old", status: "replaced" });
@@ -237,7 +349,9 @@ describe("the open card changes", () => {
   });
 
   it("is none once decided, or while the live answer holds newer card changes", () => {
-    expect(openCardChanges(byMessage(view({ status: "applied" })), false)).toBeNull();
+    expect(
+      openCardChanges(byMessage(view({ status: "applied" })), false),
+    ).toBeNull();
     expect(openCardChanges(byMessage(view()), true)).toBeNull();
   });
 });
@@ -258,5 +372,72 @@ describe("whether the proposal is on screen", () => {
   it("needs all of a proposal shorter than the minimum", () => {
     expect(onScreen({ top: 1140, bottom: 1190 }, viewport)).toBe(true);
     expect(onScreen({ top: 1170, bottom: 1220 }, viewport)).toBe(false);
+  });
+});
+
+describe("See all's whole set", () => {
+  const row = (
+    change: "edited" | "new" | "removed",
+    cardId: string | null,
+    number: number | null,
+  ) => ({
+    change,
+    cardId,
+    kind: null,
+    number,
+    question: "Q",
+    answer: "A",
+    detail: [],
+    before: null,
+  });
+  const cards = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `c${index + 1}`,
+      question: `Question ${index + 1}?`,
+    }));
+
+  it("lists the item's cards in order with the changes in place and new cards after the last", () => {
+    const changes = [
+      row("edited", "c6", 6),
+      row("removed", "c1", 1),
+      row("new", null, 8),
+      row("removed", "c3", 3),
+    ];
+    expect(setEntries(changes, cards(7))).toEqual([
+      { kind: "change", index: 1 },
+      { kind: "unchanged", number: 2, question: "Question 2?" },
+      { kind: "change", index: 3 },
+      { kind: "unchanged", number: 4, question: "Question 4?" },
+      { kind: "unchanged", number: 5, question: "Question 5?" },
+      { kind: "change", index: 0 },
+      { kind: "unchanged", number: 7, question: "Question 7?" },
+      { kind: "change", index: 2 },
+    ]);
+  });
+
+  it("folds three or more untouched cards in a row into one line", () => {
+    expect(setEntries([row("edited", "c2", 2)], cards(9))).toEqual([
+      { kind: "unchanged", number: 1, question: "Question 1?" },
+      { kind: "change", index: 0 },
+      { kind: "unchanged-run", from: 3, to: 9 },
+    ]);
+  });
+
+  it("falls back to just the rows when the cards aren't known or the rows predate numbers, never dropping one", () => {
+    const rows = [
+      { kind: "change", index: 0 },
+      { kind: "change", index: 1 },
+    ];
+    expect(
+      setEntries([row("edited", "c1", 1), row("new", null, 3)], []),
+    ).toEqual(rows);
+    expect(
+      setEntries([row("edited", "c1", null), row("new", null, null)], cards(2)),
+    ).toEqual(rows);
+    // A card the phone no longer lists still shows its row, after the set.
+    expect(setEntries([row("removed", "gone", 2)], cards(1))).toEqual([
+      { kind: "unchanged", number: 1, question: "Question 1?" },
+      { kind: "change", index: 0 },
+    ]);
   });
 });

@@ -21,11 +21,13 @@ appId: com.sampocs.archie
       id: "card-page"
     timeout: 10000
 # The card's page continues its chat, which ends in the card-changes block: the item's line, then one row at a time.
-# The block arrives with a sync, and the shared CI runner scrolls slowly, so wait for the block before scrolling to its
+# The block arrives with a sync, and the shared CI runner scrolls slowly, so scroll to the block before scrolling to its
 # Apply, and give the scroll longer than a local run needs.
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       id: "card-changes-[0-9a-f]{8}-.*"
+    direction: DOWN
+    visibilityPercentage: 10
     timeout: 30000
 - scrollUntilVisible:
     element:

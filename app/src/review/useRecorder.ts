@@ -135,6 +135,19 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     void action;
   }
 
+  /**
+   * Stop a recording so its words can be used. True when a transcript is on its way: `onText` or `onError` follows.
+   * False when there is none to wait for; a recording still starting up is called off.
+   */
+  function finish(): boolean {
+    if (statusRef.current === "idle") {
+      cancel();
+      return false;
+    }
+    if (statusRef.current === "recording") void runStop();
+    return true;
+  }
+
   /** Stop and throw away whatever is under way: a recording, or a transcript still on its way. */
   function cancel(): void {
     take.current += 1;
@@ -144,5 +157,5 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     moveTo("idle");
   }
 
-  return { status, toggle, cancel };
+  return { status, toggle, finish, cancel };
 }

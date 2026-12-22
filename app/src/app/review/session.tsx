@@ -25,11 +25,11 @@ import { DoneView } from "@/review/session/DoneView";
 import { GradedCard, GradingCard, ResultChip } from "@/review/session/GradedCard";
 import { QuestionCard } from "@/review/session/QuestionCard";
 import { SelfGradeCard } from "@/review/session/SelfGradeCard";
-import { appendTranscript, isOffline, micVisible, nextLiveIndex, sessionModeOf } from "@/review/sessionFlow";
+import { isOffline, micVisible, nextLiveIndex, sessionModeOf } from "@/review/sessionFlow";
 import { gradedCount, tallyOf, type TallyEntry } from "@/review/tally";
 import type { CardRow, ReviewGrade } from "@/review/types";
+import { useAnswerDraft } from "@/review/useAnswerDraft";
 import { useGrader } from "@/review/useGrader";
-import { useRecorder } from "@/review/useRecorder";
 import { readReviewData, useReviewData } from "@/review/useReviewData";
 import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
@@ -362,12 +362,11 @@ function CardStep({
 }: CardStepProps) {
   const theme = useTheme();
   const router = useRouter();
-  const [answer, setAnswer] = useState("");
   const { phase, submit, selfGrade, knewIt } = useGrader({ card, wasDue, sessionKey, onGraded });
-  const recorder = useRecorder({
+  const { answer, changeAnswer, send, sending, micStatus, toggleMic } = useAnswerDraft({
     cardId: card.id,
     sessionKey,
-    onText: (text) => setAnswer((typed) => appendTranscript(typed, text)),
+    onSubmit: (text) => void submit(text),
     onError: onToast,
   });
   const showNext = phase.kind === "graded" || (phase.kind === "selfGrade" && phase.chosen !== null);
@@ -378,12 +377,13 @@ function CardStep({
       {phase.kind === "answering" ? (
         <AnswerBox
           value={answer}
-          onChangeText={setAnswer}
-          onSubmit={() => void submit(answer)}
+          onChangeText={changeAnswer}
+          onSubmit={send}
+          sending={sending}
           onDrop={onDrop}
-          showMic={micVisible(online, recorder.status)}
-          micStatus={recorder.status}
-          onMic={recorder.toggle}
+          showMic={micVisible(online, micStatus)}
+          micStatus={micStatus}
+          onMic={toggleMic}
         />
       ) : null}
       {phase.kind === "grading" ? <GradingCard answer={phase.answer} acceptedAnswer={card.answer} acceptedDetail={card.detail} /> : null}

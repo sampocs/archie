@@ -21,6 +21,8 @@ type AnswerBoxProps = {
   value: string;
   onChangeText: (text: string) => void;
   onSubmit: () => void;
+  // ↑ was pressed mid-dictation: the answer goes once its transcript lands.
+  sending: boolean;
   onDrop: () => void;
   // Hidden offline: transcription needs the server.
   showMic: boolean;
@@ -28,11 +30,12 @@ type AnswerBoxProps = {
   onMic: () => void;
 };
 
-/** The white answer card: type or dictate, then ↑ (or "Show answer" with an empty box); Drop sits bottom-left. */
-export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micStatus, onMic }: AnswerBoxProps) {
+/** The white answer card: type or dictate, then ↑ (or "Show answer" with nothing typed or being said); Drop sits bottom-left. */
+export function AnswerBox({ value, onChangeText, onSubmit, sending, onDrop, showMic, micStatus, onMic }: AnswerBoxProps) {
   const theme = useTheme();
   const allowFontScaling = useAllowFontScaling();
-  const empty = value.trim() === "";
+  // Words being dictated count as an answer, so ↑ sends them rather than offering "Show answer".
+  const empty = value.trim() === "" && micStatus === "idle";
   // With the keyboard up, a tap that lands on no control only closes it, so a near miss on ↑ would need a second press.
   // The tools' hit areas therefore meet between the buttons and reach the text above and the card's edges.
   const betweenTools = theme.spacing.md / 2;
@@ -85,7 +88,7 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
                 },
               ]}
             >
-              {micStatus === "transcribing" ? (
+              {micStatus === "transcribing" && !sending ? (
                 <ActivityIndicator color={theme.colors.ink2} />
               ) : (
                 <Ionicons
@@ -111,9 +114,13 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
               },
             ]}
           >
-            <Text variant="headline" tone="onChrome" style={{ fontSize: empty ? 15 : 22 }}>
-              {empty ? "Show answer" : "↑"}
-            </Text>
+            {sending ? (
+              <ActivityIndicator color={theme.colors.onChrome} />
+            ) : (
+              <Text variant="headline" tone="onChrome" style={{ fontSize: empty ? 15 : 22 }}>
+                {empty ? "Show answer" : "↑"}
+              </Text>
+            )}
           </Pressable>
         </View>
       </View>

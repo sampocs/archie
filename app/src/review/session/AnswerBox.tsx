@@ -1,5 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import type { RecorderStatus } from "@/review/useRecorder";
 import { Card } from "@/theme/components/Card";
@@ -7,13 +6,12 @@ import { useAllowFontScaling } from "@/theme/fontScaling";
 import { Text } from "@/theme/components/Text";
 import { textStyles } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
+import { INPUT_TOOL_SIZE, MicButton, SendButton } from "@/ui/InputTools";
 
 // The grade endpoint takes up to 4000 characters.
 const MAX_ANSWER_LENGTH = 4000;
-const ROUND_BUTTON = 48;
-const MIC_ICON_SIZE = 26;
 const MIN_BOX_HEIGHT = 210;
-// About six lines: past this the answer scrolls inside the box, so a long transcript can't push the box and its
+// About seven lines: past this the answer scrolls inside the box, so a long transcript can't push the box and its
 // ↑ under the keyboard, where neither can be reached.
 const MAX_INPUT_HEIGHT = 148;
 
@@ -23,23 +21,27 @@ type AnswerBoxProps = {
   onSubmit: () => void;
   // ↑ was pressed mid-dictation: the answer goes once its transcript lands.
   sending: boolean;
-  onDrop: () => void;
   // Hidden offline: transcription needs the server.
   showMic: boolean;
   micStatus: RecorderStatus;
   onMic: () => void;
 };
 
-/** The white answer card: type or dictate, then ↑ (or "Show answer" with nothing typed or being said); Drop sits bottom-left. */
-export function AnswerBox({ value, onChangeText, onSubmit, sending, onDrop, showMic, micStatus, onMic }: AnswerBoxProps) {
+/**
+ * The white answer card: type or dictate, then ↑. With nothing typed or being said the mic is the dark button and
+ * "Show answer" sits quietly bottom-left; an answer swaps both for ↑.
+ */
+export function AnswerBox({ value, onChangeText, onSubmit, sending, showMic, micStatus, onMic }: AnswerBoxProps) {
   const theme = useTheme();
   const allowFontScaling = useAllowFontScaling();
   // Words being dictated count as an answer, so ↑ sends them rather than offering "Show answer".
-  const empty = value.trim() === "" && micStatus === "idle";
+  const untyped = value.trim() === "";
+  const empty = untyped && micStatus === "idle";
   // With the keyboard up, a tap that lands on no control only closes it, so a near miss on ↑ would need a second press.
   // The tools' hit areas therefore meet between the buttons and reach the text above and the card's edges.
   const betweenTools = theme.spacing.md / 2;
   const toolSlop = { top: theme.spacing.md, bottom: theme.spacing.lg, left: betweenTools, right: betweenTools };
+  const lastToolSlop = { ...toolSlop, right: theme.spacing.lg };
 
   return (
     <Card style={[styles.box, { borderRadius: theme.radii.textBox, gap: theme.spacing.md }]}>
@@ -52,76 +54,45 @@ export function AnswerBox({ value, onChangeText, onSubmit, sending, onDrop, show
         maxLength={MAX_ANSWER_LENGTH}
         placeholder="Type or say your answer"
         placeholderTextColor={theme.colors.ink3}
-        style={[textStyles.readingBody, styles.input, { color: theme.colors.ink }]}
+        style={[styles.input, { color: theme.colors.ink }]}
       />
       <View style={styles.toolbar}>
-        <Pressable
-          testID="review-drop"
-          accessibilityRole="button"
-          onPress={onDrop}
-          hitSlop={8}
-          style={{
-            backgroundColor: theme.colors.press,
-            borderRadius: theme.radii.chipSmall,
-            paddingHorizontal: theme.spacing.md,
-            paddingVertical: 7,
-          }}
-        >
-          <Text variant="secondary" tone="ink2" style={{ fontFamily: textStyles.headline.fontFamily }}>
-            Drop
-          </Text>
-        </Pressable>
-        <View style={[styles.tools, { gap: theme.spacing.md }]}>
-          {showMic ? (
-            <Pressable
-              testID="review-mic"
-              accessibilityRole="button"
-              accessibilityLabel={micStatus === "recording" ? "Stop recording" : "Record your answer"}
-              onPress={onMic}
-              disabled={micStatus === "transcribing"}
-              hitSlop={toolSlop}
-              style={({ pressed }) => [
-                styles.round,
-                {
-                  backgroundColor: micStatus === "recording" ? theme.signals.missed : theme.colors.press,
-                  opacity: sending ? 0.4 : pressed ? 0.6 : 1,
-                },
-              ]}
-            >
-              {micStatus === "transcribing" && !sending ? (
-                <ActivityIndicator color={theme.colors.ink2} />
-              ) : (
-                <Ionicons
-                  name={micStatus === "recording" ? "stop" : "mic-outline"}
-                  size={MIC_ICON_SIZE}
-                  color={micStatus === "recording" ? "#FFFFFF" : theme.colors.ink}
-                />
-              )}
-            </Pressable>
-          ) : null}
+        {empty ? (
           <Pressable
             testID="review-submit"
             accessibilityRole="button"
-            accessibilityLabel={empty ? "Show answer" : "Submit answer"}
             onPress={onSubmit}
-            hitSlop={{ ...toolSlop, right: theme.spacing.lg }}
-            style={({ pressed }) => [
-              empty ? styles.pill : styles.round,
-              {
-                backgroundColor: theme.colors.chrome,
-                paddingHorizontal: empty ? theme.spacing.lg : 0,
-                opacity: pressed ? 0.6 : 1,
-              },
-            ]}
+            hitSlop={{ ...toolSlop, left: theme.spacing.lg, right: theme.spacing.lg }}
+            style={({ pressed }) => [styles.showAnswer, { opacity: pressed ? 0.4 : 1 }]}
           >
-            {sending ? (
-              <ActivityIndicator color={theme.colors.onChrome} />
-            ) : (
-              <Text variant="headline" tone="onChrome" style={{ fontSize: empty ? 15 : 22 }}>
-                {empty ? "Show answer" : "↑"}
-              </Text>
-            )}
+            <Text variant="headline" tone="ink2" style={{ fontSize: 15 }}>
+              Show answer
+            </Text>
           </Pressable>
+        ) : null}
+        {/* A dictation started from an empty box keeps the mic at the right edge, with ↑ to its left: ↑ in the mic's
+            place would turn the tap meant to stop recording into a send. */}
+        <View style={[styles.tools, { flexDirection: untyped ? "row-reverse" : "row", gap: theme.spacing.md }]}>
+          {showMic ? (
+            <MicButton
+              testID="review-mic"
+              accessibilityLabel={micStatus === "recording" ? "Stop recording" : "Record your answer"}
+              status={micStatus}
+              onPress={onMic}
+              primary={empty}
+              dimmed={sending}
+              hitSlop={untyped ? lastToolSlop : toolSlop}
+            />
+          ) : null}
+          {empty ? null : (
+            <SendButton
+              testID="review-submit"
+              accessibilityLabel="Submit answer"
+              onPress={onSubmit}
+              busy={sending}
+              hitSlop={untyped ? toolSlop : lastToolSlop}
+            />
+          )}
         </View>
       </View>
     </Card>
@@ -130,15 +101,18 @@ export function AnswerBox({ value, onChangeText, onSubmit, sending, onDrop, show
 
 const styles = StyleSheet.create({
   box: { minHeight: MIN_BOX_HEIGHT, justifyContent: "space-between" },
-  input: { flexGrow: 1, minHeight: 108, maxHeight: MAX_INPUT_HEIGHT, textAlignVertical: "top", padding: 0 },
-  toolbar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  tools: { flexDirection: "row", alignItems: "center" },
-  round: {
-    width: ROUND_BUTTON,
-    height: ROUND_BUTTON,
-    borderRadius: ROUND_BUTTON / 2,
-    alignItems: "center",
-    justifyContent: "center",
+  input: {
+    // No lineHeight: iOS sets the text at the bottom of a taller line but draws the cursor from its top, so the cursor
+    // would sit higher than the words.
+    fontFamily: textStyles.readingBody.fontFamily,
+    fontSize: textStyles.readingBody.fontSize,
+    flexGrow: 1,
+    minHeight: 108,
+    maxHeight: MAX_INPUT_HEIGHT,
+    textAlignVertical: "top",
+    padding: 0,
   },
-  pill: { height: ROUND_BUTTON, borderRadius: ROUND_BUTTON / 2, alignItems: "center", justifyContent: "center" },
+  toolbar: { flexDirection: "row", alignItems: "center" },
+  tools: { alignItems: "center", marginLeft: "auto" },
+  showAnswer: { height: INPUT_TOOL_SIZE, justifyContent: "center" },
 });

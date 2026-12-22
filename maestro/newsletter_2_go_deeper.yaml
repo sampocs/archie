@@ -77,6 +77,11 @@ appId: com.sampocs.archie
     id: "source-cards-see-all"
 - assertVisible:
     id: "source-cards-list"
-# The list-or-pager choice is shared with card sets, so put it back for later flows.
+# The list-or-pager choice is shared with card sets, so put it back for later flows. Its link sits under the list,
+# off-screen when the model wrote more than a few cards.
+- scrollUntilVisible:
+    element:
+      id: "source-cards-one-at-a-time"
+    direction: DOWN
 - tapOn:
     id: "source-cards-one-at-a-time"

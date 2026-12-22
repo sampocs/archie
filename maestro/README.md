@@ -23,7 +23,7 @@ UI flows that drive the debug app on the iOS simulator against the local backend
 | `topics.yaml` | Topics: add, remove and restore a topic |
 | `finish_item.yaml` | Finish an item offline with "Make cards" ticked: it leaves the queue, lands in the finished state, "Cards saved for later" shows, Today's banner offers to finish its cards once back online, and no cards were written |
 | `topic_picker.yaml` | Signs in as `picker-user` (no topics chosen yet), the topic picker appears, pick topics and continue |
-| `today_primer.yaml` | finish an article with "Parts lost me", its queued primer appears in Up next, open it, Mark as done (real keys, a few cents) |
+| `today_primer.yaml` | finish an article with "Queue the primer" ticked, its queued primer appears in Up next, open it, Mark as done (real keys, a few cents) |
 | `takes.yaml` | Write a take from the Library ＋, open it from Takes, edit it into version 2, see Earlier versions and version 1, delete it |
 | `takes_clean.yaml` | Write a take with Clean it up on (whitelisted, a few cents), see the cleaned take, See what you said, and its cards |
 | `newsletter_*.yaml` + `run_newsletter.sh` | Log in, deliver a newsletter through `/ingest/email`, Add to queue then Undo (toast), Make cards from the ••• menu opens a chat about it, and saving its proposed cards puts them on the newsletter |

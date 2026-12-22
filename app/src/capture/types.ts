@@ -1,7 +1,8 @@
 export type Intent = "finished" | "queue";
 /** What a capture does: a library intent, or saving the link into a collection (never a source). */
 export type Destination = Intent | "collection";
-export type Reaction = "easy" | "mostly" | "lost";
+// How much of the source the owner took in. Older sources may carry the retired easy / mostly / lost verdicts.
+export type Reaction = "skimmed" | "full";
 export type CollectionPick = { kind: "existing"; id: string } | { kind: "new"; name: string };
 export type CaptureChoice = {
   intent: Destination | null;

@@ -38,7 +38,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "intent-finished"
 - tapOn:
-    id: "reaction-easy"
+    id: "reaction-full"
 - tapOn:
     id: "add-save"
 # Saving lands on Library; open the source (its card shows the URL until the worker's title replaces it).

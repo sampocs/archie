@@ -15,6 +15,9 @@ import { useNow } from "@/ui/useNow";
 type SourceRow = typeof schema.sources.$inferSelect;
 
 export const REACTION_LABELS: Record<string, string> = {
+  skimmed: "Skimmed",
+  full: "All of it",
+  // Retired verdicts, still on older sources.
   easy: "Easy",
   mostly: "Mostly followed",
   lost: "Parts lost me",

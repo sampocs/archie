@@ -90,7 +90,7 @@ describe("addSource", () => {
     const finishedId = await addSource(db, {
       url: "https://example.com/f",
       intent: "finished",
-      reaction: "lost",
+      reaction: "skimmed",
       note: "the second half",
     });
     const queuedId = await addSource(db, { url: "https://example.com/q", intent: "queue", queuePrimer: true });
@@ -100,7 +100,7 @@ describe("addSource", () => {
       id: finishedId,
       url: "https://example.com/f",
       intent: "finished",
-      reaction: "lost",
+      reaction: "skimmed",
       note: "the second half",
     });
     expect(payloads).toContainEqual({ id: queuedId, url: "https://example.com/q", intent: "queue", queue_primer: true });
@@ -204,20 +204,20 @@ const seedPrimer = (db: AppDb, sourceId: string) =>
     .run();
 
 describe("finishSource", () => {
-  it("marks a lost source consumed without queueing its primer, and leaves an empty note out of the payload", () => {
+  it("marks a skimmed source consumed without queueing its primer, and leaves an empty note out of the payload", () => {
     const db = makeTestDb();
     seedSource(db, { state: "queued", snoozedUntil: "2026-11-09T14:00:00.000Z" });
 
-    finishSource(db, { sourceId: "s1", reaction: "lost", note: null, queuePrimer: false });
+    finishSource(db, { sourceId: "s1", reaction: "skimmed", note: null, queuePrimer: false });
 
     expect(sourceById(db, "s1")).toMatchObject({
       state: "consumed",
-      reaction: "lost",
+      reaction: "skimmed",
       snoozedUntil: null,
       primerQueuePosition: null,
       processing: "ready",
     });
-    expect(outboxEntries(db)).toEqual([{ type: "finish_source", payload: { id: "s1", reaction: "lost" } }]);
+    expect(outboxEntries(db)).toEqual([{ type: "finish_source", payload: { id: "s1", reaction: "skimmed" } }]);
   });
 
   it("queues the primer at the top of the shared queue when asked", () => {
@@ -227,11 +227,11 @@ describe("finishSource", () => {
     seedSource(db, { id: "s1", state: "queued", queuePosition: 3 });
     seedPrimer(db, "s1");
 
-    finishSource(db, { sourceId: "s1", reaction: "lost", note: null, queuePrimer: true });
+    finishSource(db, { sourceId: "s1", reaction: "skimmed", note: null, queuePrimer: true });
 
     expect(sourceById(db, "s1")).toMatchObject({ state: "consumed", primerQueuePosition: -6, processing: "ready" });
     expect(outboxEntries(db)).toEqual([
-      { type: "finish_source", payload: { id: "s1", reaction: "lost", queue_primer: true } },
+      { type: "finish_source", payload: { id: "s1", reaction: "skimmed", queue_primer: true } },
     ]);
   });
 

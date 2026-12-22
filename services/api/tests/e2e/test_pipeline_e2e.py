@@ -55,7 +55,7 @@ def test_a_finished_article_becomes_a_ready_source_with_a_summary_and_a_primer_b
     """Sharing an article as finished: fetch, analyze and primer run, and one pull carries everything, costed."""
     authed = live_stack.authed(live_stack.sign_in(is_whitelisted=True))
     source_id = str(uuid.uuid4())
-    payload = {"id": source_id, "url": ARTICLE_URL, "intent": "finished", "reaction": "easy", "note": "re-read yearly"}
+    payload = {"id": source_id, "url": ARTICLE_URL, "intent": "finished", "reaction": "full", "note": "re-read"}
 
     with _replay(request, "pipeline_article"):
         _push_add_source(authed, payload)
@@ -64,7 +64,7 @@ def test_a_finished_article_becomes_a_ready_source_with_a_summary_and_a_primer_b
     source = _row_by_id(pulled["rows"]["sources"], source_id)
     assert source["title"] == ARTICLE_TITLE
     assert (source["intent"], source["state"]) == ("finished", "consumed")
-    assert (source["reaction"], source["note"]) == ("easy", "re-read yearly")
+    assert (source["reaction"], source["note"]) == ("full", "re-read")
     assert source["processing_error"] is None
     _assert_summary_primer_and_no_cards(pulled, source_id)
     _assert_two_costed_calls(live_stack)

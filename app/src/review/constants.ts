@@ -7,6 +7,9 @@ export const AHEAD_DAYS = 3;
 // The time estimate: about this long per card.
 export const SECONDS_PER_CARD = 20;
 export const MAX_RECORDING_MS = 120_000;
+// How long an upload and its transcription may take before the user is asked to type instead; enough for a full
+// two-minute recording on a slow connection.
+export const TRANSCRIBE_TIMEOUT_MS = 30_000;
 // Reminders are planned this many days out.
 export const REMINDER_DAYS = 7;
 // "Shuffle" starts a session of up to this many random cards.

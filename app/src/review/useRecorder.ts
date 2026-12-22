@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { apiUpload } from "@/api/client";
 
-import { MAX_RECORDING_MS } from "./constants";
+import { MAX_RECORDING_MS, TRANSCRIBE_TIMEOUT_MS } from "./constants";
 import { uploadDurationMs } from "./sessionFlow";
 
 export type RecorderStatus = "idle" | "recording" | "transcribing";
@@ -59,13 +59,15 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   }
 
   async function start(): Promise<void> {
+    // Read before the first wait, so a cancel at any point while starting up is seen.
+    const startedTake = take.current;
     const permission = await AudioModule.requestRecordingPermissionsAsync();
     if (!permission.granted) {
       callbacks.current.onError(MIC_OFF_MESSAGE);
       return;
     }
 
-    const startedTake = take.current;
+    if (take.current !== startedTake) return;
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await recorder.prepareToRecordAsync();
     if (!mounted.current || take.current !== startedTake) {
@@ -102,8 +104,14 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     // Expo's fetch only sends file parts it can read bytes from: a File, not React Native's { uri, name, type }.
     form.append("audio", new File(uri) as unknown as Blob);
 
-    // Any failure (offline, 413, 503, the provider) reads the same to the user: type it instead.
-    const body = await apiUpload("/review/transcribe", { form, sessionKey }).catch(() => null);
+    // An answer sent mid-dictation waits on this, so a stalled upload must end.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TRANSCRIBE_TIMEOUT_MS);
+    // Any failure (offline, a timeout, 413, 503, the provider) reads the same to the user: type it instead.
+    const body = await apiUpload("/review/transcribe", { form, sessionKey, signal: controller.signal }).catch(
+      () => null,
+    );
+    clearTimeout(timer);
     const text = (body as { text?: unknown } | null)?.text;
     return typeof text === "string" ? text : null;
   }

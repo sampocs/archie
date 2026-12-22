@@ -3,15 +3,23 @@ import { createRoot } from "test-renderer";
 
 import { apiUpload } from "@/api/client";
 
+import { TRANSCRIBE_TIMEOUT_MS } from "./constants";
 import { NOTHING_HEARD_MESSAGE, useAnswerDraft } from "./useAnswerDraft";
 import { TRANSCRIBE_FAILED_MESSAGE } from "./useRecorder";
 
 jest.mock("@/api/client", () => ({ apiUpload: jest.fn() }));
 jest.mock("expo-file-system", () => ({ File: class {} }));
+const mockRecord = jest.fn();
+const mockPermission = jest.fn(async () => ({ granted: true }));
 jest.mock("expo-audio", () => {
-  const recorder = { uri: "file:///answer.m4a", prepareToRecordAsync: async () => {}, record: () => {}, stop: async () => {} };
+  const recorder = {
+    uri: "file:///answer.m4a",
+    prepareToRecordAsync: async () => {},
+    record: () => mockRecord(),
+    stop: async () => {},
+  };
   return {
-    AudioModule: { requestRecordingPermissionsAsync: async () => ({ granted: true }) },
+    AudioModule: { requestRecordingPermissionsAsync: () => mockPermission() },
     RecordingPresets: {},
     setAudioModeAsync: async () => {},
     useAudioRecorder: () => recorder,
@@ -104,6 +112,40 @@ describe("sending an answer", () => {
 
     expect(submitted).toEqual([]);
     expect(errors).toEqual([NOTHING_HEARD_MESSAGE]);
+    await close();
+  });
+
+  it("gives up on a stalled upload, so the answer can be sent as typed", async () => {
+    jest.useFakeTimers();
+    upload.mockImplementationOnce(
+      (_path, { signal }) => new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(new Error()))),
+    );
+    const { latest, submitted, errors, press, close } = await openDraft();
+    await press((draft) => draft.toggleMic());
+    await press((draft) => draft.send());
+    expect(latest.draft.sending).toBe(true);
+
+    await act(async () => jest.advanceTimersByTime(TRANSCRIBE_TIMEOUT_MS));
+    expect(latest.draft.sending).toBe(false);
+    expect(errors).toEqual([TRANSCRIBE_FAILED_MESSAGE]);
+    expect(submitted).toEqual([]);
+    await close();
+    jest.useRealTimers();
+  });
+
+  it("while the mic is still starting, sends at once and never starts recording", async () => {
+    mockRecord.mockClear();
+    let allow: (permission: { granted: boolean }) => void = () => {};
+    mockPermission.mockReturnValueOnce(new Promise((resolve) => (allow = resolve)));
+    const { latest, submitted, press, close } = await openDraft();
+    await press((draft) => draft.changeAnswer("inflation"));
+    await press((draft) => draft.toggleMic());
+    await press((draft) => draft.send());
+    expect(submitted).toEqual(["inflation"]);
+
+    await act(async () => allow({ granted: true }));
+    expect(mockRecord).not.toHaveBeenCalled();
+    expect(latest.draft.micStatus).toBe("idle");
     await close();
   });
 

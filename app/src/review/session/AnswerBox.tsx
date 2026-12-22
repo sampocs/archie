@@ -84,7 +84,7 @@ export function AnswerBox({ value, onChangeText, onSubmit, sending, onDrop, show
                 styles.round,
                 {
                   backgroundColor: micStatus === "recording" ? theme.signals.missed : theme.colors.press,
-                  opacity: pressed ? 0.6 : 1,
+                  opacity: sending ? 0.4 : pressed ? 0.6 : 1,
                 },
               ]}
             >

@@ -82,7 +82,7 @@ The ＋ in the Library header opens the add sheet: the same Finished / Queue flo
 
 ### Review
 - **Open recall only.** No multiple choice, because it gives away the answer.
-- Answer by **typing or voice**. Voice goes through Groq Whisper with the card as vocabulary; the mic is hidden offline.
+- Answer by **typing or voice**. Voice goes through Groq Whisper with the card as vocabulary; the mic is hidden offline. The mic is the dark button until there is an answer, then ↑ is; **Show answer** is plain text beside it, shown only while the box is empty. **Drop card** is in the ••• menu at the top.
 - **Graded on the idea, not the wording**, with three outcomes: *got it / partly / missed*. Grading is Haiku. After 3 seconds, on an error, or offline, the screen shows the model answer and I grade myself.
 - **A short answer plus detail.** Each card has a short graded answer and 0-3 detail lines, shown after answering and never graded; the grader grades only the answer.
 - **I can always override** a grade ("actually I knew that").

@@ -36,6 +36,7 @@ import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
+import { MoreMenu } from "@/ui/NativeMenu";
 import { Toast } from "@/ui/Toast";
 
 const PROGRESS_BAR_HEIGHT = 3;
@@ -246,9 +247,26 @@ export default function ReviewSessionScreen() {
             </Text>
           </Pressable>
           {ids.length > 0 && !done ? (
-            <Text testID="review-progress" variant="monoLabel" tone="ink3">
-              {`${index + 1} of ${ids.length}`}
-            </Text>
+            <View style={[styles.headerRight, { gap: theme.spacing.md }]}>
+              <Text testID="review-progress" variant="monoLabel" tone="ink3">
+                {`${index + 1} of ${ids.length}`}
+              </Text>
+              {currentId && !cardGone ? (
+                <MoreMenu
+                  testID="review-menu"
+                  accessibilityLabel="Card options"
+                  items={[
+                    {
+                      label: "Drop card",
+                      testID: "review-drop",
+                      icon: "trash",
+                      destructive: true,
+                      onPress: () => drop(currentId),
+                    },
+                  ]}
+                />
+              ) : null}
+            </View>
           ) : null}
         </View>
         {ids.length > 0 && !done ? (
@@ -380,7 +398,6 @@ function CardStep({
           onChangeText={changeAnswer}
           onSubmit={send}
           sending={sending}
-          onDrop={onDrop}
           showMic={micVisible(online, micStatus)}
           micStatus={micStatus}
           onMic={toggleMic}
@@ -452,6 +469,7 @@ function Empty({ onBack }: { onBack: () => void }) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12 },
+  headerRight: { flexDirection: "row", alignItems: "center" },
   close: { width: 44, height: 44, marginVertical: -12, marginLeft: -15, alignItems: "center", justifyContent: "center" },
   bar: { height: PROGRESS_BAR_HEIGHT, borderRadius: 2, overflow: "hidden" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center" },

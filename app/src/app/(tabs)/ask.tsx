@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Composer } from "@/ask/Composer";
 import { useAskAvailable } from "@/ask/useAskAvailable";
+import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { TabBarInsetContext } from "@/theme/tabBarInset";
@@ -59,31 +60,37 @@ export default function AskScreen() {
               router.push("/ask/history");
             }}
             hitSlop={8}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: theme.spacing.sm,
-              height: HISTORY_PILL_HEIGHT,
-              paddingHorizontal: theme.spacing.md,
-              borderRadius: HISTORY_PILL_HEIGHT / 2,
-              backgroundColor: theme.colors.press,
-            }}
           >
-            <Ionicons name="time-outline" size={HISTORY_ICON_SIZE} color={theme.colors.ink} />
-            <Text variant="secondary">History</Text>
+            <Card
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: theme.spacing.sm,
+                height: HISTORY_PILL_HEIGHT,
+                paddingVertical: 0,
+                paddingHorizontal: theme.spacing.md,
+                borderRadius: HISTORY_PILL_HEIGHT / 2,
+              }}
+            >
+              <Ionicons name="time-outline" size={HISTORY_ICON_SIZE} color={theme.colors.ink} />
+              <Text variant="secondary">History</Text>
+            </Card>
           </Pressable>
         </View>
         {/* Spacers above and below (1 : 2) hold the question about a third of the way down, and lift it with the keyboard. */}
         <View style={{ flex: 1 }} />
         <View style={{ gap: theme.spacing.lg }}>
           <Text variant="articleTitle">What do you want to understand?</Text>
-          <Composer
-            variant="hero"
-            placeholder="Ask about anything"
-            disabled={!online}
-            disabledLabel="Ask needs a connection"
-            onSend={(text) => router.push({ pathname: "/ask/[id]", params: { id: randomUUID(), q: text } })}
-          />
+          {/* Out to the card gutter, so the box's edges line up with cards on the other tabs. */}
+          <View style={{ marginHorizontal: theme.spacing.gutterCards - theme.spacing.gutterText }}>
+            <Composer
+              variant="hero"
+              placeholder="Ask about anything"
+              disabled={!online}
+              disabledLabel="Ask needs a connection"
+              onSend={(text) => router.push({ pathname: "/ask/[id]", params: { id: randomUUID(), q: text } })}
+            />
+          </View>
         </View>
         <View style={{ flex: 2 }} />
       </Pressable>

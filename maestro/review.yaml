@@ -60,9 +60,12 @@ appId: com.sampocs.archie
       notVisible:
         id: "review-done"
     commands:
-      # The last Drop swaps in the Done screen, which can land after the loop's check; don't fail on that tap.
+      # The last Drop swaps in the Done screen, which can land after the loop's check; don't fail on those taps.
       - tapOn:
-          id: "review-drop"
+          id: "review-menu"
+          optional: true
+      - tapOn:
+          text: "Drop card"
           optional: true
 - assertVisible:
     id: "review-done"

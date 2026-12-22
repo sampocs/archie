@@ -10,12 +10,12 @@ import { useTheme } from "@/theme/useTheme";
 
 // The grade endpoint takes up to 4000 characters.
 const MAX_ANSWER_LENGTH = 4000;
-const ROUND_BUTTON = 36;
-const MIC_ICON_SIZE = 20;
+const ROUND_BUTTON = 48;
+const MIC_ICON_SIZE = 26;
 const MIN_BOX_HEIGHT = 210;
 // About six lines: past this the answer scrolls inside the box, so a long transcript can't push the box and its
 // ↑ under the keyboard, where neither can be reached.
-const MAX_INPUT_HEIGHT = 160;
+const MAX_INPUT_HEIGHT = 148;
 
 type AnswerBoxProps = {
   value: string;
@@ -33,6 +33,10 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
   const theme = useTheme();
   const allowFontScaling = useAllowFontScaling();
   const empty = value.trim() === "";
+  // With the keyboard up, a tap that lands on no control only closes it, so a near miss on ↑ would need a second press.
+  // The tools' hit areas therefore meet between the buttons and reach the text above and the card's edges.
+  const betweenTools = theme.spacing.md / 2;
+  const toolSlop = { top: theme.spacing.md, bottom: theme.spacing.lg, left: betweenTools, right: betweenTools };
 
   return (
     <Card style={[styles.box, { borderRadius: theme.radii.textBox, gap: theme.spacing.md }]}>
@@ -64,7 +68,7 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
             Drop
           </Text>
         </Pressable>
-        <View style={[styles.tools, { gap: theme.spacing.sm }]}>
+        <View style={[styles.tools, { gap: theme.spacing.md }]}>
           {showMic ? (
             <Pressable
               testID="review-mic"
@@ -72,10 +76,12 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
               accessibilityLabel={micStatus === "recording" ? "Stop recording" : "Record your answer"}
               onPress={onMic}
               disabled={micStatus === "transcribing"}
-              style={[
+              hitSlop={toolSlop}
+              style={({ pressed }) => [
                 styles.round,
                 {
                   backgroundColor: micStatus === "recording" ? theme.signals.missed : theme.colors.press,
+                  opacity: pressed ? 0.6 : 1,
                 },
               ]}
             >
@@ -95,12 +101,17 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
             accessibilityRole="button"
             accessibilityLabel={empty ? "Show answer" : "Submit answer"}
             onPress={onSubmit}
-            style={[
+            hitSlop={{ ...toolSlop, right: theme.spacing.lg }}
+            style={({ pressed }) => [
               empty ? styles.pill : styles.round,
-              { backgroundColor: theme.colors.chrome, paddingHorizontal: empty ? theme.spacing.md : 0 },
+              {
+                backgroundColor: theme.colors.chrome,
+                paddingHorizontal: empty ? theme.spacing.lg : 0,
+                opacity: pressed ? 0.6 : 1,
+              },
             ]}
           >
-            <Text variant="headline" tone="onChrome" style={empty ? { fontSize: 13.5 } : undefined}>
+            <Text variant="headline" tone="onChrome" style={{ fontSize: empty ? 15 : 22 }}>
               {empty ? "Show answer" : "↑"}
             </Text>
           </Pressable>
@@ -112,7 +123,7 @@ export function AnswerBox({ value, onChangeText, onSubmit, onDrop, showMic, micS
 
 const styles = StyleSheet.create({
   box: { minHeight: MIN_BOX_HEIGHT, justifyContent: "space-between" },
-  input: { flexGrow: 1, minHeight: 120, maxHeight: MAX_INPUT_HEIGHT, textAlignVertical: "top", padding: 0 },
+  input: { flexGrow: 1, minHeight: 108, maxHeight: MAX_INPUT_HEIGHT, textAlignVertical: "top", padding: 0 },
   toolbar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   tools: { flexDirection: "row", alignItems: "center" },
   round: {

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
 
 import { saveToCollection } from "@/collections/saveToCollection";
-import { addBook, addSource } from "@/db/actions";
+import { addBook, addSource, markNoteCardsWaiting } from "@/db/actions";
 import { db } from "@/db/client";
 import {
   sharedBookFromParams,
@@ -32,7 +32,8 @@ export default function ShareScreen() {
         saveToCollection(sharedItem);
         requestSync();
       } else if (shared) {
-        await addSource(db, shared);
+        const sourceId = await addSource(db, shared);
+        if (shared.makeCards) markNoteCardsWaiting(db, sourceId);
         requestSync();
       }
       router.replace("/(tabs)/library");

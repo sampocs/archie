@@ -1,4 +1,4 @@
-import { droppedWaiting, waitingBanner, waitingSubject, type WaitingRow, type WaitingSource } from "./waiting";
+import { droppedWaiting, mergedWaiting, waitingBanner, waitingSubject, type WaitingRow, type WaitingSource } from "./waiting";
 
 const note = (overrides: Partial<WaitingSource>): WaitingSource => ({
   id: "n1",
@@ -7,6 +7,8 @@ const note = (overrides: Partial<WaitingSource>): WaitingSource => ({
   kind: "note",
   deletedAt: null,
   cardsOff: 0,
+  processing: "ready",
+  mergedIntoId: null,
   ...overrides,
 });
 const waiting = (sourceId: string, waitingAt: string): WaitingRow => ({ sourceId, waitingAt });
@@ -62,6 +64,14 @@ describe("waitingBanner", () => {
     expect(waitingSubject({ ...banner, count: 1 })).toBe("An article");
   });
 
+  it("holds an item back until its summary is written, but offers one that failed", () => {
+    const rows = [waiting("n1", "2026-11-20T10:00:00Z")];
+
+    expect(waitingBanner(rows, [note({ processing: "pending" })])).toBeNull();
+    expect(waitingBanner(rows, [note({ processing: "processing" })])).toBeNull();
+    expect(waitingBanner(rows, [note({ processing: "failed" })])).toMatchObject({ sourceId: "n1" });
+  });
+
   it("is null when every waiting note was dropped", () => {
     expect(waitingBanner([waiting("n1", "2026-11-20T10:00:00Z")], [note({ deletedAt: "2026-11-20T11:00:00Z" })])).toBeNull();
   });
@@ -74,15 +84,28 @@ describe("waitingBanner", () => {
 });
 
 describe("droppedWaiting", () => {
-  it("returns missing, deleted, cards-off and chat-item rows, not live ones", () => {
+  it("returns deleted, cards-off and chat-item rows, not live, unsummarized, merged or not-yet-pulled ones", () => {
     const sources = [
       note({ id: "live" }),
+      note({ id: "new", processing: "pending" }),
+      note({ id: "merged", deletedAt: "2026-11-21T00:00:00Z", mergedIntoId: "live" }),
       note({ id: "deleted", deletedAt: "2026-11-21T00:00:00Z" }),
       note({ id: "off", cardsOff: 1 }),
       note({ id: "chat", kind: "chat" }),
     ];
-    const rows = ["live", "deleted", "off", "chat", "gone"].map((id) => waiting(id, "2026-11-20T10:00:00Z"));
+    const rows = ["live", "new", "merged", "deleted", "off", "chat", "unpulled"].map((id) => waiting(id, "2026-11-20T10:00:00Z"));
 
-    expect(droppedWaiting(rows, sources)).toEqual(["deleted", "off", "chat", "gone"]);
+    expect(droppedWaiting(rows, sources)).toEqual(["deleted", "off", "chat"]);
+  });
+});
+
+describe("mergedWaiting", () => {
+  it("points a merged item's row at the item it joined", () => {
+    const sources = [note({ id: "old" }), note({ id: "again", deletedAt: "2026-11-21T00:00:00Z", mergedIntoId: "old" })];
+    const row = waiting("again", "2026-11-20T10:00:00Z");
+
+    expect(mergedWaiting([row, waiting("old", "2026-11-19T10:00:00Z"), waiting("unpulled", "2026-11-18T10:00:00Z")], sources)).toEqual([
+      { row, intoId: "old" },
+    ]);
   });
 });

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Keyboard, Pressable, View } from "react-native";
 
 import { claudeShareId } from "@/ask/claudeShare";
+import { useAskAvailable } from "@/ask/useAskAvailable";
 import { useSession } from "@/auth/session";
 import { lookupBook } from "@/books/api";
 import {
@@ -25,7 +26,7 @@ import { promptCollectionName } from "@/collections/prompts";
 import { readLastCollectionId } from "@/collections/sharedCollections";
 import { saveToCollection } from "@/collections/saveToCollection";
 import { useCollectionsData } from "@/collections/useCollectionsData";
-import { addBook, addSource } from "@/db/actions";
+import { addBook, addSource, markNoteCardsWaiting } from "@/db/actions";
 import { db } from "@/db/client";
 import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
@@ -48,6 +49,7 @@ export default function AddScreen() {
   const theme = useTheme();
   const session = useSession();
   const network = Network.useNetworkState();
+  const offersCards = useAskAvailable() !== false;
   const [url, setUrl] = useState("");
   // The text as last typed, so a lookup answering after an edit is dropped instead of showing a stale match.
   const latestText = useRef("");
@@ -142,13 +144,14 @@ export default function AddScreen() {
       return;
     }
 
-    await addSource(db, {
+    const sourceId = await addSource(db, {
       url: url.trim(),
       intent: choice.intent,
       reaction: choice.reaction,
       note: choice.note.trim(),
       queuePrimer: choice.queuePrimer,
     });
+    if (choice.intent === "finished" && choice.makeCards && offersCards) markNoteCardsWaiting(db, sourceId);
     requestSync();
 
     // Save closes the sheet and stays on whatever presented it (Library).
@@ -199,6 +202,7 @@ export default function AddScreen() {
         <>
           <CaptureOptions
             value={choice}
+            offersCards={offersCards}
             onChange={(next) => {
               // Picking how to save means the link is in: drop the keyboard so Save (below the options) isn't hidden.
               Keyboard.dismiss();

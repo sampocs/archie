@@ -113,3 +113,31 @@ appId: com.sampocs.archie
 - assertVisible: "Change topic"
 - assertNotVisible: "Edit cards"
 - assertNotVisible: "Remove cards"
+# Adding a link as Finished offers Make cards too: it joins the banner once the worker is done with it. The relaunch
+# closes the menu.
+- launchApp
+- tapOn:
+    id: "tab-library"
+- tapOn:
+    id: "library-add"
+- extendedWaitUntil:
+    visible:
+      id: "add-url"
+    timeout: 10000
+- tapOn:
+    id: "add-url"
+- inputText: "https://example.org/"
+- tapOn: "Paste a link, or type a book's title."
+- tapOn:
+    id: "intent-finished"
+- assertVisible: "How far did you get?"
+- assertVisible: "Pick them on Today once the summary is ready"
+- tapOn:
+    id: "add-save"
+- tapOn:
+    id: "tab-today"
+- extendedWaitUntil:
+    visible:
+      id: "today-cards-waiting"
+      text: "Cards waiting for .*2 items.*"
+    timeout: 45000

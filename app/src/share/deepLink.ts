@@ -12,6 +12,7 @@ export type ShareParams = {
   reaction?: string;
   note?: string;
   queue_primer?: string;
+  make_cards?: string;
   collection?: string;
   collection_name?: string;
   book?: string;
@@ -25,12 +26,13 @@ export type SharedSource = {
   reaction: Reaction | null;
   note: string | null;
   queuePrimer: boolean;
+  makeCards: boolean;
 };
 
 // Reads the params of archie://share?… (built by `shareDeepLink`). `url` and `note` arrive encoded with
 // `encodeShareParam`, so they are decoded here. Returns null when there is nothing to save.
 export function sharedSourceFromParams(params: ShareParams): SharedSource | null {
-  const { url, intent, reaction, note, queue_primer: queuePrimer } = params;
+  const { url, intent, reaction, note, queue_primer: queuePrimer, make_cards: makeCards } = params;
   if (!url || !intent || !INTENTS.includes(intent)) return null;
 
   const isFinished = intent === "finished";
@@ -41,6 +43,7 @@ export function sharedSourceFromParams(params: ShareParams): SharedSource | null
     reaction: isFinished && reaction && REACTIONS.includes(reaction) ? (reaction as Reaction) : null,
     note: isFinished && note ? decodeShareParam(note) : null,
     queuePrimer: !isFinished && queuePrimer === "1",
+    makeCards: isFinished && makeCards === "1",
   };
 }
 

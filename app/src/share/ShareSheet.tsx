@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { useFonts } from "expo-font";
 import { close, openHostApp, type InitialProps } from "expo-share-extension";
 import { useEffect, useState } from "react";
@@ -33,6 +34,7 @@ import { useTheme } from "@/theme/useTheme";
 
 import { isUnpushedCollectionRejection } from "./rejection";
 import { resolveShare } from "./resolveShare";
+import { addSharedWaitingCards } from "./sharedWaitingCards";
 import {
   buildAddBookAction,
   buildCollectionShareActions,
@@ -135,7 +137,12 @@ export function ShareSheet(props: InitialProps) {
         return;
       }
 
-      const outcome = await submitShare([buildShareAction({ url, choice, capture })], sessionKey);
+      const sourceId = randomUUID();
+      const outcome = await submitShare([buildShareAction({ sourceId, url, choice, capture })], sessionKey);
+      if (outcome === "saved" && choice.intent === "finished" && choice.makeCards) {
+        // The source is saved either way; without this its cards can still be made from its ••• menu.
+        await addSharedWaitingCards(sourceId).catch(() => undefined);
+      }
       setPhase(outcome === "saved" ? { name: "saved" } : { name: "unreachable" });
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
@@ -227,6 +234,7 @@ function ShareBody({
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: theme.spacing.lg }}>
         <CaptureOptions
           value={choice}
+          offersCards
           onChange={onChange}
           collectionPicker={
             <CollectionChips

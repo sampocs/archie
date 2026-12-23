@@ -6,6 +6,7 @@ import { apiFetch } from "@/api/client";
 import { clearSharedCollections } from "@/collections/sharedCollections";
 import { db, seedSyncState } from "@/db/client";
 import * as schema from "@/db/schema";
+import { clearSharedWaitingCards } from "@/share/sharedWaitingCards";
 import { clearWidget } from "@/widget/publish";
 
 import { KEYCHAIN_KEY, LEGACY_OPTIONS, SHARED_OPTIONS } from "./keychain";
@@ -107,6 +108,7 @@ export async function clearSession(): Promise<void> {
     });
     // The share extension's copy of the collection names goes too, so the next account never sees them.
     await clearSharedCollections();
+    await clearSharedWaitingCards();
   } finally {
     setState({ status: "signedOut", sessionKey: null });
   }

@@ -14,7 +14,8 @@ export const SHARED_OPTIONS: SecureStore.SecureStoreOptions = { accessGroup: SHA
 export const LEGACY_OPTIONS: SecureStore.SecureStoreOptions = { accessGroup: LEGACY_KEYCHAIN_GROUP };
 
 // What the share extension uses: it never writes the session key and never touches the database (it reads and
-// writes only the collection items in `@/collections/sharedCollections`).
+// writes only the collection items in `@/collections/sharedCollections` and the waiting ids in
+// `@/share/sharedWaitingCards`).
 export async function readSharedSessionKey(): Promise<string | null> {
   return SecureStore.getItemAsync(KEYCHAIN_KEY, SHARED_OPTIONS);
 }

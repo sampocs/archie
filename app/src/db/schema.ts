@@ -370,8 +370,8 @@ export const cardChangeProposals = sqliteTable("card_change_proposals", {
   updatedAt: text("updated_at").notNull(),
 });
 
-// Notes whose owner tapped "Make cards later" while offline; Today's banner offers to finish them in a chat. Local to
-// this phone: never synced, never touched by a pull.
+// Items whose cards the owner wants but couldn't make yet (offline, or just added as Finished and still being
+// summarized); Today's banner offers to finish them in a chat. Local to this phone: never synced, never touched by a pull.
 export const waitingNoteCards = sqliteTable("waiting_note_cards", {
   sourceId: text("source_id").primaryKey(),
   waitingAt: text("waiting_at").notNull(),

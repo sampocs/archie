@@ -39,6 +39,7 @@ import { db } from "@/db/client";
 import * as SecureStore from "expo-secure-store";
 
 import { LAST_COLLECTION_KEY, SHARED_COLLECTIONS_KEY } from "@/collections/sharedCollections";
+import { SHARED_WAITING_CARDS_KEY } from "@/share/sharedWaitingCards";
 
 import { KEYCHAIN_KEY, LEGACY_KEYCHAIN_GROUP, SHARED_KEYCHAIN_GROUP } from "./keychain";
 import { clearSession, getSessionKey, migrateSessionKeyToSharedGroup, setSessionKey } from "./session";
@@ -47,6 +48,7 @@ const SHARED_SLOT = `${SHARED_KEYCHAIN_GROUP}/${KEYCHAIN_KEY}`;
 const LEGACY_SLOT = `${LEGACY_KEYCHAIN_GROUP}/${KEYCHAIN_KEY}`;
 const COLLECTIONS_SLOT = `${SHARED_KEYCHAIN_GROUP}/${SHARED_COLLECTIONS_KEY}`;
 const LAST_COLLECTION_SLOT = `${SHARED_KEYCHAIN_GROUP}/${LAST_COLLECTION_KEY}`;
+const WAITING_CARDS_SLOT = `${SHARED_KEYCHAIN_GROUP}/${SHARED_WAITING_CARDS_KEY}`;
 
 describe("shared Keychain group", () => {
   beforeEach(() => {
@@ -175,6 +177,7 @@ describe("clearSession", () => {
       .run();
     mockKeychain.set(COLLECTIONS_SLOT, '[{"id":"col1","name":"Bears hype"}]');
     mockKeychain.set(LAST_COLLECTION_SLOT, "col1");
+    mockKeychain.set(WAITING_CARDS_SLOT, '["s1"]');
   });
 
   it("bumps the epoch, revokes the session with the current key, then deletes the keychain item and wipes", async () => {
@@ -183,11 +186,12 @@ describe("clearSession", () => {
     await clearSession();
 
     expect(getSessionEpoch()).toBe(before + 1);
-    expect(mockCalls).toEqual(["/auth/logout:key-1", "keychain-delete", "keychain-delete", "keychain-delete", "keychain-delete"]);
+    expect(mockCalls).toEqual(["/auth/logout:key-1", ...Array(5).fill("keychain-delete")]);
     expect(mockKeychain.has(SHARED_SLOT)).toBe(false);
-    // The share extension's collection list and last pick go with the account.
+    // The share extension's collection list, last pick and waiting cards go with the account.
     expect(mockKeychain.has(COLLECTIONS_SLOT)).toBe(false);
     expect(mockKeychain.has(LAST_COLLECTION_SLOT)).toBe(false);
+    expect(mockKeychain.has(WAITING_CARDS_SLOT)).toBe(false);
     expect(db.select().from(schema.sources).all()).toEqual([]);
     expect(db.select().from(schema.artifacts).all()).toEqual([]);
     expect(db.select().from(schema.cards).all()).toEqual([]);

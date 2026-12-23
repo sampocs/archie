@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "expo-router";
-import { Pressable, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeOut, FadeOutUp, LinearTransition, useReducedMotion } from "react-native-reanimated";
 
 import { storyCountLabel } from "@/brief/brief";
@@ -17,7 +17,7 @@ import { RefresherCard } from "@/notes/RefresherCard";
 import { useWaitingBanner } from "@/notes/useWaitingBanner";
 import { type WaitingBanner, waitingSubject } from "@/notes/waiting";
 import { upNext } from "@/library/visibility";
-import { useLibraryData } from "@/library/useLibraryData";
+import { useTabLibraryState } from "@/library/LibraryDataProvider";
 import { QueueList } from "@/library/QueueList";
 import { useRowActions } from "@/library/rowActions";
 import { cardsWord } from "@/review/labels";
@@ -45,6 +45,7 @@ import { useOnline } from "@/ui/useOnline";
 import { publishWidgetSnapshot } from "@/widget/publish";
 import { widgetSnapshot } from "@/widget/widgetSnapshot";
 import { useNow } from "@/ui/useNow";
+import { useScrollPaging } from "@/ui/useScrollPaging";
 
 // Up next shows the queue a page at a time: the next page loads on scrolling near the end, or with Show more.
 const UP_NEXT_PAGE = 10;
@@ -61,7 +62,7 @@ export default function TodayScreen() {
   const theme = useTheme();
   const router = useRouter();
   const now = useNow();
-  const data = useLibraryData();
+  const { data } = useTabLibraryState();
   const reviewData = useReviewData();
   const dailyLimit = useDailyLimit();
   const problems = useProblems();
@@ -73,23 +74,13 @@ export default function TodayScreen() {
   const [problemsOpen, setProblemsOpen] = useState(false);
   // Up next is the combined queue: queued sources and queued primers.
   const queued = upNext(data.sources, now);
-  const [upNextLimit, setUpNextLimit] = useState(UP_NEXT_PAGE);
-  const moreQueued = Math.max(queued.length - upNextLimit, 0);
+  const {
+    limit: upNextLimit,
+    remaining: moreQueued,
+    showMore,
+    onScroll,
+  } = useScrollPaging({ total: queued.length, pageSize: UP_NEXT_PAGE, loadMoreDistance: LOAD_MORE_DISTANCE });
   const { rowActions, sheets } = useRowActions(data.sources);
-  // Scroll events keep coming while the next page renders; one page per content height, so a fling adds one.
-  const loadedAtHeight = useRef(0);
-
-  function showMore(): void {
-    setUpNextLimit((limit) => limit + UP_NEXT_PAGE);
-  }
-
-  function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>): void {
-    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-    if (moreQueued === 0 || contentSize.height === loadedAtHeight.current) return;
-    if (contentOffset.y + layoutMeasurement.height < contentSize.height - LOAD_MORE_DISTANCE) return;
-    loadedAtHeight.current = contentSize.height;
-    showMore();
-  }
   const view = useTodayTasks(data.sources, reviewData, dailyLimit, now);
   const celebration = useTodayCelebration(view.tasks, localDate(now));
 

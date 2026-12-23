@@ -1,5 +1,5 @@
 import type { LibraryData } from "./join";
-import { byWeek, entryKey, filterCounts, filterEntries, type LibraryEntry, type LibraryFilter } from "./sections";
+import { byWeek, entryKey, filterCounts, filterEntries, firstEntries, type LibraryEntry, type LibraryFilter } from "./sections";
 import { noteSource, sourceRow, topicPrimerRow, topicRow } from "./testRows";
 
 const NOW = new Date("2026-11-04T15:00:00Z");
@@ -138,4 +138,21 @@ describe("byWeek", () => {
     expect(ids(sections.earlier)).toEqual(["old"]);
     expect(ids(sections.snoozed)).toEqual(["primer-sleeping", "sleeping"]);
   });
+});
+
+it("a page of entries fills the sections in order and never reaches past its limit", () => {
+  const entry = (id: string): LibraryEntry => ({ kind: "source", source: sourceRow({ id }) });
+  const sections = {
+    thisWeek: [entry("new-1"), entry("new-2")],
+    earlier: [entry("old-1"), entry("old-2")],
+    snoozed: [entry("snoozed-1"), entry("snoozed-2")],
+  };
+  const keys = (limit: number): string[][] => {
+    const page = firstEntries(sections, limit);
+    return [page.thisWeek, page.earlier, page.snoozed].map((entries) => entries.map(entryKey));
+  };
+
+  expect(keys(1)).toEqual([["source-new-1"], [], []]);
+  expect(keys(3)).toEqual([["source-new-1", "source-new-2"], ["source-old-1"], []]);
+  expect(keys(5)).toEqual([["source-new-1", "source-new-2"], ["source-old-1", "source-old-2"], ["source-snoozed-1"]]);
 });

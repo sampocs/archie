@@ -100,6 +100,17 @@ export function byWeek(entries: LibraryEntry[], now: Date): WeekSections {
   };
 }
 
+/** The first `limit` entries across the sections, in the order the list shows them. */
+export function firstEntries(sections: WeekSections, limit: number): WeekSections {
+  const { thisWeek, earlier, snoozed } = sections;
+  const room = (above: number): number => Math.max(limit - above, 0);
+  return {
+    thisWeek: thisWeek.slice(0, limit),
+    earlier: earlier.slice(0, room(thisWeek.length)),
+    snoozed: snoozed.slice(0, room(thisWeek.length + earlier.length)),
+  };
+}
+
 function topicPrimerEntries(data: LibraryData): LibraryEntry[] {
   const topicsById = new Map(data.topics.map((topic) => [topic.id, topic]));
   return data.topicPrimers.flatMap((primer) => {

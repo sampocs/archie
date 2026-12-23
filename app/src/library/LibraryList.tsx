@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { ReactNode, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { useFirstSyncPending } from "@/sync/useSync";
 import { useTakesData } from "@/takes/useTakesData";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -26,6 +27,7 @@ import {
   entrySnoozedUntil,
   filterCounts,
   filterEntries,
+  firstEntries,
   LIBRARY_FILTERS,
   type LibraryEntry,
   type LibraryFilter,
@@ -39,8 +41,12 @@ import { statusTag, upNext } from "./visibility";
 
 type LibraryListProps = {
   data: LibraryData;
+  // Whether `data` has been read from the phone's database yet; until then an empty list says nothing.
+  loaded: boolean;
   query: string;
   filter: LibraryFilter;
+  // How many of the filter's rows to draw.
+  limit: number;
   onFilterChange: (filter: LibraryFilter) => void;
 };
 
@@ -65,11 +71,12 @@ export function LibraryList(props: LibraryListProps) {
   );
 }
 
-function LibraryListBody({ data, query, filter, onFilterChange }: LibraryListProps) {
+function LibraryListBody({ data, loaded, query, filter, limit, onFilterChange }: LibraryListProps) {
   const theme = useTheme();
   const now = useNow();
   const { rowActions, sheets } = useRowActions(data.sources);
   const searching = query.trim() !== "";
+  const empty = loaded ? <EmptyFilter data={data} /> : null;
 
   return (
     <View style={{ gap: theme.spacing.section }}>
@@ -83,9 +90,9 @@ function LibraryListBody({ data, query, filter, onFilterChange }: LibraryListPro
           {/* Newsletters from a sender nobody has allowed yet wait below them, also on every chip. */}
           <SenderCards pendingSenders={data.pendingSenders} />
           {filter === "queued" ? (
-            <QueueBody data={data} now={now} rowActions={rowActions} />
+            <QueueBody data={data} limit={limit} empty={empty} now={now} rowActions={rowActions} />
           ) : (
-            <WeekBody data={data} filter={filter} now={now} rowActions={rowActions} />
+            <WeekBody data={data} filter={filter} limit={limit} empty={empty} now={now} rowActions={rowActions} />
           )}
         </>
       )}
@@ -142,11 +149,13 @@ function FilterChips(props: {
   );
 }
 
-function QueueBody({ data, now, rowActions }: { data: LibraryData; now: Date; rowActions: RowActions }) {
+type BodyProps = { data: LibraryData; limit: number; empty: ReactNode; now: Date; rowActions: RowActions };
+
+function QueueBody({ data, limit, empty, now, rowActions }: BodyProps) {
   const queue = upNext(data.sources, now);
   const snoozed = byWeek(filterEntries(data, "queued"), now).snoozed;
 
-  if (queue.length === 0 && snoozed.length === 0) return <EmptyFilter />;
+  if (queue.length === 0 && snoozed.length === 0) return empty;
 
   return (
     <>
@@ -154,6 +163,7 @@ function QueueBody({ data, now, rowActions }: { data: LibraryData; now: Date; ro
         <GroupedList>
           <QueueList
             entries={queue}
+            limit={limit}
             rowActions={rowActions}
             renderRow={(entry) =>
               entry.kind === "source" ? (
@@ -165,16 +175,23 @@ function QueueBody({ data, now, rowActions }: { data: LibraryData; now: Date; ro
           />
         </GroupedList>
       ) : null}
-      <SnoozedSection entries={snoozed} filter="queued" now={now} rowActions={rowActions} />
+      <SnoozedSection
+        entries={snoozed.slice(0, Math.max(limit - queue.length, 0))}
+        total={snoozed.length}
+        filter="queued"
+        now={now}
+        rowActions={rowActions}
+      />
     </>
   );
 }
 
-function WeekBody(props: { data: LibraryData; filter: LibraryFilter; now: Date; rowActions: RowActions }) {
+function WeekBody(props: BodyProps & { filter: LibraryFilter }) {
   const entries = filterEntries(props.data, props.filter);
-  const sections = byWeek(entries, props.now);
+  const all = byWeek(entries, props.now);
+  const sections = firstEntries(all, props.limit);
 
-  if (entries.length === 0) return <EmptyFilter />;
+  if (entries.length === 0) return props.empty;
 
   const section = (title: string, sectionEntries: LibraryEntry[]): ReactNode =>
     sectionEntries.length === 0 ? null : (
@@ -189,16 +206,29 @@ function WeekBody(props: { data: LibraryData; filter: LibraryFilter; now: Date; 
     <>
       {section("This week", sections.thisWeek)}
       {section("Earlier", sections.earlier)}
-      <SnoozedSection entries={sections.snoozed} filter={props.filter} now={props.now} rowActions={props.rowActions} />
+      <SnoozedSection
+        entries={sections.snoozed}
+        total={all.snoozed.length}
+        filter={props.filter}
+        now={props.now}
+        rowActions={props.rowActions}
+      />
     </>
   );
 }
 
-function SnoozedSection(props: { entries: LibraryEntry[]; filter: LibraryFilter; now: Date; rowActions: RowActions }) {
+function SnoozedSection(props: {
+  entries: LibraryEntry[];
+  // How many are snoozed in all; `entries` may hold only the first of them.
+  total: number;
+  filter: LibraryFilter;
+  now: Date;
+  rowActions: RowActions;
+}) {
   if (props.entries.length === 0) return null;
 
   return (
-    <GroupedList testID="library-snoozed" title={`Snoozed · ${props.entries.length}`}>
+    <GroupedList testID="library-snoozed" title={`Snoozed · ${props.total}`}>
       {props.entries.map((entry) => (
         <EntryRow
           key={entryKey(entry)}
@@ -333,7 +363,18 @@ function TopicPrimerItem(props: { primer: TopicPrimerRow; topic: TopicRow; trail
   );
 }
 
-function EmptyFilter() {
+function EmptyFilter({ data }: { data: LibraryData }) {
+  const firstSyncPending = useFirstSyncPending();
+
+  // Nothing on the phone at all may only mean it hasn't pulled the library yet (a new phone, or a fresh sign-in).
+  if (firstSyncPending && data.sources.length === 0 && data.topicPrimers.length === 0) {
+    return (
+      <Text testID="library-syncing" tone="ink2">
+        Syncing your library…
+      </Text>
+    );
+  }
+
   return (
     <Text testID="library-empty" tone="ink2">
       Nothing here yet. Paste a link in ＋.

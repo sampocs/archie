@@ -21,7 +21,7 @@ type QueueListProps = {
   entries: QueueEntry[];
   rowActions: RowActions;
   renderRow: (entry: QueueEntry, index: number) => ReactNode;
-  // Only the first `limit` entries show (Today's Up next grows as it scrolls); Library shows them all.
+  // Only the first `limit` entries show; both Today's Up next and Library's queue grow as they scroll.
   limit?: number;
   testIDPrefix?: string;
 };

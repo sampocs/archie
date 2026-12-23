@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 
-import { useCollectionsData } from "@/collections/useCollectionsData";
+import { useCollectionsState } from "@/collections/useCollectionsData";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { slugify } from "@/topics/topicName";
@@ -19,12 +19,12 @@ export function SavedView({ data }: { data: LibraryData }) {
   const theme = useTheme();
   const router = useRouter();
   const groups = favoriteDomains(data.sources);
-  const collections = useCollectionsData();
+  const { collections, loaded } = useCollectionsState();
   const total = groups.reduce((sum, group) => sum + group.count, 0);
 
   return (
     <View testID="saved-view" style={{ gap: theme.spacing.md }}>
-      {groups.length === 0 && collections.length === 0 ? (
+      {loaded && groups.length === 0 && collections.length === 0 ? (
         <View style={{ alignItems: "center", paddingVertical: theme.spacing.xl }}>
           <Text testID="saved-empty" tone="ink2" style={{ textAlign: "center" }}>
             Star items to keep them here, or save something just for fun to a collection.

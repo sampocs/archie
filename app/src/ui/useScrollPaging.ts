@@ -14,10 +14,15 @@ type ScrollPagingArgs = {
 /** Shows a long list a page at a time: `limit` rows at first, and another page as the scroll nears the end. */
 export function useScrollPaging({ total, pageSize, loadMoreDistance, listKey = "" }: ScrollPagingArgs) {
   const [paged, setPaged] = useState({ listKey, limit: pageSize });
+  // Scroll events keep coming while the next page renders; one page per content height, so a fling adds one.
+  const loadedAtHeight = useRef(0);
+
+  if (paged.listKey !== listKey) {
+    loadedAtHeight.current = 0;
+    setPaged({ listKey, limit: pageSize });
+  }
   const limit = paged.listKey === listKey ? paged.limit : pageSize;
   const remaining = Math.max(total - limit, 0);
-  // Scroll events keep coming while the next page renders; one page per content height, so a fling adds one.
-  const loadedAt = useRef("");
 
   function showMore(): void {
     setPaged({ listKey, limit: limit + pageSize });
@@ -25,10 +30,9 @@ export function useScrollPaging({ total, pageSize, loadMoreDistance, listKey = "
 
   function onScroll(event: NativeSyntheticEvent<NativeScrollEvent>): void {
     const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-    const position = `${listKey}:${contentSize.height}`;
-    if (remaining === 0 || position === loadedAt.current) return;
+    if (remaining === 0 || contentSize.height === loadedAtHeight.current) return;
     if (contentOffset.y + layoutMeasurement.height < contentSize.height - loadMoreDistance) return;
-    loadedAt.current = position;
+    loadedAtHeight.current = contentSize.height;
     showMore();
   }
 

@@ -12,7 +12,8 @@ describe("isDue and effectiveDue", () => {
     expect(effectiveDue(fresh)).toBe(Date.parse(dayAt(-1)));
 
     expect(isDue(reviewCard({ dueAt: NOW.toISOString() }), NOW)).toBe(true);
-    expect(isDue(reviewCard({ dueAt: dayAt(0, 12, 1) }), NOW)).toBe(false);
+    expect(isDue(reviewCard({ dueAt: dayAt(0, 23, 59) }), NOW)).toBe(true);
+    expect(isDue(reviewCard({ dueAt: dayAt(1, 0, 1) }), NOW)).toBe(false);
     expect(effectiveDue(reviewCard({ dueAt: dayAt(2) }))).toBe(Date.parse(dayAt(2)));
   });
 });
@@ -80,6 +81,12 @@ describe("buildSession", () => {
   it("ahead mode: only cards due within 3 days and not due now, none of them due", () => {
     const session = buildSession(data, "ahead", null, NOW, null);
     expect(session).toEqual([{ card: inTwoDays, wasDue: false }]);
+  });
+
+  it("ahead mode counts by day: all of the third day, none of the fourth", () => {
+    const cards = [reviewCard({ id: "third", dueAt: dayAt(3, 23, 59) }), reviewCard({ id: "fourth", dueAt: dayAt(4, 0, 1) })];
+
+    expect(ids(buildSession(reviewData(cards), "ahead", null, NOW, null))).toEqual(["third"]);
   });
 
   it("topic mode: the topic's source cards and topic-primer foundation cards", () => {

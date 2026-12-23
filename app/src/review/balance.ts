@@ -1,9 +1,10 @@
 import { default_maximum_interval, get_fuzz_range } from "ts-fsrs";
 
+import { addDays } from "./days";
+
 /** Due cards per local calendar day, keyed `YYYY-MM-DD`. */
 export type DueLoad = Map<string, number>;
 
-const DAY_MS = 86_400_000;
 // Shorter than this FSRS's own fuzz leaves the interval alone, and so do we.
 const MIN_BALANCED_INTERVAL = 2.5;
 
@@ -30,7 +31,7 @@ export function balancedDays(args: { interval: number; elapsedDays: number; now:
   let best = first;
   let bestCount = Infinity;
   for (let days = first; days <= last; days++) {
-    const count = load.get(dayKey(new Date(now.getTime() + days * DAY_MS))) ?? 0;
+    const count = load.get(dayKey(addDays(now, days))) ?? 0;
     const closer = Math.abs(days - interval) < Math.abs(best - interval);
     if (count < bestCount || (count === bestCount && closer)) {
       best = days;

@@ -127,13 +127,21 @@ describe("review task", () => {
   });
 
   it.each([
-    ["later today", dayAt(0, 18), "1 later today"],
+    ["tomorrow, just after midnight", dayAt(1, 0, 1), "1 tomorrow"],
     ["within a week, by weekday", dayAt(3), "1 on Sun"],
     ["further out, by date", dayAt(9), "1 on Nov 14"],
   ])("names the next review %s", (_name, dueAt, next) => {
     const cards = [reviewCard({ id: "r1", dueAt })];
 
     expect(todayTasks(inputs({ cards, reviews: [review({ cardId: "r1" })] })).review).toMatchObject({ next });
+  });
+
+  it("isn't done while a card is due at a later time today", () => {
+    const cards = [scheduled("r1", 3), scheduled("tonight", 0, 23)];
+
+    expect(todayTasks(inputs({ cards, reviews: [review({ cardId: "r1" })] })).review).toMatchObject({
+      status: "inProgress", due: 1, reviewed: 1, total: 2,
+    });
   });
 
   it("is done with no next when no card waits", () => {
@@ -289,6 +297,12 @@ describe("backTomorrow", () => {
     expect(backTomorrow(tomorrowCounts(capped, todayTasks(capped)))).toBe("Back tomorrow: 10 cards.");
     const few = inputs({ cards: cards.slice(4), reviews, dailyLimit: 10 });
     expect(backTomorrow(tomorrowCounts(few, todayTasks(few)))).toBe("Back tomorrow: 8 cards.");
+  });
+
+  it("counts today's cards still undone, which carry over (the widget's tomorrow ring)", () => {
+    const today = inputs({ cards: [scheduled("tonight", 0, 21), scheduled("far", 5)] });
+
+    expect(tomorrowCounts(today, todayTasks(today)).cards).toBe(1);
   });
 
   it("says just that when tomorrow holds nothing known", () => {

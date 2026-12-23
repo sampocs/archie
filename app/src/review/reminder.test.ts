@@ -18,6 +18,12 @@ describe("reminderPlan", () => {
     expect(plan[0]).toEqual({ at: evening(2), count: 1, body: "1 card · about 1 min" });
   });
 
+  it("counts a card due after the reminder's time on its due day", () => {
+    const plan = reminderPlan(reviewData([reviewCard({ dueAt: dayAt(2, 23) })]), DEFAULT_REVIEW_SETTINGS, NOW);
+
+    expect(plan[0].at).toEqual(evening(2));
+  });
+
   it("skips today once today's reminder time has passed, and uses the chosen time", () => {
     const settings = { reminderEnabled: true, reminderMinutes: 7 * 60 + 15, dailyLimit: null };
     const plan = reminderPlan(reviewData([cardRow({})]), settings, NOW);

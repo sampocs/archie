@@ -13,15 +13,16 @@ chats, and past chats move to a History page.
 - Layout, top to bottom:
   - **History button** at the top left. It's a pill with a `time-outline` icon and "History" (testID `ask-history`)
     and pushes `/ask/history`.
-  - **Heading** "What do you want to understand?" in the display face, left-aligned, set roughly a third of the way
-    down.
+  - **Heading** "What do you want to understand?" in the display face, left-aligned, set about a quarter of the way
+    down, high enough that the box clears the keyboard.
   - **Question box**:
     - a large rounded field, about 4 lines tall, with the placeholder "Ask about anything";
     - the web globe and send sit inside it at the bottom right;
     - no suggestions and no recent chats.
 - **Offline:** the box shows the existing "Ask needs a connection" line in place of the field.
 - **Unavailable account:** this state is unchanged.
-- **Keyboard:** tapping outside the box closes it.
+- **Keyboard:** the heading and box stay put when it opens, and move up only if the box would touch it (a long
+  question, a small phone). Tapping outside the box closes it.
 - The tab bar stays as it is.
 - **Component:** `Composer` gains `variant?: "bar" | "hero"`. The default `"bar"` keeps chats as they are. `"hero"` is
   the large box. Both keep the testIDs `ask-composer-input`, `ask-web-toggle` and `ask-send`.

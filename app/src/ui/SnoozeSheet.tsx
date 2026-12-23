@@ -5,7 +5,6 @@ import { Pressable, View } from "react-native";
 import { snooze, type SnoozeTarget } from "@/db/actions";
 import { db } from "@/db/client";
 import { formatReturnTime, pickedDateUntil, snoozeChoices } from "@/library/snooze";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -44,7 +43,6 @@ export function SnoozeSheet({ target, id, visible, onClose }: SnoozeSheetProps) 
   function choose(until: Date): void {
     snooze(db, target, id, until);
     haptic("success");
-    requestSync();
     setPicking(false);
     onClose();
   }

@@ -4,7 +4,6 @@ import { View } from "react-native";
 import { restoreTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import { useLibraryData } from "@/library/useLibraryData";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -46,7 +45,6 @@ export default function RemovedTopicsScreen() {
                 onPress={() => {
                   restoreTopic(db, topic.id);
                   haptic("success");
-                  requestSync();
                 }}
               />
             </View>

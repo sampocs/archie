@@ -4,7 +4,6 @@ import { Pressable, View } from "react-native";
 
 import { UnauthorizedError } from "@/api/client";
 import { clearSession, useSession } from "@/auth/session";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Text } from "@/theme/components/Text";
@@ -86,13 +85,12 @@ export function EditProposalCard({
           void clearSession();
           return;
         }
-        // Any other 409 means the server already moved the proposal on; the sync below brings its state.
+        // Any other 409 means the server already moved the proposal on; the sync that follows brings its state.
         if (action === "undo" && isConflict(error)) onToast(undoConflictMessage(proposal.targetKind));
         else if (!isConflict(error)) onToast(NETWORK_FAILED);
       })
       .finally(() => {
         setBusy(false);
-        requestSync();
       });
   }
 

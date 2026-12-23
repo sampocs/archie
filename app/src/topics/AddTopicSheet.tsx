@@ -4,7 +4,6 @@ import { Pressable, View } from "react-native";
 import { addTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import type { TopicRow } from "@/library/join";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
@@ -37,7 +36,6 @@ export function AddTopicSheet({ topics, visible, onClose }: AddTopicSheetProps) 
   function save(): void {
     addTopic(db, { domain, name });
     haptic("success");
-    requestSync();
     onClose();
   }
 

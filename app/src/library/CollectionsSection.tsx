@@ -6,7 +6,6 @@ import type { CollectionWithItems } from "@/collections/collections";
 import { useCollectionsData } from "@/collections/useCollectionsData";
 import { db } from "@/db/client";
 import { createCollection, deleteCollection, renameCollection } from "@/db/actions";
-import { requestSync } from "@/sync/useSync";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
@@ -29,7 +28,6 @@ export function CollectionsSection() {
       onSubmit: (name) => {
         createCollection(db, name);
         haptic("success");
-        requestSync();
       },
     });
 
@@ -90,7 +88,6 @@ function collectionMenuItems(collection: CollectionWithItems): MenuItem[] {
           initialName: collection.name,
           onSubmit: (name) => {
             renameCollection(db, collection.id, name);
-            requestSync();
           },
         }),
     },
@@ -106,7 +103,6 @@ function collectionMenuItems(collection: CollectionWithItems): MenuItem[] {
           onConfirm: () => {
             deleteCollection(db, collection.id);
             haptic("success");
-            requestSync();
           },
         }),
     },

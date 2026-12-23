@@ -5,7 +5,6 @@ import { apiFetch } from "@/api/client";
 import { useSession } from "@/auth/session";
 import { chooseEpisode } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { BottomSheet } from "@/ui/BottomSheet";
@@ -48,7 +47,6 @@ export function EpisodesSheet({ sourceId, visible, onClose }: EpisodesSheetProps
     if (episode.is_current) return;
     chooseEpisode(db, sourceId, episode.guid);
     haptic("success");
-    requestSync();
     onClose();
   }
 

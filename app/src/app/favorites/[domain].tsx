@@ -6,7 +6,6 @@ import { db } from "@/db/client";
 import { domainFavorites, favoriteMeta } from "@/library/favorites";
 import { SwipeRow, type SwipeAction } from "@/library/SwipeRow";
 import { useLibraryData } from "@/library/useLibraryData";
-import { requestSync } from "@/sync/useSync";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -38,7 +37,6 @@ export default function FavoritesScreen() {
                 testID: `favorite-unstar-${source.id}`,
                 onPress: () => {
                   setFavorite(db, source.id, false);
-                  requestSync();
                 },
               };
 

@@ -6,6 +6,7 @@ import { AppState } from "react-native";
 
 import { getSessionEpoch } from "@/auth/sessionEpoch";
 import { db } from "@/db/client";
+import { onActionQueued } from "@/db/outbox";
 import * as schema from "@/db/schema";
 
 import { createSyncScheduler, runSync } from "./engine";
@@ -17,9 +18,13 @@ const POLL_INTERVAL_MS = 60_000;
 // pick it up rather than waiting for the next poll.
 const FOLLOW_UP_DELAYS_MS = [2_000, 5_000, 10_000];
 
-// The active hook instance registers its trigger here so non-React callers (e.g. after addSource) can request a sync.
+// The active hook instance registers its trigger here so non-React callers can request a sync.
 let activeTrigger: (() => void) | null = null;
 
+/**
+ * Pulls soon, for a change made on the server (a route call, a chat answer being written). Local changes never need
+ * this: queuing an action syncs on its own (db/outbox.ts).
+ */
 export function requestSync(): void {
   activeTrigger?.();
 }
@@ -99,6 +104,7 @@ export function useSync({ sessionKey, onUnauthorized }: UseSyncArgs): void {
     activeTrigger = fire;
     fire();
 
+    const unsubscribeQueued = onActionQueued(fire);
     const appStateSub = AppState.addEventListener("change", (state) => {
       if (state === "active") fire();
     });
@@ -113,6 +119,7 @@ export function useSync({ sessionKey, onUnauthorized }: UseSyncArgs): void {
       ended = true;
       if (activeTrigger === fire) activeTrigger = null;
       followUpTimers.forEach(clearTimeout);
+      unsubscribeQueued();
       appStateSub.remove();
       networkSub.remove();
       clearInterval(interval);

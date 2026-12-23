@@ -4,7 +4,6 @@ import { View } from "react-native";
 
 import { restoreTakeVersion } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { TakeBody } from "@/takes/TakeBody";
 import { shownBody } from "@/takes/takes";
 import { useTakesState } from "@/takes/useTakesData";
@@ -48,7 +47,6 @@ export default function TakeVersionScreen() {
             onPress={() => {
               restoreTakeVersion(db, take.id, shown.version);
               haptic("success");
-              requestSync();
               router.back();
             }}
           />

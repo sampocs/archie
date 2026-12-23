@@ -31,7 +31,6 @@ import type { CardRow, ReviewGrade } from "@/review/types";
 import { useAnswerDraft } from "@/review/useAnswerDraft";
 import { useGrader } from "@/review/useGrader";
 import { readReviewData, useReviewData } from "@/review/useReviewData";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -173,7 +172,6 @@ export default function ReviewSessionScreen() {
 
   function drop(cardId: string): void {
     dropCard(db, cardId);
-    requestSync();
     haptic("light");
     setEntries((previous) => [...previous, { cardId, outcome: "dropped" }]);
     setIndex(nextLiveIndex(ids, index + 1, isLive));

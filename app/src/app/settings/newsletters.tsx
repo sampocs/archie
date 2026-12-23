@@ -6,7 +6,6 @@ import { View } from "react-native";
 import { setSenderStatus } from "@/db/actions";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -45,7 +44,6 @@ export default function BlockedSendersScreen() {
                 onPress={() => {
                   setSenderStatus(db, sender.id, "allowed");
                   haptic("success");
-                  requestSync();
                 }}
               />
             </View>

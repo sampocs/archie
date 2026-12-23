@@ -28,7 +28,6 @@ import { saveToCollection } from "@/collections/saveToCollection";
 import { useCollectionsData } from "@/collections/useCollectionsData";
 import { addBook, addSource, markNoteCardsWaiting } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -116,7 +115,6 @@ export default function AddScreen() {
       note: bookChoice.note,
     });
     haptic("success");
-    requestSync();
     router.back();
   }
 
@@ -124,7 +122,6 @@ export default function AddScreen() {
   function saveIntoCollection(pick: CollectionPick): void {
     saveToCollection({ url: url.trim(), pick });
     haptic("success");
-    requestSync();
     router.back();
   }
 
@@ -152,7 +149,6 @@ export default function AddScreen() {
       queuePrimer: choice.queuePrimer,
     });
     if (choice.intent === "finished" && choice.makeCards && offersCards) markNoteCardsWaiting(db, sourceId);
-    requestSync();
 
     // Save closes the sheet and stays on whatever presented it (Library).
     router.back();

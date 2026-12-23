@@ -24,7 +24,7 @@ import { cardsWord } from "@/review/labels";
 import { ReviewStartCard } from "@/review/ui/ReviewStartCard";
 import { useDailyLimit } from "@/review/useDailyLimit";
 import { useReviewData } from "@/review/useReviewData";
-import { requestSync, useFirstSyncPending } from "@/sync/useSync";
+import { useFirstSyncPending } from "@/sync/useSync";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -200,7 +200,6 @@ export default function TodayScreen() {
         onSkip={(id) => {
           skipNote(db, id);
           haptic("light");
-          requestSync();
         }}
       />,
     );

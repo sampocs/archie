@@ -21,7 +21,6 @@ import { useChat } from "@/ask/useChats";
 import { deleteConversation, renameConversation } from "@/db/actions";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
-import { requestSync } from "@/sync/useSync";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -118,7 +117,6 @@ export default function ChatScreen() {
                       currentTitle: conversation.title,
                       onSubmit: (title) => {
                         renameConversation(db, params.id, title);
-                        requestSync();
                       },
                     }),
                 },
@@ -132,7 +130,6 @@ export default function ChatScreen() {
                     confirmDeleteChat(() => {
                       deleteConversation(db, params.id);
                       haptic("success");
-                      requestSync();
                       router.back();
                     }),
                 },

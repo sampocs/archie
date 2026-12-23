@@ -26,7 +26,6 @@ import type { CardRow } from "@/review/types";
 import { DetailBullets } from "@/review/ui/DetailBullets";
 import { GRADE_SIGNALS } from "@/review/ui/VerdictPill";
 import { useReviewData } from "@/review/useReviewData";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
@@ -144,7 +143,6 @@ function CardPage({
 
   function remove(): void {
     dropCard(db, cardId);
-    requestSync();
     haptic("success");
     router.back();
   }

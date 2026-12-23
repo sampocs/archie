@@ -10,7 +10,6 @@ import {
   sharedSourceFromParams,
   type ShareParams,
 } from "@/share/deepLink";
-import { requestSync } from "@/sync/useSync";
 
 // Target of archie://share?url=…&intent=… (or ?book=1&… for a book), opened by the share extension when it can't
 // reach the backend.
@@ -27,14 +26,11 @@ export default function ShareScreen() {
       if (sharedBook) {
         // The fallback link carries no author or cover, so the book is added without them.
         addBook(db, { ...sharedBook, author: null, imageUrl: null });
-        requestSync();
       } else if (sharedItem) {
         saveToCollection(sharedItem);
-        requestSync();
       } else if (shared) {
         const sourceId = await addSource(db, shared);
         if (shared.makeCards) markNoteCardsWaiting(db, sourceId);
-        requestSync();
       }
       router.replace("/(tabs)/library");
     }

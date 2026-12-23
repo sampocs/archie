@@ -7,7 +7,6 @@ import { clearSession, useSession } from "@/auth/session";
 import { isConflict, isNotFound } from "@/edits/api";
 import { NETWORK_FAILED } from "@/edits/proposalState";
 import { setPendingRefreshToast } from "@/notes/pendingToast";
-import { requestSync } from "@/sync/useSync";
 import { DetailBullets } from "@/review/ui/DetailBullets";
 import { Card } from "@/theme/components/Card";
 import { Text } from "@/theme/components/Text";
@@ -262,13 +261,12 @@ export function useCardSetDecision(
           void clearSession();
           return;
         }
-        // A 409 means the server already moved the set on; the sync below brings its state.
+        // A 409 means the server already moved the set on; the sync that follows brings its state.
         if (isNotFound(error)) onToast(CARD_SET_GONE);
         else if (!isConflict(error)) onToast(NETWORK_FAILED);
       })
       .finally(() => {
         setBusy(false);
-        requestSync();
       });
   }
 

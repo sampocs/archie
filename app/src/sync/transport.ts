@@ -1,7 +1,10 @@
-import { asc, eq, inArray, max } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
 import { apiFetch } from "@/api/client";
 import type { AppDb } from "@/db/client";
+// Loaded for its action definitions: undoRefused looks a refused action up by name, including one queued before launch.
+import "@/db/actions";
+import { undoRefused, type ActionPayload } from "@/db/outbox";
 import * as schema from "@/db/schema";
 import { getSessionEpoch } from "@/auth/sessionEpoch";
 import { cardChangesValues } from "@/ask/cardChanges";
@@ -40,50 +43,6 @@ export function createApiTransport(
 // `runEpoch` is the session epoch when the sync run started. Every write is a no-op once it has changed (the user
 // signed out and the local database was wiped), so a late response can't repopulate it. The check runs inside the
 // transaction, and the drivers are synchronous, so nothing can slip in between the check and the write.
-// Actions whose payload id is a topic row (add_topic is handled apart: its row is deleted, not re-pulled).
-const TOPIC_ACTIONS = new Set([
-  "rename_topic",
-  "merge_topic",
-  "remove_topic",
-  "restore_topic",
-  "request_topic_primer",
-]);
-
-// Actions whose payload id is a brief: a rejection rewinds and touches no source row.
-const BRIEF_ACTIONS = new Set(["finish_brief"]);
-
-// Actions whose payload id is a card: a rejection re-pulls the server's copy and touches no source row.
-const CARD_ACTIONS = new Set(["review_card", "drop_card"]);
-
-// Actions whose payload id is a collection or a saved post: a rejection re-pulls the server's copy and touches no source.
-const COLLECTION_ACTIONS = new Set(["update_collection", "update_collection_item"]);
-
-// Actions whose payload id is a take: a rejection re-pulls the server's copy and touches no source.
-const TAKE_ACTIONS = new Set(["update_take", "retry_take_cleanup"]);
-
-// Actions whose payload id is an Ask chat: a rejection re-pulls the server's copy and touches no source.
-const CONVERSATION_ACTIONS = new Set(["delete_conversation", "rename_conversation"]);
-
-// Sender actions carry a source_id or sender_id, not an id: a rejection re-pulls the server's copy of whatever the
-// optimistic edit changed (pending sources, the sender's status) and touches no source's syncError.
-const SENDER_ACTIONS = new Set(["set_sender_status"]);
-
-// Take actions that add a version on the phone: a rejection removes it (the server never made it).
-const TAKE_VERSION_ACTIONS = new Set(["save_take", "restore_take_version"]);
-
-// Source actions whose optimistic edit a rejection must undo by re-pulling the server copy.
-const REWOUND_SOURCE_ACTIONS = new Set([
-  "go_deeper",
-  "choose_episode",
-  "queue_primer",
-  "request_primer",
-  "return_to_inbox",
-  "set_cards_off",
-  "set_favorite",
-  "refresh_note",
-  "skip_note",
-]);
-
 export function createDbSyncStore(
   db: AppDb,
   runEpoch: number = getSessionEpoch(),
@@ -128,103 +87,7 @@ export function createDbSyncStore(
           .run();
         if (!entry) return;
 
-        const payload = JSON.parse(entry.payload) as {
-          id?: string;
-          topics?: { id: string }[];
-          target?: string;
-          version_id?: string;
-        };
-
-        // The server created none of these topics, so the optimistic rows would otherwise linger forever.
-        if (entry.type === "choose_topics") {
-          const topicIds = (payload.topics ?? []).map((topic) => topic.id);
-          tx.delete(schema.topics)
-            .where(inArray(schema.topics.id, topicIds))
-            .run();
-          return;
-        }
-
-        // The server never created these, so the optimistic rows would otherwise linger forever.
-        if (entry.type === "create_collection" && payload.id) {
-          tx.delete(schema.collectionItems).where(eq(schema.collectionItems.collectionId, payload.id)).run();
-          tx.delete(schema.collections).where(eq(schema.collections.id, payload.id)).run();
-          return;
-        }
-        if (entry.type === "add_collection_item" && payload.id) {
-          tx.delete(schema.collectionItems).where(eq(schema.collectionItems.id, payload.id)).run();
-          return;
-        }
-
-        // The server made no version (and, for a new take, no take): drop ours, point the take back at its newest
-        // remaining version (or drop a take left with none), and re-pull the server's copy.
-        if (TAKE_VERSION_ACTIONS.has(entry.type) && payload.id) {
-          const takeId = payload.id;
-          if (payload.version_id) {
-            tx.delete(schema.takeVersions).where(eq(schema.takeVersions.id, payload.version_id)).run();
-          }
-          const newest = tx
-            .select({ version: max(schema.takeVersions.version) })
-            .from(schema.takeVersions)
-            .where(eq(schema.takeVersions.takeId, takeId))
-            .get()?.version;
-          if (newest == null) {
-            tx.delete(schema.takes).where(eq(schema.takes.id, takeId)).run();
-          } else {
-            tx.update(schema.takes).set({ currentVersion: newest }).where(eq(schema.takes.id, takeId)).run();
-          }
-          tx.update(schema.syncState).set({ position: 0 }).where(eq(schema.syncState.id, 1)).run();
-          return;
-        }
-
-        // A rejection doesn't bump the row's change_seq, so no pull would undo the optimistic edit; rewinding the
-        // position makes the next pull re-send the server's topic or topic primer.
-        // Source actions that change state, processing or the primer's queue entry optimistically rewind too, and
-        // still surface syncError on the source below. A rejected finish_brief (a brief already closed) re-pulls the brief
-        // and the newsletters it marked briefed; a rejected card action re-pulls the card's schedule or undoes its drop;
-        // a rejected collection edit re-pulls the collection or post; a rejected take edit re-pulls the take; a rejected
-        // chat delete re-pulls the chat; a rejected sender decision re-pulls the sources and the sender.
-        const rowIsNotSource =
-          TOPIC_ACTIONS.has(entry.type) ||
-          BRIEF_ACTIONS.has(entry.type) ||
-          CARD_ACTIONS.has(entry.type) ||
-          COLLECTION_ACTIONS.has(entry.type) ||
-          TAKE_ACTIONS.has(entry.type) ||
-          CONVERSATION_ACTIONS.has(entry.type) ||
-          SENDER_ACTIONS.has(entry.type);
-        const rewind =
-          rowIsNotSource ||
-          payload.target === "topic_primer" ||
-          payload.target === "source_primer" ||
-          REWOUND_SOURCE_ACTIONS.has(entry.type);
-        if (rewind) {
-          tx.update(schema.syncState)
-            .set({ position: 0 })
-            .where(eq(schema.syncState.id, 1))
-            .run();
-          if (rowIsNotSource || payload.target === "topic_primer") {
-            return;
-          }
-        }
-
-        // The payload carries the changed row's id; surface the failure on that row.
-        const rowId = payload.id;
-        if (!rowId) return;
-
-        // The server never created this topic, so the optimistic row would otherwise linger forever.
-        if (entry.type === "add_topic") {
-          tx.delete(schema.topics).where(eq(schema.topics.id, rowId)).run();
-          return;
-        }
-
-        // A rejected retry never started the pipeline, so undo the optimistic "processing" `retrySource` set.
-        const changes =
-          entry.type === "retry_source"
-            ? { syncError: reason, processing: "failed" }
-            : { syncError: reason };
-        tx.update(schema.sources)
-          .set(changes)
-          .where(eq(schema.sources.id, rowId))
-          .run();
+        undoRefused(tx, entry.type, JSON.parse(entry.payload) as ActionPayload, reason);
       });
     },
 

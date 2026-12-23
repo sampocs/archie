@@ -10,7 +10,6 @@ import { ThinkingRow } from "@/ask/ThinkingRow";
 import { useChat } from "@/ask/useChats";
 import { ClientError, UnauthorizedError } from "@/api/client";
 import { useSession } from "@/auth/session";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -73,7 +72,6 @@ export default function ImportClaudeChatScreen() {
       return;
     }
     haptic("success");
-    requestSync();
     setPhase({ name: "opening" });
   }
 

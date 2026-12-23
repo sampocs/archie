@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 import { openChat } from "@/ask/openChat";
 import { changeTakeKind, deleteTake } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu } from "@/ui/NativeMenu";
 
@@ -39,7 +38,6 @@ export function TakeMenus({ take }: TakeMenusProps) {
             onPress: () => {
               changeTakeKind(db, take.id, kind);
               haptic("success");
-              requestSync();
             },
           })),
         },
@@ -54,7 +52,6 @@ export function TakeMenus({ take }: TakeMenusProps) {
               onConfirm: () => {
                 deleteTake(db, take.id);
                 haptic("success");
-                requestSync();
               },
             }),
         },

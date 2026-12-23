@@ -2,7 +2,6 @@ import { Pressable } from "react-native";
 
 import { retrySource } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
@@ -32,7 +31,6 @@ export function ProcessingLine({ source }: ProcessingLineProps) {
 
   async function retry(): Promise<void> {
     await retrySource(db, source.id);
-    requestSync();
   }
 
   return (

@@ -12,6 +12,8 @@ import pathlib
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Any
 
 import pytest
 import sqlalchemy
@@ -147,6 +149,48 @@ def test_an_unrefreshed_note_gets_none(engine: sqlalchemy.Engine) -> None:
     assert [job.status for job in _jobs(engine)] == [models.JobStatus.DONE.value]
 
 
+class MidCallChange(StrEnum):
+    """What happens to the note while the model call is in flight."""
+
+    DELETED = "deleted"
+    CARDS_OFF = "cards_off"
+    NEW_WRITE_UP = "new_write_up"
+
+
+@pytest.mark.parametrize("change", list(MidCallChange))
+def test_a_change_during_the_call_wins(
+    engine: sqlalchemy.Engine, replay: Replay, monkeypatch: pytest.MonkeyPatch, change: MidCallChange
+) -> None:
+    """The note is re-checked under the lock (books share the check): its old card stays and none are added."""
+    source_id = _add_note(engine)
+    old_card_id = _add_old_card(engine, source_id)
+    _enqueue(engine, source_id)
+    real_complete = llm.complete
+
+    def complete_then_change(*args: Any, **kwargs: Any) -> Any:
+        completion = real_complete(*args, **kwargs)
+        with sqlalchemy.orm.Session(engine) as db:
+            source = db.get_one(models.Source, source_id)
+            changes.lock_user_writes(db, source.user_id)
+            if change == MidCallChange.DELETED:
+                source.deleted_at = datetime.now(UTC)
+            elif change == MidCallChange.CARDS_OFF:
+                source.cards_off = True
+            else:
+                _write_summary(db, source)
+            db.commit()
+        return completion
+
+    monkeypatch.setattr(llm, "complete", complete_then_change)
+
+    with replay("note_cards_staking"):
+        loop.run_one(engine, handlers=handlers.HANDLERS)
+
+    assert [(card.id, card.deleted_at) for card in _cards(engine)] == [(old_card_id, None)]
+    assert len(_llm_calls(engine)) == 1
+    assert [job.status for job in _jobs(engine)] == [models.JobStatus.DONE.value]
+
+
 def _add_note(engine: sqlalchemy.Engine, *, refreshed: bool = True, cards_off: bool = False) -> uuid.UUID:
     """A whitelisted user's note, consumed once refreshed, with a current summary artifact."""
     source_id = uuid.uuid4()
@@ -172,11 +216,39 @@ def _add_note(engine: sqlalchemy.Engine, *, refreshed: bool = True, cards_off: b
         )
         db.add(source)
         db.flush()
-        pipeline.write_artifact(
-            db, source=source, kind=models.ArtifactKind.SUMMARY, content=WRITE_UP, model=None, prompt_version=None
-        )
+        _write_summary(db, source)
         db.commit()
     return source_id
+
+
+def _write_summary(db: sqlalchemy.orm.Session, source: models.Source) -> None:
+    """Store the write-up as the note's current summary, replacing any earlier one."""
+    pipeline.write_artifact(
+        db, source=source, kind=models.ArtifactKind.SUMMARY, content=WRITE_UP, model=None, prompt_version=None
+    )
+
+
+def _add_old_card(engine: sqlalchemy.Engine, source_id: uuid.UUID) -> uuid.UUID:
+    """A live card from an earlier run, on the note's current summary."""
+    card_id = uuid.uuid4()
+    summary_id = _summary_id(engine, source_id)
+    with sqlalchemy.orm.Session(engine) as db:
+        user_id = db.get_one(models.Source, source_id).user_id
+        changes.lock_user_writes(db, user_id)
+        db.add(
+            models.Card(
+                id=card_id,
+                user_id=user_id,
+                source_id=source_id,
+                artifact_id=summary_id,
+                kind=models.CardKind.CONCEPT.value,
+                question="Old question?",
+                answer="Old answer.",
+                change_seq=changes.next_change_seq(),
+            )
+        )
+        db.commit()
+    return card_id
 
 
 def _enqueue(engine: sqlalchemy.Engine, source_id: uuid.UUID) -> None:

@@ -127,13 +127,21 @@ describe("review task", () => {
   });
 
   it.each([
-    ["later today", dayAt(0, 18), "1 later today"],
+    ["tomorrow, just after midnight", dayAt(1, 0, 1), "1 tomorrow"],
     ["within a week, by weekday", dayAt(3), "1 on Sun"],
     ["further out, by date", dayAt(9), "1 on Nov 14"],
   ])("names the next review %s", (_name, dueAt, next) => {
     const cards = [reviewCard({ id: "r1", dueAt })];
 
     expect(todayTasks(inputs({ cards, reviews: [review({ cardId: "r1" })] })).review).toMatchObject({ next });
+  });
+
+  it("isn't done while a card is due at a later time today", () => {
+    const cards = [scheduled("r1", 3), scheduled("tonight", 0, 23)];
+
+    expect(todayTasks(inputs({ cards, reviews: [review({ cardId: "r1" })] })).review).toMatchObject({
+      status: "inProgress", due: 1, reviewed: 1, total: 2,
+    });
   });
 
   it("is done with no next when no card waits", () => {

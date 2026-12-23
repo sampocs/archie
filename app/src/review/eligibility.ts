@@ -2,6 +2,7 @@ import type * as schema from "@/db/schema";
 import type { TakeRow } from "@/takes/takes";
 import { CHAT_KIND } from "@/ui/sourceLabels";
 
+import { daysFrom } from "./days";
 import type { CardRow, ReviewRow } from "./types";
 
 type SourceRow = typeof schema.sources.$inferSelect;
@@ -78,9 +79,9 @@ export function isReviewable(card: CardRow, data: ReviewData, now: Date = new Da
   }
 }
 
-/** Whether a card's start time has come: no `availableAt`, or one at or before `now`. */
+/** Whether a card's start day has come: no `availableAt`, or one on or before today. */
 export function isAvailable(card: Pick<CardRow, "availableAt">, now: Date): boolean {
-  return card.availableAt === null || Date.parse(card.availableAt) <= now.getTime();
+  return card.availableAt === null || daysFrom(now, new Date(card.availableAt)) <= 0;
 }
 
 /** The topic a card belongs to, through its source or topic primer. */

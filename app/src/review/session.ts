@@ -1,6 +1,7 @@
 import { missedCards, shufflePick } from "./browse";
 import { AHEAD_DAYS, SHUFFLE_COUNT } from "./constants";
 import { dailyPlan, moreCards } from "./dailyCap";
+import { daysFrom } from "./days";
 import { effectiveDue, isDue } from "./due";
 import { cardTopicId, isReviewable, type ReviewData } from "./eligibility";
 import type { CardRow } from "./types";
@@ -9,7 +10,6 @@ import type { CardRow } from "./types";
 // concepts. A placeholder order, to be tuned in the eval pass.
 const ORDER_GROUP: Record<string, number> = { foundation: 0, concept: 1, mechanism: 1, take: 1, number: 2 };
 const LAST_GROUP = 3;
-const DAY_MS = 86_400_000;
 
 export type SessionMode =
   | "due"
@@ -65,11 +65,10 @@ export function buildSession(
   if (mode === "shuffle") return asSession(shufflePick(reviewable, SHUFFLE_COUNT, random), now);
   if (mode === "missed") return asSession(missedCards(data, now).map(({ card }) => card), now);
 
-  const aheadLimit = now.getTime() + AHEAD_DAYS * DAY_MS;
   const chosen = reviewable.filter((card) => {
     switch (mode) {
       case "ahead":
-        return !isDue(card, now) && effectiveDue(card) <= aheadLimit;
+        return !isDue(card, now) && daysFrom(now, new Date(effectiveDue(card))) <= AHEAD_DAYS;
       case "topic":
         return id !== null && cardTopicId(card, data) === id;
       case "source":

@@ -74,6 +74,30 @@ describe("applyGrade", () => {
   });
 });
 
+describe("counting by local day", () => {
+  it.each([
+    ["the next morning", dayAt(1, 8)],
+    ["the next evening", dayAt(1, 21)],
+  ])("a card done at 9 PM grows by the same day apart when reviewed %s", (_name, reviewedAt) => {
+    const lastNight = fields({ dueAt: dayAt(1, 21), lastReviewAt: dayAt(0, 21), stability: 1 });
+    const noonToNoon = fields({ dueAt: dayAt(1), lastReviewAt: dayAt(0), stability: 1 });
+
+    const after = applyGrade(concept(lastNight), "got_it", new Date(reviewedAt), true, new Map());
+    const expected = applyGrade(concept(noonToNoon), "got_it", new Date(dayAt(1)), true, new Map());
+
+    expect(after.stability).toBe(expected.stability);
+    expect(after.stability).toBeGreaterThan(1);
+  });
+
+  it("never brings a card back the same day, even when the clocks go back", () => {
+    // Nov 1 2026 is 25 hours long here, so 24 hours after 12:10 AM is still Nov 1.
+    const justAfterMidnight = new Date(2026, 10, 1, 0, 10);
+    const missed = applyGrade(concept(fields({ dueAt: dayAt(-6) })), "missed", justAfterMidnight, true, new Map());
+
+    expect(new Date(missed.dueAt!).getDate()).toBeGreaterThan(1);
+  });
+});
+
 describe("knewItState", () => {
   const stateBefore = fields({ dueAt: dayAt(-2) });
   const reviewedAt = NOW.toISOString();

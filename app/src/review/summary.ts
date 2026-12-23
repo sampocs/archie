@@ -3,13 +3,13 @@ import { shortDate } from "@/ui/sourceLabels";
 
 import { AHEAD_DAYS, SECONDS_PER_CARD } from "./constants";
 import { dailyPlan } from "./dailyCap";
+import { addDays, daysFrom, startOfDay } from "./days";
 import { effectiveDue, isDue } from "./due";
 import { isAvailable, isReviewable, type ReviewData } from "./eligibility";
 import { cardsWord } from "./labels";
 import { buildSession } from "./session";
 import type { CardRow } from "./types";
 
-const DAY_MS = 86_400_000;
 // Past tomorrow, a day this close is named by its weekday; further out by its date or a day count.
 const WEEKDAY_WINDOW_DAYS = 6;
 
@@ -37,7 +37,7 @@ export function moreWaiting(data: ReviewData, now: Date, limit: number | null): 
 export function aheadSummary(data: ReviewData, now: Date): { count: number; by: Date } {
   return {
     count: buildSession(data, "ahead", null, now, null).length,
-    by: new Date(now.getTime() + AHEAD_DAYS * DAY_MS),
+    by: addDays(now, AHEAD_DAYS),
   };
 }
 
@@ -86,17 +86,4 @@ export function cardDueLabel(card: CardRow, data: ReviewData, now: Date): string
   if (days === 1) return "Due tomorrow";
   if (days <= WEEKDAY_WINDOW_DAYS) return `Due ${shortWeekday(due)}`;
   return `Due in ${days} days`;
-}
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function addDays(day: Date, days: number): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + days);
-}
-
-/** Whole local calendar days from `now` to `day`; rounded, since a DST change makes one day 23 or 25 hours long. */
-export function daysFrom(now: Date, day: Date): number {
-  return Math.round((startOfDay(day).getTime() - startOfDay(now).getTime()) / DAY_MS);
 }

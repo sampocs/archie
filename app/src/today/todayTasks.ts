@@ -9,8 +9,9 @@ import { DAILY_NOTES, refresherQueue, todayRefresher, type TodayRefresher } from
 import { dailyPlan, reviewedDueToday } from "@/review/dailyCap";
 import { isReviewable, type ReviewData, type ReviewLogRow } from "@/review/eligibility";
 import { cardsWord } from "@/review/labels";
+import { daysFrom } from "@/review/days";
 import { effectiveDue, isDue } from "@/review/due";
-import { daysFrom, minutesFor, nextReview, shortWeekday } from "@/review/summary";
+import { minutesFor, nextReview, shortWeekday } from "@/review/summary";
 import { MONTHS, sameLocalDay } from "@/today/todayLabels";
 
 export const TASK_KINDS = ["review", "notes", "brief"] as const;
@@ -137,10 +138,9 @@ function reviewTask({ reviewData, reviews, dailyLimit, now }: TodayInputs): Revi
   return { status: DONE, reviewed, next: next ? `${next.count} ${nextDayWord(next.at, now)}` : null, waiting };
 }
 
-// "later today", "tomorrow", "on Thu" within a week, else "on Nov 14".
+// "tomorrow", "on Thu" within a week, else "on Nov 14".
 function nextDayWord(at: Date, now: Date): string {
   const days = daysFrom(now, at);
-  if (days <= 0) return "later today";
   if (days === 1) return "tomorrow";
   if (days <= WEEKDAY_WINDOW_DAYS) return `on ${shortWeekday(at)}`;
   return `on ${MONTHS[at.getMonth()]} ${at.getDate()}`;

@@ -1,6 +1,7 @@
 import { createEmptyCard, fsrs, generatorParameters, Rating, State, type Card as FsrsCard } from "ts-fsrs";
 
 import { balancedDays, type DueLoad } from "./balance";
+import { addDays, DAY_MS, daysFrom } from "./days";
 import type { FsrsFields, FsrsStateName, ReviewGrade } from "./types";
 
 // Long-term only: a session shows each card once, so same-day learning steps would never be honored, and there is no
@@ -22,7 +23,6 @@ const NAME_BY_STATE: Record<State, FsrsStateName> = {
   [State.Review]: "review",
   [State.Relearning]: "relearning",
 };
-const DAY_MS = 86_400_000;
 
 /**
  * The card's state after a grade. Extra practice (a card that wasn't due) can only bring a card sooner: got_it leaves
@@ -39,7 +39,10 @@ export function applyGrade(
   const before = pickFields(card);
   if (!wasDue && grade === "got_it") return before;
 
-  const scheduled = fromFsrsCard(scheduler.next(toFsrsCard(before, now), now, RATING_BY_GRADE[grade]).card);
+  const scheduled = fromFsrsCard(
+    scheduler.next(toFsrsCard(before, now), toFsrsClock(now), RATING_BY_GRADE[grade]).card,
+    now,
+  );
   const elapsedDays = elapsedDaysSince(before.lastReviewAt, now);
   const after = grade === "missed" ? scheduled : balanced(scheduled, { elapsedDays, now, load });
   if (wasDue || before.dueAt === null || after.dueAt === null) return after;
@@ -59,13 +62,13 @@ export function knewItState(
 function balanced(after: FsrsFields, context: { elapsedDays: number; now: Date; load: DueLoad }): FsrsFields {
   if (after.fsrsState !== "review" || after.dueAt === null) return after;
 
-  const interval = Math.round((Date.parse(after.dueAt) - context.now.getTime()) / DAY_MS);
+  const interval = daysFrom(context.now, new Date(after.dueAt));
   const days = balancedDays({ interval, ...context });
-  return { ...after, dueAt: new Date(context.now.getTime() + days * DAY_MS).toISOString() };
+  return { ...after, dueAt: addDays(context.now, days).toISOString() };
 }
 
 function elapsedDaysSince(lastReviewAt: string | null, now: Date): number {
-  return lastReviewAt ? Math.max(0, Math.floor((now.getTime() - Date.parse(lastReviewAt)) / DAY_MS)) : 0;
+  return lastReviewAt ? Math.max(0, daysFrom(new Date(lastReviewAt), now)) : 0;
 }
 
 function pickFields(card: FsrsFields): FsrsFields {
@@ -73,13 +76,44 @@ function pickFields(card: FsrsFields): FsrsFields {
   return { fsrsState, stability, difficulty, dueAt, lastReviewAt, reps, lapses };
 }
 
+/**
+ * FSRS counts the days between reviews by UTC date, which for an evening review is already tomorrow's: a card done at
+ * 9 PM and again the next morning would count as 0 days apart and not get any stronger. So it gets the phone's local
+ * date and time as if they were UTC, and `fromFsrsClock` turns the due date it returns back into a real instant.
+ */
+function toFsrsClock(date: Date): Date {
+  return new Date(
+    Date.UTC(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      date.getHours(),
+      date.getMinutes(),
+      date.getSeconds(),
+      date.getMilliseconds(),
+    ),
+  );
+}
+
+function fromFsrsClock(date: Date): Date {
+  return new Date(
+    date.getUTCFullYear(),
+    date.getUTCMonth(),
+    date.getUTCDate(),
+    date.getUTCHours(),
+    date.getUTCMinutes(),
+    date.getUTCSeconds(),
+    date.getUTCMilliseconds(),
+  );
+}
+
 function toFsrsCard(fields: FsrsFields, now: Date): FsrsCard {
   if (fields.fsrsState === "new" || fields.stability === null || fields.difficulty === null) {
-    return { ...createEmptyCard(now), reps: fields.reps, lapses: fields.lapses };
+    return { ...createEmptyCard(toFsrsClock(now)), reps: fields.reps, lapses: fields.lapses };
   }
 
-  const due = new Date(fields.dueAt ?? now.toISOString());
-  const lastReview = fields.lastReviewAt ? new Date(fields.lastReviewAt) : undefined;
+  const due = toFsrsClock(fields.dueAt ? new Date(fields.dueAt) : now);
+  const lastReview = fields.lastReviewAt ? toFsrsClock(new Date(fields.lastReviewAt)) : undefined;
   return {
     due,
     stability: fields.stability,
@@ -94,13 +128,13 @@ function toFsrsCard(fields: FsrsFields, now: Date): FsrsCard {
   };
 }
 
-function fromFsrsCard(card: FsrsCard): FsrsFields {
+function fromFsrsCard(card: FsrsCard, reviewedAt: Date): FsrsFields {
   return {
     fsrsState: NAME_BY_STATE[card.state],
     stability: card.stability,
     difficulty: card.difficulty,
-    dueAt: card.due.toISOString(),
-    lastReviewAt: card.last_review ? card.last_review.toISOString() : null,
+    dueAt: fromFsrsClock(card.due).toISOString(),
+    lastReviewAt: reviewedAt.toISOString(),
     reps: card.reps,
     lapses: card.lapses,
   };

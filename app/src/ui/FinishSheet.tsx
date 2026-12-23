@@ -6,7 +6,6 @@ import { finishSource, setCardsOff } from "@/db/actions";
 import { db } from "@/db/client";
 import { makeCardsDetail, type SourceCardsPath } from "@/item/sourceCards";
 import { readingMinutes } from "@/library/primer";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
@@ -66,7 +65,6 @@ export function FinishSheet(props: FinishSheetProps) {
     if (hasCardsRow && makeCards === cardsOff) setCardsOff(db, sourceId, !makeCards);
     finishSource(db, { sourceId, reaction, note: note.trim() || null, queuePrimer });
     haptic("success");
-    requestSync();
     cardsAfterClose.current = hasCardsRow && makeCards;
     onClose();
   }

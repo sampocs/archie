@@ -9,7 +9,6 @@ import { VersionsSheet } from "@/edits/VersionsSheet";
 import { isLiveTopic } from "@/library/join";
 import { useLibraryData } from "@/library/useLibraryData";
 import { statusTag } from "@/library/visibility";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
@@ -57,7 +56,6 @@ export default function TopicScreen() {
   useEffect(() => {
     if (!unopenedPrimerId) return;
     setPrimerOpened(db, "topic_primer", unopenedPrimerId, true);
-    requestSync();
   }, [unopenedPrimerId]);
 
   if (!topic || mergedIntoId) return <Screen title="Topic" onBack={router.back} />;
@@ -104,7 +102,6 @@ export default function TopicScreen() {
             onPress={() => {
               restoreTopic(db, topic.id);
               haptic("success");
-              requestSync();
             }}
           />
         </Card>
@@ -135,7 +132,6 @@ export default function TopicScreen() {
           onPress={() => {
             requestTopicPrimer(db, topic.id);
             haptic("success");
-            requestSync();
           }}
         >
           <Card style={{ gap: theme.spacing.xs }}>

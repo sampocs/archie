@@ -9,7 +9,6 @@ import { useChats, type ChatListItem } from "@/ask/useChats";
 import { deleteConversation, renameConversation } from "@/db/actions";
 import { db } from "@/db/client";
 import { SwipeRow } from "@/library/SwipeRow";
-import { requestSync } from "@/sync/useSync";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
@@ -81,7 +80,6 @@ function HistoryRow({ chat: { conversation, lastAnswer }, now }: { chat: ChatLis
           onPress: () => {
             deleteConversation(db, conversation.id);
             haptic("success");
-            requestSync();
           },
         },
       ]}
@@ -105,7 +103,6 @@ function chatMenuItems(conversation: { id: string; title: string }): MenuItem[] 
           currentTitle: conversation.title,
           onSubmit: (title) => {
             renameConversation(db, conversation.id, title);
-            requestSync();
           },
         }),
     },
@@ -118,7 +115,6 @@ function chatMenuItems(conversation: { id: string; title: string }): MenuItem[] 
         confirmDeleteChat(() => {
           deleteConversation(db, conversation.id);
           haptic("success");
-          requestSync();
         }),
     },
   ];

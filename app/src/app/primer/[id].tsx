@@ -9,7 +9,6 @@ import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { EndOfReadingDone } from "@/item/EndOfReadingDone";
 import { primerMarkdown, readingMinutes, wordCount } from "@/library/primer";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -44,7 +43,6 @@ export default function PrimerScreen() {
   useEffect(() => {
     if (!needsMark) return;
     setPrimerOpened(db, "source", id, true);
-    requestSync();
   }, [needsMark, id]);
 
   if (!source || source.deletedAt) return <Screen title="Primer" onBack={router.back} />;
@@ -55,7 +53,6 @@ export default function PrimerScreen() {
   function markDone(): void {
     finishPrimer(db, source.id);
     haptic("success");
-    requestSync();
     router.back();
   }
 

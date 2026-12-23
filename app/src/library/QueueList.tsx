@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { deleteSource, finishPrimer, queuePrimer, returnToInbox, setQueuePosition } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { TabBarInsetContext } from "@/theme/tabBarInset";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
@@ -142,7 +141,6 @@ function usePendingDelete(): { pendingId: string | null; start: (id: string) => 
     setPendingId(null);
     if (id === null) return;
     deleteSource(db, id);
-    requestSync();
   }, []);
 
   const undo = useCallback(() => {
@@ -200,5 +198,4 @@ function runMenuAction(entries: QueueEntry[], entry: QueueEntry, action: QueueMe
       haptic("light");
       break;
   }
-  requestSync();
 }

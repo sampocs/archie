@@ -5,7 +5,6 @@ import { apiFetch } from "@/api/client";
 import { reviewCard } from "@/db/actions";
 import { db } from "@/db/client";
 import { getOtherDueDates } from "@/db/dueDates";
-import { requestSync } from "@/sync/useSync";
 import { haptic } from "@/ui/haptics";
 
 import { dueLoadOf } from "./balance";
@@ -68,7 +67,6 @@ export function useGrader({ card, wasDue, sessionKey, onGraded }: GraderArgs) {
     const review = { grade, gradedBy, answer, missing, wasDue, now: new Date() };
     const input = reviewInputFor(latest.current.card, review, load);
     const reviewId = reviewCard(db, input);
-    requestSync();
     latest.current.onGraded(input.cardId, grade);
     return recordedReview(reviewId, input);
   }
@@ -124,7 +122,6 @@ export function useGrader({ card, wasDue, sessionKey, onGraded }: GraderArgs) {
     const load = dueLoadOf(getOtherDueDates(db, latest.current.card.id));
     const input = knewItInput(latest.current.card, phase.replaced, phase.answer, new Date(), load);
     reviewCard(db, input);
-    requestSync();
     latest.current.onGraded(input.cardId, "got_it");
     haptic("success");
     setPhase({ ...phase, grade: "got_it", replaced: null });

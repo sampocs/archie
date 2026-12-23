@@ -6,7 +6,6 @@ import { dropCard } from "@/db/actions";
 import { db } from "@/db/client";
 import { SwipeRow } from "@/library/SwipeRow";
 import type { CardRow } from "@/review/types";
-import { requestSync } from "@/sync/useSync";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
@@ -76,7 +75,6 @@ export function CardListRow({
           testID: `${testIDPrefix}-remove-${index}`,
           onPress: () => {
             dropCard(db, card.id);
-            requestSync();
             haptic("success");
           },
         },

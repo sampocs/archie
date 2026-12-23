@@ -5,7 +5,6 @@ import { apiFetch } from "@/api/client";
 import { useSession } from "@/auth/session";
 import { chooseTopics, type ChosenTopic } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
@@ -39,7 +38,6 @@ export default function TopicPicker() {
   function submit(): void {
     chooseTopics(db, picked);
     haptic("success");
-    requestSync();
   }
 
   return (

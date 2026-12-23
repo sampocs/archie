@@ -25,7 +25,6 @@ import {
 import { finishBrief, readLater } from "@/db/actions";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
@@ -109,7 +108,6 @@ export default function BriefScreen() {
   function done(): void {
     finishBrief(db, briefId);
     haptic("success");
-    requestSync();
     router.back();
   }
 
@@ -289,7 +287,6 @@ function WorthReading({
   function queue(sourceId: string): void {
     readLater(db, sourceId);
     haptic("success");
-    requestSync();
   }
 
   return (

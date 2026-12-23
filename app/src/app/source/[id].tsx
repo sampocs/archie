@@ -42,7 +42,6 @@ import {
 } from "@/notes/refresher";
 import { Markdown } from "@/ui/Markdown";
 import { asDomain } from "@/topics/domains";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
@@ -150,7 +149,6 @@ export default function SourceScreen() {
     if (path === "later") refreshNoteForLater(db, source.id, counted);
     else refreshNote(db, source.id, counted, path === "worker");
     haptic("success");
-    requestSync();
     if (path === "chat") {
       openChat(router, { kind: "source", id: source.id, title: source.title ?? source.url }, MAKE_CARDS_MESSAGE, true);
       return;
@@ -165,7 +163,6 @@ export default function SourceScreen() {
   function addToQueue(): void {
     readLater(db, source.id);
     haptic("success");
-    requestSync();
     setQueuedToast(true);
   }
 
@@ -193,7 +190,6 @@ export default function SourceScreen() {
                 onPress={() => {
                   haptic("selection");
                   setFavorite(db, source.id, !starred);
-                  requestSync();
                 }}
                 hitSlop={12}
               >
@@ -344,7 +340,6 @@ export default function SourceScreen() {
           onAction={() => {
             returnToInbox(db, source.id);
             haptic("light");
-            requestSync();
           }}
           onHide={hideToast}
         />

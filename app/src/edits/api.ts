@@ -2,6 +2,7 @@ import { apiFetch, ClientError } from "@/api/client";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import type { PulledEditProposal } from "@/sync/engine";
+import { syncAfter } from "@/sync/syncAfter";
 
 import { proposalValues, type VersionTargetKind } from "./types";
 
@@ -13,10 +14,16 @@ export async function sendEditAction(input: {
   action: EditAction;
   sessionKey: string;
 }): Promise<PulledEditProposal> {
-  const row = (await apiFetch(`/ask/edits/${input.proposalId}/${input.action}`, {
-    method: "POST",
-    sessionKey: input.sessionKey,
-  })) as PulledEditProposal;
+  return syncAfter(
+    apiFetch(`/ask/edits/${input.proposalId}/${input.action}`, {
+      method: "POST",
+      sessionKey: input.sessionKey,
+    }).then(storeProposal),
+  );
+}
+
+function storeProposal(body: unknown): PulledEditProposal {
+  const row = body as PulledEditProposal;
   const values = proposalValues(row);
   db.insert(schema.editProposals)
     .values({ id: row.id, ...values })
@@ -32,11 +39,13 @@ export async function restoreVersion(input: {
   version: number;
   sessionKey: string;
 }): Promise<number> {
-  const body = (await apiFetch("/versions/restore", {
-    method: "POST",
-    sessionKey: input.sessionKey,
-    body: { target_kind: input.targetKind, target_id: input.targetId, version: input.version },
-  })) as { version: number };
+  const body = (await syncAfter(
+    apiFetch("/versions/restore", {
+      method: "POST",
+      sessionKey: input.sessionKey,
+      body: { target_kind: input.targetKind, target_id: input.targetId, version: input.version },
+    }),
+  )) as { version: number };
   return Number(body.version);
 }
 

@@ -8,7 +8,6 @@ import { isConflict, isNotFound } from "@/edits/api";
 import { DiffRow } from "@/edits/EditProposalCard";
 import { NETWORK_FAILED } from "@/edits/proposalState";
 import { DetailBullets } from "@/review/ui/DetailBullets";
-import { requestSync } from "@/sync/useSync";
 import { Card } from "@/theme/components/Card";
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
@@ -647,14 +646,13 @@ export function useCardChangesActions(
           void clearSession();
           return;
         }
-        // Any other 409 means the server already moved the proposal on; the sync below brings its state.
+        // Any other 409 means the server already moved the proposal on; the sync that follows brings its state.
         if (isNotFound(error)) onToast(GONE);
         else if (isConflict(error) && conflict) onToast(conflict);
         else if (!isConflict(error)) onToast(NETWORK_FAILED);
       })
       .finally(() => {
         setBusy(false);
-        requestSync();
       });
   }
 

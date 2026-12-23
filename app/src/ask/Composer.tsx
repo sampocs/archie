@@ -1,8 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Keyboard,
   Pressable,
   View,
@@ -29,7 +27,6 @@ type ComposerProps = {
   variant?: "bar" | "hero";
 };
 
-const ICON_SIZE = 30;
 // About four lines of body text before the hero box grows, and where it stops growing and scrolls (short enough to leave the heading and buttons above the keyboard on a 4.7" iPhone).
 const HERO_MIN_HEIGHT = 72;
 const HERO_MAX_HEIGHT = 120;
@@ -46,6 +43,10 @@ export function Composer({
   const theme = useTheme();
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState("");
+  // The field's key: each send swaps in a fresh, empty field instead of emptying the old one. iOS first lays out an
+  // emptied field at its old height, and since the keyboard closes at that same moment, the page kept that layout and
+  // brought it back when the keyboard next opened: a blank band, as tall as the lines sent, beside the one-line box.
+  const [sends, setSends] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
   const { sessionKey } = useSession();
   const recorder = useRecorder({
@@ -78,6 +79,7 @@ export function Composer({
     if (cantSend) return;
     onSend(text.trim());
     setText("");
+    setSends((count) => count + 1);
     setMicError(null);
     // The keyboard goes away so the answer arriving above has the whole screen.
     Keyboard.dismiss();
@@ -104,6 +106,7 @@ export function Composer({
         <Pressable accessible={false} onPress={() => input.current?.focus()}>
           <Card style={{ borderRadius: theme.radii.textBox, gap: theme.spacing.sm }}>
             <TextField
+              key={sends}
               ref={input}
               testID="ask-composer-input"
               value={text}
@@ -151,6 +154,9 @@ export function Composer({
     );
   }
 
+  // Half the gap beside each button, so neighbouring hit areas meet without overlapping.
+  const barToolSlop = { top: theme.spacing.sm, bottom: theme.spacing.md, left: theme.spacing.sm / 2, right: theme.spacing.sm / 2 };
+
   return (
     <View style={{ gap: theme.spacing.xs }}>
       {micNotice}
@@ -162,6 +168,7 @@ export function Composer({
         }}
       >
         <TextField
+          key={sends}
           testID="ask-composer-input"
           value={text}
           onChangeText={setText}
@@ -169,47 +176,21 @@ export function Composer({
           multiline
           style={{ flex: 1, maxHeight: 140 }}
         />
-        <Pressable
+        <MicButton
           testID="ask-mic"
           accessibilityLabel={recording ? "Stop dictating" : "Dictate"}
-          accessibilityRole="button"
+          status={recorder.status}
           onPress={toggleMic}
-          disabled={recorder.status === "transcribing"}
-          hitSlop={8}
-          style={{ paddingBottom: 10 }}
-        >
-          {recorder.status === "transcribing" ? (
-            <View
-              style={{
-                width: ICON_SIZE,
-                height: ICON_SIZE,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <ActivityIndicator color={theme.colors.ink3} />
-            </View>
-          ) : (
-            <Ionicons
-              name={recording ? "stop-circle" : "mic-outline"}
-              size={ICON_SIZE}
-              color={recording ? theme.signals.missed : theme.colors.ink3}
-            />
-          )}
-        </Pressable>
-        <Pressable
+          primary={false}
+          hitSlop={barToolSlop}
+        />
+        <SendButton
           testID="ask-send"
+          accessibilityLabel="Send"
           onPress={send}
           disabled={cantSend}
-          hitSlop={8}
-          style={{ paddingBottom: 10 }}
-        >
-          <Ionicons
-            name="arrow-up-circle"
-            size={ICON_SIZE}
-            color={cantSend ? theme.colors.ink3 : theme.colors.chrome}
-          />
-        </Pressable>
+          hitSlop={barToolSlop}
+        />
       </View>
     </View>
   );

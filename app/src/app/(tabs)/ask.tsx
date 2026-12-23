@@ -3,7 +3,7 @@ import { randomUUID } from "expo-crypto";
 import * as Network from "expo-network";
 import { useRouter } from "expo-router";
 import { useContext } from "react";
-import { Keyboard, KeyboardAvoidingView, Pressable, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Pressable, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Composer } from "@/ask/Composer";
@@ -16,12 +16,15 @@ import { useTheme } from "@/theme/useTheme";
 
 const HISTORY_ICON_SIZE = 16;
 const HISTORY_PILL_HEIGHT = 34;
+// The gap above the heading, as a share of the window: high enough that the box clears the keyboard without moving.
+const TOP_GAP_RATIO = 0.11;
 
 /** The Ask tab only starts chats: History in the corner, then one big question box. */
 export default function AskScreen() {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const tabBarInset = useContext(TabBarInsetContext);
   const available = useAskAvailable();
   const network = Network.useNetworkState();
@@ -37,8 +40,8 @@ export default function AskScreen() {
     );
   }
 
-  // The keyboard's height already includes the floating tab bar's, so the offset takes it back off: with the keyboard
-  // up the box sits just above it, and with it down the page clears the tab bar.
+  // The keyboard's height already includes the floating tab bar's, so the offset takes it back off: the page ends at the
+  // keyboard when it's up, and at the tab bar when it's down.
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -77,8 +80,9 @@ export default function AskScreen() {
             </Card>
           </Pressable>
         </View>
-        {/* Spacers above and below (1 : 2) hold the question about a third of the way down, and lift it with the keyboard. */}
-        <View style={{ flex: 1 }} />
+        {/* The keyboard takes the room below the box first, so the question stays put. This gap only gives way once the
+            box would touch the keyboard: a long question, or a small phone. */}
+        <View style={{ flexBasis: windowHeight * TOP_GAP_RATIO, flexShrink: 1 }} />
         <View style={{ gap: theme.spacing.lg }}>
           <Text variant="articleTitle">What do you want to understand?</Text>
           {/* Out to the card gutter, so the box's edges line up with cards on the other tabs. */}
@@ -92,7 +96,7 @@ export default function AskScreen() {
             />
           </View>
         </View>
-        <View style={{ flex: 2 }} />
+        <View style={{ flexGrow: 1, minHeight: theme.spacing.md }} />
       </Pressable>
     </KeyboardAvoidingView>
   );

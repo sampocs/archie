@@ -22,18 +22,19 @@ function truncateTitle(title: string | null | undefined): string | null {
 // A hung request must read as offline, so the sheet offers Open Archie instead of spinning forever.
 const SUBMIT_TIMEOUT_MS = 15_000;
 
-type ShareInput = { url: string; choice: CaptureChoice; capture: PageCapture | null };
+type ShareInput = { sourceId: string; url: string; choice: CaptureChoice; capture: PageCapture | null };
 
 export function buildShareAction(input: ShareInput): OutboxEntry {
-  const { url, choice, capture } = input;
+  const { sourceId, url, choice, capture } = input;
   const keepCapture = capture !== null && capture.text.length <= MAX_CAPTURE_TEXT_CHARS;
 
   return {
     id: randomUUID(),
     type: "add_source",
-    // Same wire shape as `addSource` in db/actions.ts: unset options are omitted, not sent as null.
+    // Same wire shape as `addSource` in db/actions.ts: unset options are omitted, not sent as null. Make cards isn't
+    // sent: it only puts the source on this phone's waiting list.
     payload: {
-      id: randomUUID(),
+      id: sourceId,
       url,
       intent: choice.intent,
       ...(choice.reaction ? { reaction: choice.reaction } : {}),
@@ -127,6 +128,7 @@ export function shareDeepLink(input: { url: string; choice: CaptureChoice }): st
   if (choice.reaction) params.push(`reaction=${choice.reaction}`);
   if (choice.note) params.push(`note=${encodeShareParam(choice.note)}`);
   if (choice.queuePrimer) params.push("queue_primer=1");
+  if (choice.intent === "finished" && choice.makeCards) params.push("make_cards=1");
   return `share?${params.join("&")}`;
 }
 

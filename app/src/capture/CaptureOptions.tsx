@@ -12,6 +12,8 @@ type CaptureOptionsProps = {
   onChange: (choice: CaptureChoice) => void;
   /** The destination picker (dropdown in the app, chips in the extension); the third choice shows only with it. */
   collectionPicker?: ReactNode;
+  /** False hides Make cards: an account without Ask has no chat to make them in. */
+  offersCards: boolean;
 };
 
 const REACTIONS: { reaction: Reaction; label: string }[] = [
@@ -20,7 +22,7 @@ const REACTIONS: { reaction: Reaction; label: string }[] = [
 ];
 
 // Shared by the app's Add screen and the share extension, so it only uses theme components and react-native.
-export function CaptureOptions({ value, onChange, collectionPicker }: CaptureOptionsProps) {
+export function CaptureOptions({ value, onChange, collectionPicker, offersCards }: CaptureOptionsProps) {
   const selectIntent = (intent: Destination) =>
     onChange(chooseIntent(value, intent, value.collection ?? undefined));
 
@@ -52,7 +54,7 @@ export function CaptureOptions({ value, onChange, collectionPicker }: CaptureOpt
       {value.intent === "finished" && (
         <View style={{ gap: 12 }}>
           <Text variant="secondary" tone="ink2">
-            How'd it go?
+            How far did you get?
           </Text>
           {REACTIONS.map(({ reaction, label }) => (
             <Button
@@ -75,25 +77,50 @@ export function CaptureOptions({ value, onChange, collectionPicker }: CaptureOpt
             placeholder="Anything confusing?"
             maxLength={2000}
           />
+          {offersCards && (
+            <SwitchRow
+              testID="capture-make-cards"
+              title="Make cards"
+              detail="Pick them on Today once the summary is ready"
+              value={value.makeCards}
+              onChange={(makeCards) => onChange({ ...value, makeCards })}
+            />
+          )}
         </View>
       )}
 
       {value.intent === "queue" && (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Text>Queue the primer too</Text>
-          <Switch
-            testID="queue-primer"
-            value={value.queuePrimer}
-            onValueChange={(queuePrimer) => onChange({ ...value, queuePrimer })}
-          />
-        </View>
+        <SwitchRow
+          testID="queue-primer"
+          title="Queue the primer too"
+          value={value.queuePrimer}
+          onChange={(queuePrimer) => onChange({ ...value, queuePrimer })}
+        />
       )}
+    </View>
+  );
+}
+
+type SwitchRowProps = {
+  testID: string;
+  title: string;
+  detail?: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+};
+
+function SwitchRow({ testID, title, detail, value, onChange }: SwitchRowProps) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text>{title}</Text>
+        {detail ? (
+          <Text variant="secondary" tone="ink3">
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+      <Switch testID={testID} accessibilityLabel={title} value={value} onValueChange={onChange} />
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { EMPTY_CHOICE } from "@/capture/types";
+import { type CaptureChoice, EMPTY_CHOICE } from "@/capture/types";
 
 import { sharedBookFromParams, sharedCollectionItemFromParams, sharedSourceFromParams, type ShareParams } from "./deepLink";
 import { shareBookDeepLink, shareDeepLink } from "./submit";
@@ -26,7 +26,17 @@ describe("sharedSourceFromParams", () => {
       reaction: "full",
       note,
       queuePrimer: false,
+      makeCards: true,
     });
+  });
+
+  it("carries Make cards only when it is on for a finished share", () => {
+    const makeCardsOf = (choice: Partial<CaptureChoice>) =>
+      sharedSourceFromParams(routeParams(shareDeepLink({ url: "https://a.com", choice: { ...EMPTY_CHOICE, ...choice } })))?.makeCards;
+
+    expect(makeCardsOf({ intent: "finished" })).toBe(true);
+    expect(makeCardsOf({ intent: "finished", makeCards: false })).toBe(false);
+    expect(makeCardsOf({ intent: "queue" })).toBe(false);
   });
 
   it("keeps queue_primer for a queued share and drops reaction and note", () => {
@@ -40,6 +50,7 @@ describe("sharedSourceFromParams", () => {
       reaction: null,
       note: null,
       queuePrimer: true,
+      makeCards: false,
     });
   });
 

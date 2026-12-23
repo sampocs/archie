@@ -6,10 +6,11 @@ describe("chooseIntent", () => {
     reaction: "full" as const,
     note: "good",
     queuePrimer: true,
+    makeCards: false,
     collection: null,
   };
 
-  it("clears reaction, note and queuePrimer when the intent changes", () => {
+  it("resets the other intent's answers when the intent changes", () => {
     expect(chooseIntent(finished, "queue")).toEqual({
       ...EMPTY_CHOICE,
       intent: "queue",

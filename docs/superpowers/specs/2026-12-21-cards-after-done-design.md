@@ -21,10 +21,14 @@ owner's own wording) and topic primers (their foundation cards come with the top
     banner, toast "Cards saved for later".
   - unticked: marks it done and turns its cards off ("No cards for this"), as the row did before.
   - for an account without Ask, the row is hidden: Done makes no cards.
+- **Adding as Finished** (share sheet or ＋) has the same **Make cards** choice, on by default. There's no summary to
+  work from yet, so ticked puts the item on Today's **Cards waiting** banner, which offers it once it has been processed;
+  unticked does nothing more. The share extension can't open the database, so it leaves the id in the shared Keychain
+  for the app to pick up.
 - **••• → Make cards** on a ready item with no cards (or cards off): on a done item it opens the same chat
   (turning cards back on first); on an inbox or briefed one it goes deeper first (marks it done, writes its primer);
   on a queued one with cards off it only turns them back on (they're offered when it's marked done). Offline, the
-  cards wait on Today. This covers an item added as Finished from the add or share sheet, or a chat left without
+  cards wait on Today. This covers an item added as Finished with Make cards unticked, or a chat left without
   saving.
 - **••• menu wording (owner, 2026-12-21)**: no subtexts. "Make cards" (was "Make review cards"); **Edit cards** on an
   item with cards opens a chat about it that starts on its current cards (one at a time or See all, like a proposed

@@ -9,6 +9,8 @@ export type CaptureChoice = {
   reaction: Reaction | null;
   note: string;
   queuePrimer: boolean;
+  /** Finished only: put the source on Today's waiting list, whose chat makes its cards. */
+  makeCards: boolean;
   collection: CollectionPick | null;
 };
 
@@ -17,6 +19,8 @@ export const EMPTY_CHOICE: CaptureChoice = {
   reaction: null,
   note: "",
   queuePrimer: false,
+  // On unless unticked, as in the Mark as done sheet.
+  makeCards: true,
   collection: null,
 };
 

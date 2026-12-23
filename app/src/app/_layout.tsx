@@ -14,6 +14,7 @@ import { db, seedSyncState, useDbMigrations } from "@/db/client";
 import * as schema from "@/db/schema";
 import { RefreshToastRoot } from "@/notes/RefreshToastRoot";
 import { ReminderRoot } from "@/review/ReminderRoot";
+import { SharedWaitingCardsRoot } from "@/share/SharedWaitingCardsRoot";
 import { SyncRoot } from "@/sync/SyncRoot";
 import { fontAssets } from "@/theme/type";
 
@@ -43,6 +44,7 @@ export default function RootLayout() {
       )}
       {session.status === "signedIn" && <ReminderRoot />}
       {session.status === "signedIn" && <CollectionsMirror />}
+      {session.status === "signedIn" && <SharedWaitingCardsRoot />}
       <AppStack />
       {session.status === "signedIn" && <RefreshToastRoot />}
     </GestureHandlerRootView>

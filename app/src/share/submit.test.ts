@@ -16,12 +16,13 @@ jest.mock("expo-crypto", () => {
   return { randomUUID: () => `uuid-${++counter}` };
 });
 
-const finished = { intent: "finished" as const, reaction: "full" as const, note: "clear", queuePrimer: false, collection: null };
+const finished = { intent: "finished" as const, reaction: "full" as const, note: "clear", queuePrimer: false, makeCards: true, collection: null };
 const queued = { ...EMPTY_CHOICE, intent: "queue" as const, queuePrimer: true };
 
 describe("buildShareAction", () => {
   it("builds a snake_case add_source with fresh action and source ids and the capture", () => {
     const action = buildShareAction({
+      sourceId: "s1",
       url: "https://a.com/x",
       choice: finished,
       capture: { title: "T", text: "body" },
@@ -39,28 +40,28 @@ describe("buildShareAction", () => {
   });
 
   it("omits unset options and sends queue_primer only when on", () => {
-    const { payload } = buildShareAction({ url: "https://a.com", choice: queued, capture: null });
+    const { payload } = buildShareAction({ sourceId: "s1", url: "https://a.com", choice: queued, capture: null });
 
-    expect(payload).toEqual({ id: expect.any(String), url: "https://a.com", intent: "queue", queue_primer: true });
+    expect(payload).toEqual({ id: "s1", url: "https://a.com", intent: "queue", queue_primer: true });
   });
 
   it("drops a capture over 400,000 characters but keeps one exactly at the limit", () => {
-    const over = buildShareAction({ url: "u", choice: queued, capture: { title: "T", text: "x".repeat(400_001) } });
-    const exact = buildShareAction({ url: "u", choice: queued, capture: { title: "T", text: "x".repeat(400_000) } });
+    const over = buildShareAction({ sourceId: "s1", url: "u", choice: queued, capture: { title: "T", text: "x".repeat(400_001) } });
+    const exact = buildShareAction({ sourceId: "s1", url: "u", choice: queued, capture: { title: "T", text: "x".repeat(400_000) } });
 
     expect(over.payload).not.toHaveProperty("capture");
     expect(exact.payload).toHaveProperty("capture");
   });
 
   it("truncates a title over 500 characters rather than losing the share to validation", () => {
-    const { payload } = buildShareAction({ url: "u", choice: queued, capture: { title: "t".repeat(900), text: "x" } });
+    const { payload } = buildShareAction({ sourceId: "s1", url: "u", choice: queued, capture: { title: "t".repeat(900), text: "x" } });
 
     expect((payload as { capture: { title: string } }).capture.title).toHaveLength(500);
   });
 
   it("truncates by code point so an emoji at the boundary is not split", () => {
     const title = "t".repeat(499) + "😀😀";
-    const { payload } = buildShareAction({ url: "u", choice: queued, capture: { title, text: "x" } });
+    const { payload } = buildShareAction({ sourceId: "s1", url: "u", choice: queued, capture: { title, text: "x" } });
 
     expect((payload as { capture: { title: string } }).capture.title).toBe(Array.from(title).slice(0, 500).join(""));
     expect((payload as { capture: { title: string } }).capture.title).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
@@ -244,7 +245,7 @@ describe("shareDeepLink", () => {
     expect(params).toMatchObject({ intent: "finished", reaction: "full" });
     expect(decodeShareParam(params.url)).toBe("https://a.com/x?q=1&r=2");
     expect(decodeShareParam(params.note)).toBe("100% a & b ~ c");
-    expect(Object.keys(params).sort()).toEqual(["intent", "note", "reaction", "url"]);
+    expect(Object.keys(params).sort()).toEqual(["intent", "make_cards", "note", "reaction", "url"]);
   });
 
   it("sends queue_primer=1 for a queued share with its primer and no reaction", () => {

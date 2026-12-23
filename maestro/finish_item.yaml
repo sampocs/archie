@@ -102,6 +102,9 @@ appId: com.sampocs.archie
       # The failed fetch can still leave the page's title ("Example Domain"), so match either name.
       text: "Cards waiting for .*(example\\.net|Example Domain).*"
     timeout: 15000
+# The banner is something waiting, so the empty line stays away.
+- assertNotVisible:
+    id: "today-empty"
 # Nothing wrote cards behind the owner's back: with no cards, the menu has nothing to edit or remove.
 - tapOn:
     id: "tab-library"

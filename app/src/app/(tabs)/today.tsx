@@ -68,6 +68,8 @@ export default function TodayScreen() {
   const waiting = useWaitingBanner();
   const online = useOnline();
   const askAvailable = useAskAvailable();
+  // Offline there's no chat to open, and an account where Ask is unavailable (or not yet known) can't finish them.
+  const offeredCards = online && askAvailable === true ? waiting : null;
   const [problemsOpen, setProblemsOpen] = useState(false);
   // Up next is the combined queue: queued sources and queued primers.
   const queued = upNext(data.sources, now);
@@ -236,14 +238,13 @@ export default function TodayScreen() {
   return (
     <Screen title="Today" headerRight={dateLabel} onScroll={onScroll}>
       {problems.length > 0 ? <ProblemsBanner count={problems.length} onPress={() => setProblemsOpen(true)} /> : null}
-      {/* Offline there's no chat to open, and an account where Ask is unavailable (or not yet known) can't finish them. */}
-      {waiting && online && askAvailable === true ? (
+      {offeredCards ? (
         <CardsWaitingBanner
-          banner={waiting}
+          banner={offeredCards}
           onPress={() => {
             // Cleared at once, so a chat the owner abandons doesn't bring the banner back for that note.
-            clearNoteCardsWaiting(db, waiting.sourceId);
-            openChat(router, { kind: "source", id: waiting.sourceId, title: waiting.title }, MAKE_CARDS_MESSAGE, true);
+            clearNoteCardsWaiting(db, offeredCards.sourceId);
+            openChat(router, { kind: "source", id: offeredCards.sourceId, title: offeredCards.title }, MAKE_CARDS_MESSAGE, true);
           }}
         />
       ) : null}
@@ -306,7 +307,7 @@ export default function TodayScreen() {
           Syncing your library…
         </Text>
       ) : null}
-      {isEmpty && !firstSyncPending ? (
+      {isEmpty && !offeredCards && !firstSyncPending ? (
         <Text testID="today-empty" tone="ink2">
           Nothing waiting. Add a link with ＋ in Library, or share one to Archie.
         </Text>

@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useEffect, useMemo } from "react";
 
@@ -9,7 +9,8 @@ import { droppedWaiting, mergedWaiting, waitingBanner, type WaitingBanner } from
 
 /**
  * The banner, read live from the waiting table and the sources. Rows that no longer count (deleted item, cards turned
- * off) are deleted as they are read, so the table does not grow, and a merged item's row moves to the one it joined.
+ * off) are deleted as they are read, so the table does not grow, and a merged item's row moves to the one it joined
+ * (unless that one already has cards: sharing a link again shouldn't ask for a second set).
  */
 export function useWaitingBanner(): WaitingBanner | null {
   const { data: rows, updatedAt: rowsLoadedAt } = useLiveQuery(db.select().from(schema.waitingNoteCards));
@@ -34,7 +35,12 @@ export function useWaitingBanner(): WaitingBanner | null {
     if (!loaded) return;
     for (const { row, intoId } of mergedWaiting(rows, sources)) {
       db.transaction((tx) => {
-        tx.insert(schema.waitingNoteCards).values({ ...row, sourceId: intoId }).onConflictDoNothing().run();
+        const card = tx
+          .select({ id: schema.cards.id })
+          .from(schema.cards)
+          .where(and(eq(schema.cards.sourceId, intoId), isNull(schema.cards.deletedAt)))
+          .get();
+        if (!card) tx.insert(schema.waitingNoteCards).values({ ...row, sourceId: intoId }).onConflictDoNothing().run();
         tx.delete(schema.waitingNoteCards).where(eq(schema.waitingNoteCards.sourceId, row.sourceId)).run();
       });
     }

@@ -2,7 +2,7 @@ import type { useRouter } from "expo-router";
 
 import { MAKE_CARDS_MESSAGE } from "@/ask/cardSets";
 import { openChat } from "@/ask/openChat";
-import { markNoteCardsWaiting } from "@/db/actions";
+import { clearNoteCardsWaiting, markNoteCardsWaiting } from "@/db/actions";
 import { db } from "@/db/client";
 import { setPendingRefreshToast } from "@/notes/pendingToast";
 import { CARDS_LATER_MESSAGE } from "@/notes/refresher";
@@ -20,6 +20,8 @@ export function startSourceCards(
 ): void {
   const title = source.title ?? source.url;
   if (path === "chat") {
+    // Today's banner must not offer again what this chat is about to make.
+    clearNoteCardsWaiting(db, source.id);
     openChat(router, { kind: "source", id: source.id, title }, MAKE_CARDS_MESSAGE, true);
     return;
   }

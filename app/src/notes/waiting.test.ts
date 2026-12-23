@@ -69,6 +69,7 @@ describe("waitingBanner", () => {
 
     expect(waitingBanner(rows, [note({ processing: "pending" })])).toBeNull();
     expect(waitingBanner(rows, [note({ processing: "processing" })])).toBeNull();
+    expect(waitingBanner(rows, [note({ processing: "unsupported" })])).toBeNull();
     expect(waitingBanner(rows, [note({ processing: "failed" })])).toMatchObject({ sourceId: "n1" });
   });
 

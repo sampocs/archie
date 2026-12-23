@@ -16,15 +16,14 @@ function canHaveCards(source: WaitingSource): boolean {
   return source.kind !== CHAT_KIND && source.deletedAt === null && source.cardsOff === 0;
 }
 
-// The chat works from the summary, so an item waits until it is written (or has failed).
-function isBeingWritten(source: WaitingSource): boolean {
-  return source.processing === "pending" || source.processing === "processing";
-}
+// The chat works from the summary, so an item is held back until it is written (or has failed). An unsupported link, such
+// as a whole show, has none until an episode is picked.
+const HELD_BACK: readonly string[] = ["pending", "processing", "unsupported"];
 
 /** The waiting rows the banner can offer now: the item can have cards and is processed. Oldest waiting first. */
 export function liveWaiting(rows: WaitingRow[], sources: WaitingSource[]): WaitingRow[] {
   const liveItems = new Set(
-    sources.filter((source) => canHaveCards(source) && !isBeingWritten(source)).map((source) => source.id),
+    sources.filter((source) => canHaveCards(source) && !HELD_BACK.includes(source.processing)).map((source) => source.id),
   );
 
   return rows

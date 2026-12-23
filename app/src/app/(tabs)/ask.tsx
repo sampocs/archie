@@ -16,8 +16,9 @@ import { useTheme } from "@/theme/useTheme";
 
 const HISTORY_ICON_SIZE = 16;
 const HISTORY_PILL_HEIGHT = 34;
-// The gap above the heading, as a share of the window: high enough that the box clears the keyboard without moving.
-const TOP_GAP_RATIO = 0.11;
+// The gap above the heading, as a share of the window: as low as it can rest with the keyboard down while the box, until
+// a question nearly fills it, still clears the keyboard without moving.
+const TOP_GAP_RATIO = 0.133;
 
 /** The Ask tab only starts chats: History in the corner, then one big question box. */
 export default function AskScreen() {

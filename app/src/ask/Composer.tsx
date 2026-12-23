@@ -43,6 +43,10 @@ export function Composer({
   const theme = useTheme();
   const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState("");
+  // The field's key: each send swaps in a fresh, empty field instead of emptying the old one. iOS first lays out an
+  // emptied field at its old height, and since the keyboard closes at that same moment, the page kept that layout and
+  // brought it back when the keyboard next opened: a blank band, as tall as the lines sent, beside the one-line box.
+  const [sends, setSends] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
   const { sessionKey } = useSession();
   const recorder = useRecorder({
@@ -75,6 +79,7 @@ export function Composer({
     if (cantSend) return;
     onSend(text.trim());
     setText("");
+    setSends((count) => count + 1);
     setMicError(null);
     // The keyboard goes away so the answer arriving above has the whole screen.
     Keyboard.dismiss();
@@ -101,6 +106,7 @@ export function Composer({
         <Pressable accessible={false} onPress={() => input.current?.focus()}>
           <Card style={{ borderRadius: theme.radii.textBox, gap: theme.spacing.sm }}>
             <TextField
+              key={sends}
               ref={input}
               testID="ask-composer-input"
               value={text}
@@ -162,6 +168,7 @@ export function Composer({
         }}
       >
         <TextField
+          key={sends}
           testID="ask-composer-input"
           value={text}
           onChangeText={setText}

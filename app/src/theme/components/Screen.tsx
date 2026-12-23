@@ -1,7 +1,8 @@
-import { ComponentRef, ReactNode, Ref, useContext, useRef } from "react";
+import { ComponentRef, ReactNode, Ref, useContext, useEffect, useRef, useState } from "react";
 import {
   GestureResponderEvent,
   Keyboard,
+  KeyboardAvoidingView,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -17,7 +18,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { TabBarInsetContext } from "../tabBarInset";
 import { useTheme } from "../useTheme";
-import { KeyboardPaddingView } from "./KeyboardPaddingView";
 import { Text } from "./Text";
 
 type ScreenProps = {
@@ -70,8 +70,10 @@ export function Screen({
   const tabBarInset = useContext(TabBarInsetContext);
   // A page sheet has no tab bar, but its last control must still clear the home indicator.
   const bottomInset = sheet ? insets.bottom : tabBarInset;
-  // A footer clears the tab bar (on a tab screen) or the home indicator while the keyboard is down.
-  const footerInset = footer ? Math.max(bottomInset, insets.bottom) : 0;
+  const keyboardShown = useKeyboardShown(footer !== undefined);
+  // A footer clears the tab bar (on a tab screen) or the home indicator; with the keyboard up it sits just above the
+  // keyboard instead, since the keyboard already covers both.
+  const footerInset = keyboardShown ? 0 : Math.max(bottomInset, insets.bottom);
   const contentStyle: ViewStyle = {
     padding: theme.spacing.gutterCards,
     // A footer already clears the tab bar, so the content only needs a small gap above it.
@@ -81,9 +83,9 @@ export function Screen({
 
   // A pinned footer rides above the keyboard; otherwise a typed-in field would hide the screen's submit button.
   return (
-    <KeyboardPaddingView
+    <KeyboardAvoidingView
+      behavior="padding"
       enabled={footer !== undefined}
-      restingInset={footerInset}
       style={[styles.root, { backgroundColor: theme.colors.bg, paddingTop: sheet ? theme.spacing.md : insets.top }]}
     >
       {nav ? (
@@ -131,7 +133,7 @@ export function Screen({
         // Dragging the page puts the keyboard away, so controls under it (like the take editor's switch) are reachable.
         keyboardDismissMode={composer ? "none" : "on-drag"}
         // Scrolls a focused field (search, adding a topic) above the keyboard. A composer lives in the footer, which the
-        // KeyboardPaddingView already lifts: an inset here too would leave a keyboard's height of blank space under a chat.
+        // KeyboardAvoidingView already lifts: an inset here too would leave a keyboard's height of blank space under a chat.
         automaticallyAdjustKeyboardInsets={!composer}
       >
         {composer ? <TapToDismiss style={[styles.grow, contentStyle]}>{children}</TapToDismiss> : children}
@@ -141,7 +143,8 @@ export function Screen({
           <View
             style={{
               paddingHorizontal: theme.spacing.gutterCards,
-              paddingVertical: theme.spacing.md,
+              paddingTop: theme.spacing.md,
+              paddingBottom: footerInset + theme.spacing.md,
               borderTopWidth: StyleSheet.hairlineWidth,
               borderTopColor: theme.colors.line,
             }}
@@ -150,7 +153,7 @@ export function Screen({
           </View>
         </DragDownToDismiss>
       ) : null}
-    </KeyboardPaddingView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -198,6 +201,21 @@ function DragDownToDismiss({ enabled, children }: { enabled: boolean; children: 
   });
 
   return <GestureDetector gesture={pan}>{children}</GestureDetector>;
+}
+
+/** Whether the keyboard is up (or on its way up), tracked only when `enabled`. */
+function useKeyboardShown(enabled: boolean): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const show = Keyboard.addListener("keyboardWillShow", () => setShown(true));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setShown(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [enabled]);
+  return enabled && shown;
 }
 
 const styles = StyleSheet.create({

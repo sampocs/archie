@@ -1,11 +1,10 @@
 import { ReactNode, useEffect, useMemo } from "react";
-import { Modal, Pressable, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Pressable, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { KeyboardPaddingView } from "@/theme/components/KeyboardPaddingView";
 import { useTheme } from "@/theme/useTheme";
 
 // A drag down the grabber past this distance, or a flick faster than this, closes the sheet; anything less springs back.
@@ -62,7 +61,7 @@ export function BottomSheet({ visible, onClose, onDismiss, children, testID }: B
       {/* A Modal is its own native root, so gestures inside it need their own handler root. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
         {/* Sheets with a text field (add or rename a topic, a note) must sit above the keyboard, not under it. */}
-        <KeyboardPaddingView style={{ flex: 1, justifyContent: "flex-end" }}>
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
           <Pressable
             testID={testID ? `${testID}-backdrop` : undefined}
             onPress={onClose}
@@ -95,7 +94,7 @@ export function BottomSheet({ visible, onClose, onDismiss, children, testID }: B
             </GestureDetector>
             {children}
           </Animated.View>
-        </KeyboardPaddingView>
+        </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
   );

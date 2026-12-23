@@ -3,12 +3,13 @@ import { randomUUID } from "expo-crypto";
 import * as Network from "expo-network";
 import { useRouter } from "expo-router";
 import { useContext } from "react";
-import { Keyboard, KeyboardAvoidingView, Pressable, View } from "react-native";
+import { Keyboard, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Composer } from "@/ask/Composer";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 import { Card } from "@/theme/components/Card";
+import { KeyboardPaddingView } from "@/theme/components/KeyboardPaddingView";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { TabBarInsetContext } from "@/theme/tabBarInset";
@@ -37,18 +38,16 @@ export default function AskScreen() {
     );
   }
 
-  // The keyboard's height already includes the floating tab bar's, so the offset takes it back off: with the keyboard
-  // up the box sits just above it, and with it down the page clears the tab bar.
+  // With the keyboard up the box sits just above it, and with it down the page clears the floating tab bar.
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      keyboardVerticalOffset={-tabBarInset}
+    <KeyboardPaddingView
+      restingInset={tabBarInset}
       style={{ flex: 1, backgroundColor: theme.colors.bg, paddingTop: insets.top }}
     >
       <Pressable
         accessible={false}
         onPress={Keyboard.dismiss}
-        style={{ flex: 1, paddingHorizontal: theme.spacing.gutterText, paddingBottom: tabBarInset }}
+        style={{ flex: 1, paddingHorizontal: theme.spacing.gutterText }}
       >
         {/* On the right, where a right thumb reaches it. */}
         <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingVertical: 12 }}>
@@ -94,6 +93,6 @@ export default function AskScreen() {
         </View>
         <View style={{ flex: 2 }} />
       </Pressable>
-    </KeyboardAvoidingView>
+    </KeyboardPaddingView>
   );
 }

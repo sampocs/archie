@@ -1,8 +1,6 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Keyboard,
   Pressable,
   View,
@@ -29,7 +27,6 @@ type ComposerProps = {
   variant?: "bar" | "hero";
 };
 
-const ICON_SIZE = 30;
 // About four lines of body text before the hero box grows, and where it stops growing and scrolls (short enough to leave the heading and buttons above the keyboard on a 4.7" iPhone).
 const HERO_MIN_HEIGHT = 72;
 const HERO_MAX_HEIGHT = 120;
@@ -151,6 +148,9 @@ export function Composer({
     );
   }
 
+  // Half the gap beside each button, so neighbouring hit areas meet without overlapping.
+  const barToolSlop = { top: theme.spacing.sm, bottom: theme.spacing.md, left: theme.spacing.sm / 2, right: theme.spacing.sm / 2 };
+
   return (
     <View style={{ gap: theme.spacing.xs }}>
       {micNotice}
@@ -169,47 +169,21 @@ export function Composer({
           multiline
           style={{ flex: 1, maxHeight: 140 }}
         />
-        <Pressable
+        <MicButton
           testID="ask-mic"
           accessibilityLabel={recording ? "Stop dictating" : "Dictate"}
-          accessibilityRole="button"
+          status={recorder.status}
           onPress={toggleMic}
-          disabled={recorder.status === "transcribing"}
-          hitSlop={8}
-          style={{ paddingBottom: 10 }}
-        >
-          {recorder.status === "transcribing" ? (
-            <View
-              style={{
-                width: ICON_SIZE,
-                height: ICON_SIZE,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <ActivityIndicator color={theme.colors.ink3} />
-            </View>
-          ) : (
-            <Ionicons
-              name={recording ? "stop-circle" : "mic-outline"}
-              size={ICON_SIZE}
-              color={recording ? theme.signals.missed : theme.colors.ink3}
-            />
-          )}
-        </Pressable>
-        <Pressable
+          primary={false}
+          hitSlop={barToolSlop}
+        />
+        <SendButton
           testID="ask-send"
+          accessibilityLabel="Send"
           onPress={send}
           disabled={cantSend}
-          hitSlop={8}
-          style={{ paddingBottom: 10 }}
-        >
-          <Ionicons
-            name="arrow-up-circle"
-            size={ICON_SIZE}
-            color={cantSend ? theme.colors.ink3 : theme.colors.chrome}
-          />
-        </Pressable>
+          hitSlop={barToolSlop}
+        />
       </View>
     </View>
   );

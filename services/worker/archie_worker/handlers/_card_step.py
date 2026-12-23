@@ -124,8 +124,8 @@ def write_source_cards(
 ) -> None:
     """Replace a source's cards with new ones written from its current summary.
 
-    Only a live source with cards on, a current summary and `is_ready` gets any; otherwise no call is made. The model
-    also hears what the user said about earlier cards.
+    Only a live source with cards on, a current summary and `is_ready` gets any; otherwise no call is made. All but
+    `is_ready` is checked again after the call. The model also hears what the user said about earlier cards.
     """
     source = db.get(models.Source, uuid.UUID(job.payload[pipeline.SOURCE_ID_KEY]))
     summary = _summary_for_cards(db, source) if source is not None else None

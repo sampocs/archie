@@ -299,6 +299,12 @@ describe("backTomorrow", () => {
     expect(backTomorrow(tomorrowCounts(few, todayTasks(few)))).toBe("Back tomorrow: 8 cards.");
   });
 
+  it("counts today's cards still undone, which carry over (the widget's tomorrow ring)", () => {
+    const today = inputs({ cards: [scheduled("tonight", 0, 21), scheduled("far", 5)] });
+
+    expect(tomorrowCounts(today, todayTasks(today)).cards).toBe(1);
+  });
+
   it("says just that when tomorrow holds nothing known", () => {
     const today = inputs({ cards: [scheduled("far", 5)] });
 

@@ -10,7 +10,7 @@ import { dailyPlan, reviewedDueToday } from "@/review/dailyCap";
 import { isReviewable, type ReviewData, type ReviewLogRow } from "@/review/eligibility";
 import { cardsWord } from "@/review/labels";
 import { daysFrom } from "@/review/days";
-import { effectiveDue, isDue } from "@/review/due";
+import { effectiveDue } from "@/review/due";
 import { minutesFor, nextReview, shortWeekday } from "@/review/summary";
 import { MONTHS, sameLocalDay } from "@/today/todayLabels";
 
@@ -89,9 +89,8 @@ export function dayDoneChips(tasks: TodayTasks): string[] {
 export type TomorrowCounts = { cards: number; notes: number; brief: boolean };
 
 export function tomorrowCounts(inputs: TodayInputs, tasks: TodayTasks): TomorrowCounts {
-  // Cards the cap held back today lead tomorrow's set, which the cap limits too.
-  const waiting = dailyPlan(inputs.reviewData, inputs.dailyLimit, inputs.now).waiting.length;
-  const cards = Math.min(waiting + dueByTomorrow(inputs.reviewData, inputs.now), inputs.dailyLimit ?? Infinity);
+  // Cards left undone or held back by the cap today lead tomorrow's set, which the cap limits too.
+  const cards = Math.min(dueByTomorrow(inputs.reviewData, inputs.now), inputs.dailyLimit ?? Infinity);
   const notes = Math.min(refresherQueue(inputs.sources).length, DAILY_NOTES);
 
   // A brief comes most days for someone who read one today; there's no way to know tomorrow's for sure.
@@ -167,9 +166,8 @@ function briefTask({ briefs, sources, now }: TodayInputs): BriefTask | null {
   return { status: DONE, stories: content ? storiesInOrder(content).length : 0 };
 }
 
-// Cards not due yet that come due before tomorrow ends.
+// Every card due today or tomorrow, including any already due.
 function dueByTomorrow(data: ReviewData, now: Date): number {
-  const dayAfterTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2).getTime();
-  return data.cards.filter((card) => isReviewable(card, data, now) && !isDue(card, now) && effectiveDue(card) < dayAfterTomorrow)
+  return data.cards.filter((card) => isReviewable(card, data, now) && daysFrom(now, new Date(effectiveDue(card))) <= 1)
     .length;
 }

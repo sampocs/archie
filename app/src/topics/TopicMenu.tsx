@@ -5,7 +5,6 @@ import { openChat } from "@/ask/openChat";
 import { mergeTopic, removeTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import type { TopicRow } from "@/library/join";
-import { requestSync } from "@/sync/useSync";
 import { haptic } from "@/ui/haptics";
 import type { MenuItem } from "@/ui/NativeMenu";
 import { TopicChooserSheet } from "@/ui/TopicChooserSheet";
@@ -52,14 +51,12 @@ export function TopicMenu({ topic, topics, children, onRemoved, followMerge, ask
   function merge(target: TopicRow): void {
     mergeTopic(db, topic.id, target.id);
     haptic("success");
-    requestSync();
     if (followMerge) router.replace({ pathname: "/topic/[id]", params: { id: target.id } });
   }
 
   function remove(): void {
     removeTopic(db, topic.id);
     haptic("success");
-    requestSync();
     onRemoved?.();
   }
 

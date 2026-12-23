@@ -9,7 +9,6 @@ import { PostCard } from "@/collections/PostCard";
 import { postMenuItems } from "@/collections/PostMenus";
 import { confirmDeleteCollection, promptCollectionName } from "@/collections/prompts";
 import { useCollectionsState } from "@/collections/useCollectionsData";
-import { requestSync } from "@/sync/useSync";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -43,7 +42,6 @@ export default function CollectionScreen() {
           initialName: collection.name,
           onSubmit: (name) => {
             renameCollection(db, collection.id, name);
-            requestSync();
           },
         }),
     },
@@ -59,7 +57,6 @@ export default function CollectionScreen() {
           onConfirm: () => {
             deleteCollection(db, collection.id);
             haptic("success");
-            requestSync();
           },
         }),
     },

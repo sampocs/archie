@@ -11,53 +11,22 @@ import { and, eq, inArray, isNotNull, isNull, max, min, sql } from "drizzle-orm"
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 
 import type { AppDb } from "./client";
+import {
+  defineAction,
+  enqueue,
+  refetch,
+  refetchAndShowOnSource,
+  showOnSource,
+  undoByTarget,
+  type Tx,
+  type UndoRule,
+} from "./outbox";
 import * as schema from "./schema";
 
 // Every action writes its optimistic row(s) and its outbox entry in one transaction: a local change without its
 // outbox row would never sync, and an outbox row without the change would show stale state until the next pull.
+// Queuing the entry asks for the sync, and each action's definition says how to undo it if the server refuses.
 
-export type ActionType =
-  | "add_source"
-  | "add_book"
-  | "retry_source"
-  | "finish_source"
-  | "set_read"
-  | "set_primer_opened"
-  | "snooze"
-  | "set_queue_position"
-  | "go_deeper"
-  | "queue_primer"
-  | "request_primer"
-  | "return_to_inbox"
-  | "read_later"
-  | "delete_source"
-  | "add_topic"
-  | "rename_topic"
-  | "merge_topic"
-  | "remove_topic"
-  | "restore_topic"
-  | "set_source_topic"
-  | "request_topic_primer"
-  | "choose_topics"
-  | "choose_episode"
-  | "finish_brief"
-  | "review_card"
-  | "drop_card"
-  | "set_cards_off"
-  | "set_favorite"
-  | "refresh_note"
-  | "skip_note"
-  | "create_collection"
-  | "update_collection"
-  | "add_collection_item"
-  | "update_collection_item"
-  | "save_take"
-  | "update_take"
-  | "restore_take_version"
-  | "retry_take_cleanup"
-  | "delete_conversation"
-  | "rename_conversation"
-  | "set_sender_status";
 // What the owner decides about a newsletter sender.
 export type SenderStatus = "allowed" | "blocked";
 export type PrimerTarget = "source" | "topic_primer";
@@ -79,21 +48,7 @@ export type ReviewInput = {
   replacesReviewId?: string | null;
 };
 
-type Tx = Parameters<Parameters<AppDb["transaction"]>[0]>[0];
-
 const STATE_BY_INTENT: Record<Intent, string> = { finished: "consumed", queue: "queued" };
-
-function enqueue(tx: Tx, type: ActionType, payload: Record<string, unknown>): void {
-  tx.insert(schema.outbox)
-    .values({
-      id: randomUUID(),
-      type,
-      payload: JSON.stringify(payload),
-      createdAt: new Date().toISOString(),
-      status: "pending",
-    })
-    .run();
-}
 
 // Values may be SQL expressions (e.g. keep an existing read time), as drizzle's `set` allows.
 function updateSource(tx: Tx, sourceId: string, values: SQLiteUpdateSetSource<typeof schema.sources>): void {
@@ -155,6 +110,8 @@ function cleanTopicName(name: string): string {
   return name.split(/\s+/).filter(Boolean).join(" ");
 }
 
+const addSourceAction = defineAction("add_source", showOnSource);
+
 export async function addSource(
   db: AppDb,
   input: { url: string; intent: Intent; reaction?: Reaction | null; note?: string | null; queuePrimer?: boolean },
@@ -183,7 +140,7 @@ export async function addSource(
       })
       .run();
 
-    enqueue(tx, "add_source", {
+    enqueue(tx, addSourceAction, {
       id,
       url: input.url,
       intent: input.intent,
@@ -196,6 +153,8 @@ export async function addSource(
 
   return id;
 }
+
+const addBookAction = defineAction("add_book", showOnSource);
 
 /**
  * A book from the + sheet or the share sheet. Reading queues its primer (the server writes it and puts it at the top
@@ -240,7 +199,7 @@ export function addBook(
       })
       .run();
 
-    enqueue(tx, "add_book", {
+    enqueue(tx, addBookAction, {
       id,
       url: input.url,
       title: input.title,
@@ -254,6 +213,15 @@ export function addBook(
   return id;
 }
 
+const retrySourceAction = defineAction("retry_source", (tx, payload, reason) => {
+  if (!payload.id) return;
+  // The refused retry never started the pipeline, so take back the optimistic "processing".
+  tx.update(schema.sources)
+    .set({ syncError: reason, processing: "failed" })
+    .where(eq(schema.sources.id, payload.id))
+    .run();
+});
+
 // Optimistically shows "Processing" while the retry action syncs; the server's pulled status replaces it.
 export async function retrySource(db: AppDb, sourceId: string): Promise<void> {
   db.transaction((tx) => {
@@ -261,9 +229,11 @@ export async function retrySource(db: AppDb, sourceId: string): Promise<void> {
       .set({ processing: "processing", processingError: null })
       .where(eq(schema.sources.id, sourceId))
       .run();
-    enqueue(tx, "retry_source", { id: sourceId });
+    enqueue(tx, retrySourceAction, { id: sourceId });
   });
 }
+
+const finishSourceAction = defineAction("finish_source", showOnSource);
 
 export function finishSource(
   db: AppDb,
@@ -281,7 +251,7 @@ export function finishSource(
       ...(input.queuePrimer ? primerQueuedValues(tx, input.sourceId) : {}),
       ...reanalyze,
     });
-    enqueue(tx, "finish_source", {
+    enqueue(tx, finishSourceAction, {
       id: input.sourceId,
       ...(input.reaction ? { reaction: input.reaction } : {}),
       ...(input.note ? { note: input.note } : {}),
@@ -290,12 +260,14 @@ export function finishSource(
   });
 }
 
+const queuePrimerAction = defineAction("queue_primer", refetchAndShowOnSource);
+
 /** Puts the source's primer in the queue as its own entry (at the top), or takes it out. */
 export function queuePrimer(db: AppDb, sourceId: string, queued: boolean): void {
   db.transaction((tx) => {
     const values = queued ? primerQueuedValues(tx, sourceId) : { primerQueuePosition: null };
     updateSource(tx, sourceId, values);
-    enqueue(tx, "queue_primer", { id: sourceId, queued });
+    enqueue(tx, queuePrimerAction, { id: sourceId, queued });
   });
 }
 
@@ -303,42 +275,52 @@ export function queuePrimer(db: AppDb, sourceId: string, queued: boolean): void 
 export function finishPrimer(db: AppDb, sourceId: string): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { primerQueuePosition: null, primerOpenedAt: new Date().toISOString() });
-    enqueue(tx, "queue_primer", { id: sourceId, queued: false });
-    enqueue(tx, "set_primer_opened", { target: "source", id: sourceId, opened: true });
+    enqueue(tx, queuePrimerAction, { id: sourceId, queued: false });
+    enqueue(tx, setPrimerOpenedAction, { target: "source", id: sourceId, opened: true });
   });
 }
+
+const requestPrimerAction = defineAction("request_primer", refetchAndShowOnSource);
 
 /** A newsletter's primer, written on request; the button reads "Writing primer…" until it syncs. */
 export function requestPrimer(db: AppDb, sourceId: string): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { processing: "processing", processingError: null });
-    enqueue(tx, "request_primer", { id: sourceId });
+    enqueue(tx, requestPrimerAction, { id: sourceId });
   });
 }
+
+const returnToInboxAction = defineAction("return_to_inbox", refetchAndShowOnSource);
 
 /** Off the queue without finishing or deleting it: the source waits in the inbox, where Add to queue brings it back. */
 export function returnToInbox(db: AppDb, sourceId: string): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { state: "inbox", queuePosition: null });
-    enqueue(tx, "return_to_inbox", { id: sourceId });
+    enqueue(tx, returnToInboxAction, { id: sourceId });
   });
 }
+
+const setReadAction = defineAction("set_read", showOnSource);
 
 export function setRead(db: AppDb, sourceId: string, read: boolean): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { readAt: read ? new Date().toISOString() : null });
-    enqueue(tx, "set_read", { id: sourceId, read });
+    enqueue(tx, setReadAction, { id: sourceId, read });
   });
 }
+
+const setPrimerOpenedAction = defineAction("set_primer_opened", undoByTarget);
 
 export function setPrimerOpened(db: AppDb, target: PrimerTarget, id: string, opened: boolean): void {
   const openedAt = opened ? new Date().toISOString() : null;
   db.transaction((tx) => {
     if (target === "source") updateSource(tx, id, { primerOpenedAt: openedAt });
     else tx.update(schema.topicPrimers).set({ openedAt }).where(eq(schema.topicPrimers.id, id)).run();
-    enqueue(tx, "set_primer_opened", { target, id, opened });
+    enqueue(tx, setPrimerOpenedAction, { target, id, opened });
   });
 }
+
+const snoozeAction = defineAction("snooze", undoByTarget);
 
 export function snooze(db: AppDb, target: SnoozeTarget, id: string, until: Date | null): void {
   const snoozedUntil = until ? until.toISOString() : null;
@@ -357,16 +339,20 @@ export function snooze(db: AppDb, target: SnoozeTarget, id: string, until: Date 
       const position = until && source?.state === "queued" ? { queuePosition: topQueuePosition(tx) } : {};
       updateSource(tx, id, { snoozedUntil, ...position });
     }
-    enqueue(tx, "snooze", { target, id, until: snoozedUntil });
+    enqueue(tx, snoozeAction, { target, id, until: snoozedUntil });
   });
 }
+
+const setQueuePositionAction = defineAction("set_queue_position", undoByTarget);
 
 export function setQueuePosition(db: AppDb, sourceId: string, position: number, target: QueueTarget = "source"): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, target === "source" ? { queuePosition: position } : { primerQueuePosition: position });
-    enqueue(tx, "set_queue_position", { id: sourceId, position, target });
+    enqueue(tx, setQueuePositionAction, { id: sourceId, position, target });
   });
 }
+
+const goDeeperAction = defineAction("go_deeper", refetchAndShowOnSource);
 
 export function goDeeper(db: AppDb, sourceId: string): void {
   const now = new Date().toISOString();
@@ -379,26 +365,33 @@ export function goDeeper(db: AppDb, sourceId: string): void {
       cardsOff: 0,
       readAt: sql`coalesce(${schema.sources.readAt}, ${now})`,
     });
-    enqueue(tx, "go_deeper", { id: sourceId });
+    enqueue(tx, goDeeperAction, { id: sourceId });
   });
 }
+
+const readLaterAction = defineAction("read_later", showOnSource);
 
 export function readLater(db: AppDb, sourceId: string): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { state: "queued", snoozedUntil: null, queuePosition: topQueuePosition(tx) });
-    enqueue(tx, "read_later", { id: sourceId });
+    enqueue(tx, readLaterAction, { id: sourceId });
   });
 }
+
+const deleteSourceAction = defineAction("delete_source", showOnSource);
 
 export function deleteSource(db: AppDb, sourceId: string): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { deletedAt: new Date().toISOString() });
-    enqueue(tx, "delete_source", { id: sourceId });
+    enqueue(tx, deleteSourceAction, { id: sourceId });
   });
 }
 
 const sameSender = (first: string | null, second: string | null) =>
   Boolean(first?.trim()) && first?.trim().toLowerCase() === second?.trim().toLowerCase();
+
+// Its payload names a source or a sender; the pull restores the pending sources and the sender alike.
+const setSenderStatusAction = defineAction("set_sender_status", refetch);
 
 /**
  * Allow or Block the sender of a newsletter waiting on that decision. Locally it takes effect on the tapped source and
@@ -426,7 +419,7 @@ export function judgeSender(db: AppDb, sourceId: string, status: SenderStatus): 
         : { deletedAt: new Date().toISOString() };
     for (const source of affected) updateSource(tx, source.id, effect);
 
-    enqueue(tx, "set_sender_status", { source_id: sourceId, status });
+    enqueue(tx, setSenderStatusAction, { source_id: sourceId, status });
   });
 }
 
@@ -437,9 +430,14 @@ export function setSenderStatus(db: AppDb, senderId: string, status: SenderStatu
       .set({ status, updatedAt: new Date().toISOString() })
       .where(eq(schema.newsletterSenders.id, senderId))
       .run();
-    enqueue(tx, "set_sender_status", { sender_id: senderId, status });
+    enqueue(tx, setSenderStatusAction, { sender_id: senderId, status });
   });
 }
+
+// The server never created the topic, so its optimistic row would otherwise linger forever.
+const addTopicAction = defineAction("add_topic", (tx, payload) => {
+  if (payload.id) tx.delete(schema.topics).where(eq(schema.topics.id, payload.id)).run();
+});
 
 export function addTopic(db: AppDb, input: { domain: DomainName; name: string }): string {
   const id = randomUUID();
@@ -458,10 +456,12 @@ export function addTopic(db: AppDb, input: { domain: DomainName; name: string })
         primerRequestedAt: now,
       })
       .run();
-    enqueue(tx, "add_topic", { id, domain: input.domain, name });
+    enqueue(tx, addTopicAction, { id, domain: input.domain, name });
   });
   return id;
 }
+
+const renameTopicAction = defineAction("rename_topic", refetch);
 
 export function renameTopic(db: AppDb, topicId: string, name: string): void {
   const cleaned = cleanTopicName(name);
@@ -470,9 +470,11 @@ export function renameTopic(db: AppDb, topicId: string, name: string): void {
       .set({ name: cleaned, updatedAt: new Date().toISOString() })
       .where(eq(schema.topics.id, topicId))
       .run();
-    enqueue(tx, "rename_topic", { id: topicId, name: cleaned });
+    enqueue(tx, renameTopicAction, { id: topicId, name: cleaned });
   });
 }
+
+const mergeTopicAction = defineAction("merge_topic", refetch);
 
 export function mergeTopic(db: AppDb, topicId: string, intoId: string): void {
   db.transaction((tx) => {
@@ -485,9 +487,11 @@ export function mergeTopic(db: AppDb, topicId: string, intoId: string): void {
       .where(eq(schema.sources.topicId, topicId))
       .run();
     tx.update(schema.topics).set({ mergedIntoId: intoId, updatedAt: now }).where(eq(schema.topics.id, topicId)).run();
-    enqueue(tx, "merge_topic", { id: topicId, into_id: intoId });
+    enqueue(tx, mergeTopicAction, { id: topicId, into_id: intoId });
   });
 }
+
+const removeTopicAction = defineAction("remove_topic", refetch);
 
 export function removeTopic(db: AppDb, topicId: string): void {
   db.transaction((tx) => {
@@ -496,25 +500,31 @@ export function removeTopic(db: AppDb, topicId: string): void {
 
     // The server re-files these; until then they show without a topic, never under the removed one.
     tx.update(schema.sources).set({ topicId: null, updatedAt: now }).where(eq(schema.sources.topicId, topicId)).run();
-    enqueue(tx, "remove_topic", { id: topicId });
+    enqueue(tx, removeTopicAction, { id: topicId });
   });
 }
+
+const restoreTopicAction = defineAction("restore_topic", refetch);
 
 export function restoreTopic(db: AppDb, topicId: string): void {
   db.transaction((tx) => {
     tx.update(schema.topics).set({ removedAt: null, updatedAt: new Date().toISOString() }).where(eq(schema.topics.id, topicId)).run();
-    enqueue(tx, "restore_topic", { id: topicId });
+    enqueue(tx, restoreTopicAction, { id: topicId });
   });
 }
+
+const setSourceTopicAction = defineAction("set_source_topic", showOnSource);
 
 export function setSourceTopic(db: AppDb, sourceId: string, topicId: string): void {
   db.transaction((tx) => {
     // An unknown topic keeps the source's existing domain.
     const domain = topicDomain(tx, topicId);
     updateSource(tx, sourceId, { topicId, ...(domain && { domain }) });
-    enqueue(tx, "set_source_topic", { id: sourceId, topic_id: topicId });
+    enqueue(tx, setSourceTopicAction, { id: sourceId, topic_id: topicId });
   });
 }
+
+const requestTopicPrimerAction = defineAction("request_topic_primer", refetch);
 
 export function requestTopicPrimer(db: AppDb, topicId: string): void {
   db.transaction((tx) => {
@@ -522,9 +532,15 @@ export function requestTopicPrimer(db: AppDb, topicId: string): void {
       .set({ primerRequestedAt: new Date().toISOString() })
       .where(eq(schema.topics.id, topicId))
       .run();
-    enqueue(tx, "request_topic_primer", { id: topicId });
+    enqueue(tx, requestTopicPrimerAction, { id: topicId });
   });
 }
+
+// The server created none of these topics, so their optimistic rows would otherwise linger forever.
+const chooseTopicsAction = defineAction("choose_topics", (tx, payload) => {
+  const topicIds = (payload.topics ?? []).map((topic) => topic.id);
+  tx.delete(schema.topics).where(inArray(schema.topics.id, topicIds)).run();
+});
 
 export function chooseTopics(db: AppDb, topics: ChosenTopic[]): void {
   const now = new Date().toISOString();
@@ -544,16 +560,21 @@ export function chooseTopics(db: AppDb, topics: ChosenTopic[]): void {
         })
         .run();
     }
-    enqueue(tx, "choose_topics", { topics: rows.map((row) => ({ id: row.id, domain: row.domain, name: row.name })) });
+    enqueue(tx, chooseTopicsAction, { topics: rows.map((row) => ({ id: row.id, domain: row.domain, name: row.name })) });
   });
 }
+
+const chooseEpisodeAction = defineAction("choose_episode", refetchAndShowOnSource);
 
 export function chooseEpisode(db: AppDb, sourceId: string, guid: string): void {
   db.transaction((tx) => {
     updateSource(tx, sourceId, { processing: "processing", processingError: null });
-    enqueue(tx, "choose_episode", { id: sourceId, guid });
+    enqueue(tx, chooseEpisodeAction, { id: sourceId, guid });
   });
 }
+
+// Restores the brief and the newsletters it marked briefed.
+const finishBriefAction = defineAction("finish_brief", refetch);
 
 /**
  * "Done ✓" on the brief: it closes, and the newsletters it covers that are still in the inbox become briefed (queued
@@ -576,9 +597,11 @@ export function finishBrief(db: AppDb, briefId: string): void {
       .set({ state: "briefed", updatedAt: now })
       .where(and(inArray(schema.sources.id, sourceIds), eq(schema.sources.state, "inbox")))
       .run();
-    enqueue(tx, "finish_brief", { id: briefId, source_ids: sourceIds });
+    enqueue(tx, finishBriefAction, { id: briefId, source_ids: sourceIds });
   });
 }
+
+const reviewCardAction = defineAction("review_card", refetch);
 
 /** Logs a graded answer and schedules the card at once (offline too); the server keeps the latest review's state. */
 export function reviewCard(db: AppDb, input: ReviewInput): string {
@@ -601,7 +624,7 @@ export function reviewCard(db: AppDb, input: ReviewInput): string {
       })
       .run();
     tx.update(schema.cards).set(input.stateAfter).where(eq(schema.cards.id, input.cardId)).run();
-    enqueue(tx, "review_card", {
+    enqueue(tx, reviewCardAction, {
       id: input.cardId,
       review_id: reviewId,
       grade: input.grade,
@@ -618,13 +641,17 @@ export function reviewCard(db: AppDb, input: ReviewInput): string {
   return reviewId;
 }
 
+const dropCardAction = defineAction("drop_card", refetch);
+
 /** Drop (in review) and Remove (on the item page): the card goes, and the server saves a "not this" preference. */
 export function dropCard(db: AppDb, cardId: string): void {
   db.transaction((tx) => {
     tx.update(schema.cards).set({ deletedAt: new Date().toISOString() }).where(eq(schema.cards.id, cardId)).run();
-    enqueue(tx, "drop_card", { id: cardId });
+    enqueue(tx, dropCardAction, { id: cardId });
   });
 }
+
+const setCardsOffAction = defineAction("set_cards_off", refetchAndShowOnSource);
 
 /** "Remove cards" retires the source's cards; turning cards back on only clears the flag, as the server does. */
 export function setCardsOff(db: AppDb, sourceId: string, off: boolean): void {
@@ -640,18 +667,22 @@ export function setCardsOff(db: AppDb, sourceId: string, off: boolean): void {
       // background): nothing to show as processing. Any other item's cards come from a chat.
       updateSource(tx, sourceId, { cardsOff: 0 });
     }
-    enqueue(tx, "set_cards_off", { id: sourceId, off });
+    enqueue(tx, setCardsOffAction, { id: sourceId, off });
   });
 }
+
+const setFavoriteAction = defineAction("set_favorite", refetchAndShowOnSource);
 
 /** Stars or unstars a source; starring again keeps the first star's time, as the server does. */
 export function setFavorite(db: AppDb, sourceId: string, favorited: boolean): void {
   db.transaction((tx) => {
     const favoritedAt = favorited ? sql`coalesce(${schema.sources.favoritedAt}, ${new Date().toISOString()})` : null;
     updateSource(tx, sourceId, { favoritedAt });
-    enqueue(tx, "set_favorite", { id: sourceId, favorited });
+    enqueue(tx, setFavoriteAction, { id: sourceId, favorited });
   });
 }
+
+const refreshNoteAction = defineAction("refresh_note", refetchAndShowOnSource);
 
 /**
  * Marks a note refreshed from Bear (consuming it); `counted` says whether the refresh came from the queue, and
@@ -669,11 +700,11 @@ export function refreshNoteForLater(db: AppDb, sourceId: string, counted: boolea
   });
 }
 
-function refreshNoteIn(tx: Parameters<Parameters<AppDb["transaction"]>[0]>[0], sourceId: string, counted: boolean, makeCards: boolean): void {
+function refreshNoteIn(tx: Tx, sourceId: string, counted: boolean, makeCards: boolean): void {
   const at = new Date().toISOString();
   updateSource(tx, sourceId, { refreshedAt: at, refreshedFromQueue: counted ? 1 : 0, state: "consumed" });
   // make_cards false: the owner makes the cards in an Ask chat, so the server queues none.
-  enqueue(tx, "refresh_note", { id: sourceId, counted, at, make_cards: makeCards });
+  enqueue(tx, refreshNoteAction, { id: sourceId, counted, at, make_cards: makeCards });
 }
 
 /**
@@ -692,12 +723,14 @@ export function clearNoteCardsWaiting(db: AppDb, sourceId: string): void {
   db.delete(schema.waitingNoteCards).where(eq(schema.waitingNoteCards.sourceId, sourceId)).run();
 }
 
+const skipNoteAction = defineAction("skip_note", refetchAndShowOnSource);
+
 /** Dismisses a note's refresh prompt without refreshing it. */
 export function skipNote(db: AppDb, sourceId: string): void {
   db.transaction((tx) => {
     const at = new Date().toISOString();
     updateSource(tx, sourceId, { refreshSkippedAt: at });
-    enqueue(tx, "skip_note", { id: sourceId, at });
+    enqueue(tx, skipNoteAction, { id: sourceId, at });
   });
 }
 
@@ -727,6 +760,13 @@ function updateCollectionItem(tx: Tx, itemId: string, values: SQLiteUpdateSetSou
     .run();
 }
 
+// The server never created the collection, so it and the posts saved into it go.
+const createCollectionAction = defineAction("create_collection", (tx, payload) => {
+  if (!payload.id) return;
+  tx.delete(schema.collectionItems).where(eq(schema.collectionItems.collectionId, payload.id)).run();
+  tx.delete(schema.collections).where(eq(schema.collections.id, payload.id)).run();
+});
+
 /** Makes an empty collection at the end of the list; returns its id. */
 export function createCollection(db: AppDb, name: string): string {
   const id = randomUUID();
@@ -736,10 +776,12 @@ export function createCollection(db: AppDb, name: string): string {
     tx.insert(schema.collections)
       .values({ id, name: cleaned, position: endCollectionPosition(tx), createdAt: now, updatedAt: now })
       .run();
-    enqueue(tx, "create_collection", { id, name: cleaned });
+    enqueue(tx, createCollectionAction, { id, name: cleaned });
   });
   return id;
 }
+
+const updateCollectionAction = defineAction("update_collection", refetch);
 
 export function renameCollection(db: AppDb, collectionId: string, name: string): void {
   const cleaned = cleanCollectionName(name);
@@ -748,7 +790,7 @@ export function renameCollection(db: AppDb, collectionId: string, name: string):
       .set({ name: cleaned, updatedAt: new Date().toISOString() })
       .where(eq(schema.collections.id, collectionId))
       .run();
-    enqueue(tx, "update_collection", { id: collectionId, name: cleaned });
+    enqueue(tx, updateCollectionAction, { id: collectionId, name: cleaned });
   });
 }
 
@@ -764,9 +806,14 @@ export function deleteCollection(db: AppDb, collectionId: string): void {
       .set({ deletedAt: now, updatedAt: now })
       .where(and(eq(schema.collectionItems.collectionId, collectionId), isNull(schema.collectionItems.deletedAt)))
       .run();
-    enqueue(tx, "update_collection", { id: collectionId, deleted: true });
+    enqueue(tx, updateCollectionAction, { id: collectionId, deleted: true });
   });
 }
+
+// The server never saved the post, so its optimistic row goes.
+const addCollectionItemAction = defineAction("add_collection_item", (tx, payload) => {
+  if (payload.id) tx.delete(schema.collectionItems).where(eq(schema.collectionItems.id, payload.id)).run();
+});
 
 /** Saves a link into a collection (never as a source); the server fills in its preview. Returns the post's id. */
 export function addCollectionItem(db: AppDb, input: { collectionId: string; url: string }): string {
@@ -777,31 +824,33 @@ export function addCollectionItem(db: AppDb, input: { collectionId: string; url:
     tx.insert(schema.collectionItems)
       .values({ id, collectionId: input.collectionId, url: input.url, kind: "link", createdAt: now, updatedAt: now })
       .run();
-    enqueue(tx, "add_collection_item", { id, collection_id: input.collectionId, url: input.url });
+    enqueue(tx, addCollectionItemAction, { id, collection_id: input.collectionId, url: input.url });
   });
   return id;
 }
+
+const updateCollectionItemAction = defineAction("update_collection_item", refetch);
 
 /** A blank note clears it. */
 export function editCollectionItemNote(db: AppDb, itemId: string, note: string): void {
   const cleaned = note.trim() || null;
   db.transaction((tx) => {
     updateCollectionItem(tx, itemId, { note: cleaned });
-    enqueue(tx, "update_collection_item", { id: itemId, note: cleaned });
+    enqueue(tx, updateCollectionItemAction, { id: itemId, note: cleaned });
   });
 }
 
 export function moveCollectionItem(db: AppDb, itemId: string, collectionId: string): void {
   db.transaction((tx) => {
     updateCollectionItem(tx, itemId, { collectionId });
-    enqueue(tx, "update_collection_item", { id: itemId, collection_id: collectionId });
+    enqueue(tx, updateCollectionItemAction, { id: itemId, collection_id: collectionId });
   });
 }
 
 export function removeCollectionItem(db: AppDb, itemId: string): void {
   db.transaction((tx) => {
     updateCollectionItem(tx, itemId, { deletedAt: new Date().toISOString() });
-    enqueue(tx, "update_collection_item", { id: itemId, deleted: true });
+    enqueue(tx, updateCollectionItemAction, { id: itemId, deleted: true });
   });
 }
 
@@ -850,6 +899,30 @@ function insertTakeVersion(
     .run();
 }
 
+// The server made no version (and, for a new take, no take): drop ours, point the take back at its newest remaining
+// version (or drop a take left with none), and restore the server's copy.
+const undoTakeVersion: UndoRule = (tx, payload, reason) => {
+  const takeId = payload.id;
+  if (!takeId) return;
+
+  if (payload.version_id) {
+    tx.delete(schema.takeVersions).where(eq(schema.takeVersions.id, payload.version_id)).run();
+  }
+  const newest = tx
+    .select({ version: max(schema.takeVersions.version) })
+    .from(schema.takeVersions)
+    .where(eq(schema.takeVersions.takeId, takeId))
+    .get()?.version;
+  if (newest == null) {
+    tx.delete(schema.takes).where(eq(schema.takes.id, takeId)).run();
+  } else {
+    tx.update(schema.takes).set({ currentVersion: newest }).where(eq(schema.takes.id, takeId)).run();
+  }
+  refetch(tx, payload, reason);
+};
+
+const saveTakeAction = defineAction("save_take", undoTakeVersion);
+
 /**
  * Writes a new take (`id: null`) or saves an edit. A new version is made only when the server will make one
  * (`saveMakesVersion`); the take's old cards stay until the server's new ones replace them. Returns the take's id.
@@ -884,15 +957,17 @@ export function saveTake(
         now,
       });
     }
-    enqueue(tx, "save_take", { id, version_id: versionId, kind: input.kind, title, body, clean: input.clean });
+    enqueue(tx, saveTakeAction, { id, version_id: versionId, kind: input.kind, title, body, clean: input.clean });
   });
   return id;
 }
 
+const updateTakeAction = defineAction("update_take", refetch);
+
 export function changeTakeKind(db: AppDb, takeId: string, kind: TakeKind): void {
   db.transaction((tx) => {
     tx.update(schema.takes).set({ kind, updatedAt: new Date().toISOString() }).where(eq(schema.takes.id, takeId)).run();
-    enqueue(tx, "update_take", { id: takeId, kind });
+    enqueue(tx, updateTakeAction, { id: takeId, kind });
   });
 }
 
@@ -905,11 +980,13 @@ export function deleteTake(db: AppDb, takeId: string): void {
       .set({ deletedAt: now })
       .where(and(eq(schema.cards.takeId, takeId), isNull(schema.cards.deletedAt)))
       .run();
-    enqueue(tx, "update_take", { id: takeId, deleted: true });
+    enqueue(tx, updateTakeAction, { id: takeId, deleted: true });
   });
 }
 
 export const MAX_CHAT_TITLE_LENGTH = 60;
+
+const renameConversationAction = defineAction("rename_conversation", refetch);
 
 /** Renames a saved chat; a blank title does nothing, and a long one is cut as the server cuts it. */
 export function renameConversation(db: AppDb, conversationId: string, title: string): void {
@@ -922,9 +999,11 @@ export function renameConversation(db: AppDb, conversationId: string, title: str
       .set({ title: cleaned })
       .where(eq(schema.conversations.id, conversationId))
       .run();
-    enqueue(tx, "rename_conversation", { id: conversationId, title: cleaned });
+    enqueue(tx, renameConversationAction, { id: conversationId, title: cleaned });
   });
 }
+
+const deleteConversationAction = defineAction("delete_conversation", refetch);
 
 /** Deletes a saved chat (cards made from it stay in Review). */
 export function deleteConversation(db: AppDb, conversationId: string): void {
@@ -934,9 +1013,11 @@ export function deleteConversation(db: AppDb, conversationId: string): void {
       .set({ deletedAt: now, updatedAt: now })
       .where(eq(schema.conversations.id, conversationId))
       .run();
-    enqueue(tx, "delete_conversation", { id: conversationId });
+    enqueue(tx, deleteConversationAction, { id: conversationId });
   });
 }
+
+const restoreTakeVersionAction = defineAction("restore_take_version", undoTakeVersion);
 
 /** Saves an earlier version again as the newest, exactly as it was (no new cleanup). */
 export function restoreTakeVersion(db: AppDb, takeId: string, version: number): void {
@@ -958,9 +1039,11 @@ export function restoreTakeVersion(db: AppDb, takeId: string, version: number): 
       origin: "restore",
       now,
     });
-    enqueue(tx, "restore_take_version", { id: takeId, version, version_id: versionId });
+    enqueue(tx, restoreTakeVersionAction, { id: takeId, version, version_id: versionId });
   });
 }
+
+const retryTakeCleanupAction = defineAction("retry_take_cleanup", refetch);
 
 /** Try again after Clean it up gave up: the page shows "Cleaning up…" until the cleaned version arrives. */
 export function retryTakeCleanup(db: AppDb, takeId: string, versionId: string): void {
@@ -969,6 +1052,6 @@ export function retryTakeCleanup(db: AppDb, takeId: string, versionId: string): 
       .set({ body: null, cleanFailed: 0 })
       .where(eq(schema.takeVersions.id, versionId))
       .run();
-    enqueue(tx, "retry_take_cleanup", { id: takeId, version_id: versionId });
+    enqueue(tx, retryTakeCleanupAction, { id: takeId, version_id: versionId });
   });
 }

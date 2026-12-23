@@ -4,7 +4,6 @@ import { requestPrimer } from "@/db/actions";
 import { db } from "@/db/client";
 import type * as schema from "@/db/schema";
 import { readingMinutes } from "@/library/primer";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
@@ -42,7 +41,6 @@ export function PrimerButton({ source, primerWords }: PrimerButtonProps) {
         onPress={() => {
           requestPrimer(db, source.id);
           haptic("success");
-          requestSync();
         }}
       />
     );

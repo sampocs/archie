@@ -6,7 +6,6 @@ import { retryTakeCleanup } from "@/db/actions";
 import { db } from "@/db/client";
 import { originLabel } from "@/edits/versions";
 import { CardsSection } from "@/item/CardsSection";
-import { requestSync } from "@/sync/useSync";
 import { RawTextSheet } from "@/takes/RawTextSheet";
 import { TakeBody } from "@/takes/TakeBody";
 import { TakeMenus } from "@/takes/TakeMenus";
@@ -113,7 +112,6 @@ export default function TakeScreen() {
               onPress={() => {
                 retryTakeCleanup(db, take.id, current.id);
                 haptic("light");
-                requestSync();
               }}
             >
               Try again ›

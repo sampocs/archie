@@ -299,13 +299,7 @@ export type PullPage = {
 export interface SyncStore {
   pendingActions(limit: number): Promise<OutboxEntry[]>;
   removeActions(ids: string[]): Promise<void>;
-  // Also sets sources.syncError for that action's source. A rejected add_topic / choose_topics deletes its optimistic
-  // topics, and a rejected create_collection / add_collection_item deletes its optimistic rows; a rejected save_take /
-  // restore_take_version deletes its optimistic version (and a new take left with none) and rewinds. Any other rejected
-  // topic or topic-primer action, finish_brief, a card action, a rejected update_collection / update_collection_item,
-  // update_take / retry_take_cleanup, a rejected delete_conversation / rename_conversation, and the source actions in transport's
-  // REWOUND_SOURCE_ACTIONS, rewind the position so the next pull restores the server copy. No take or chat action
-  // touches a source.
+  // Marks the action refused and runs its undo rule, which is defined with the action (db/actions.ts).
   rejectAction(id: string, reason: string): Promise<void>;
   getPosition(): Promise<number>;
   // Upserts rows and saves the position, and the time the server last answered, in one transaction.

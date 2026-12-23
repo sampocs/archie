@@ -6,7 +6,6 @@ import { openChat } from "@/ask/openChat";
 import { deleteSource, goDeeper, queuePrimer, setCardsOff, setRead, setSourceTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import type * as schema from "@/db/schema";
-import { requestSync } from "@/sync/useSync";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu, type MenuItem } from "@/ui/NativeMenu";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
@@ -78,7 +77,6 @@ export function ItemMenu({
             icon: isRead ? "envelope.badge" : "envelope.open",
             onPress: () => {
               setRead(db, source.id, !isRead);
-              requestSync();
             },
           },
         ]
@@ -94,7 +92,6 @@ export function ItemMenu({
             onPress: () => {
               queuePrimer(db, source.id, !primerQueued);
               haptic("success");
-              requestSync();
             },
           },
         ]),
@@ -108,7 +105,6 @@ export function ItemMenu({
               if (makeCards.kind === "go_deeper") goDeeper(db, source.id);
               else if (makeCards.kind === "cards_on" || source.cardsOff === 1) setCardsOff(db, source.id, false);
               haptic("success");
-              requestSync();
               if (makeCards.kind !== "cards_on" && cardsPath !== null) startSourceCards(router, source, cardsPath);
             },
           },
@@ -129,7 +125,6 @@ export function ItemMenu({
             onPress: () => {
               setCardsOff(db, source.id, true);
               haptic("success");
-              requestSync();
             },
           },
         ]
@@ -153,7 +148,6 @@ export function ItemMenu({
       onPress: () => {
         deleteSource(db, source.id);
         haptic("success");
-        requestSync();
         router.back();
       },
     },
@@ -168,7 +162,6 @@ export function ItemMenu({
         title="Change topic"
         onChoose={(topic) => {
           setSourceTopic(db, source.id, topic.id);
-          requestSync();
         }}
       />
       <SnoozeSheet target="source" id={source.id} visible={panel === "snooze"} onClose={() => setPanel(null)} />

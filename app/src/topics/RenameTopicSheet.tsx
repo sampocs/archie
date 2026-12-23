@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { db } from "@/db/client";
 import { renameTopic } from "@/db/actions";
 import type { TopicRow } from "@/library/join";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
@@ -26,7 +25,6 @@ export function RenameTopicSheet({ topic, topics, visible, onClose }: RenameTopi
   function save(): void {
     renameTopic(db, topic.id, name);
     haptic("success");
-    requestSync();
     onClose();
   }
 

@@ -4,7 +4,6 @@ import { Keyboard, Pressable, Switch, View } from "react-native";
 
 import { saveTake } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { canSaveTake } from "@/takes/editor";
 import { KindToggle } from "@/takes/KindToggle";
 import { editorHint, editorStart, MAX_TAKE_BODY_LENGTH, MAX_TAKE_TITLE_LENGTH, type TakeKind } from "@/takes/takes";
@@ -55,7 +54,6 @@ export default function TakeEditorScreen() {
     Keyboard.dismiss();
     saveTake(db, { id: take?.id ?? null, kind, title, body, clean });
     haptic("success");
-    requestSync();
     // Save always closes the editor: a new take lands back on Library, an edit on its page (Decision 7).
     router.back();
   }

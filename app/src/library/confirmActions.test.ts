@@ -9,7 +9,6 @@ import { confirmSignup } from "./confirmActions";
 jest.mock("expo-crypto", () => ({ randomUUID: () => require("crypto").randomUUID() }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn().mockResolvedValue({ type: "dismiss" }) }));
 jest.mock("@/db/client", () => ({ db: require("@/db/testDb").makeTestDb() }));
-jest.mock("@/sync/useSync", () => ({ requestSync: jest.fn() }));
 jest.mock("@/ui/haptics", () => ({ haptic: jest.fn() }));
 
 const { db } = require("@/db/client") as { db: ReturnType<typeof makeTestDb> };

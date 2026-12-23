@@ -7,7 +7,6 @@ import {
   removeCollectionItem,
 } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { haptic } from "@/ui/haptics";
 import type { MenuItem } from "@/ui/NativeMenu";
 
@@ -19,7 +18,6 @@ export function postMenuItems(item: CollectionItemRow, collections: CollectionWi
   const moveTo = (collectionId: string) => {
     moveCollectionItem(db, item.id, collectionId);
     haptic("success");
-    requestSync();
   };
 
   return [
@@ -32,7 +30,6 @@ export function postMenuItems(item: CollectionItemRow, collections: CollectionWi
           initialNote: item.note ?? "",
           onSubmit: (note) => {
             editCollectionItemNote(db, item.id, note);
-            requestSync();
           },
         }),
     },
@@ -73,7 +70,6 @@ export function postMenuItems(item: CollectionItemRow, collections: CollectionWi
       onPress: () => {
         removeCollectionItem(db, item.id);
         haptic("success");
-        requestSync();
       },
     },
   ];

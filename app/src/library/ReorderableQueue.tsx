@@ -6,7 +6,6 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { setQueuePosition } from "@/db/actions";
 import { db } from "@/db/client";
-import { requestSync } from "@/sync/useSync";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
 
@@ -116,7 +115,6 @@ export function ReorderableQueue({
     const target = moved.kind === "primer" ? "source_primer" : "source";
     setQueuePosition(db, moved.source.id, positionAfterMove(positions, moveFrom, moveTo), target);
     haptic("light");
-    requestSync();
 
     // Tied positions can leave the order unchanged; let go anyway rather than leave the row hanging.
     const orderAtMove = order;

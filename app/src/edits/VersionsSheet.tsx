@@ -4,7 +4,6 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { UnauthorizedError } from "@/api/client";
 import { clearSession, useSession } from "@/auth/session";
-import { requestSync } from "@/sync/useSync";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -58,7 +57,6 @@ export function VersionsSheet({ target, visible, onClose, onRestored }: Versions
     restoreVersion({ targetKind: target.kind, targetId: target.id, version, sessionKey })
       .then(() => {
         haptic("success");
-        requestSync();
         onClose();
         onRestored(version);
       })
@@ -69,7 +67,6 @@ export function VersionsSheet({ target, visible, onClose, onRestored }: Versions
         }
         // The server already moved on (a 409): the sync brings its state, so close rather than show a failure.
         if (isConflict(error)) {
-          requestSync();
           onClose();
           return;
         }

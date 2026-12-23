@@ -15,7 +15,6 @@ import {
 import { db } from "@/db/client";
 import { sourceCardsPath } from "@/item/sourceCards";
 import { startSourceCards } from "@/item/startSourceCards";
-import { requestSync } from "@/sync/useSync";
 import { FinishSheet } from "@/ui/FinishSheet";
 import { haptic } from "@/ui/haptics";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
@@ -113,7 +112,6 @@ export function swipeActions(entry: LibraryEntry, filter: LibraryFilter, rowActi
         onPress: () => {
           setRead(db, source.id, !source.readAt);
           haptic("light");
-          requestSync();
         },
       },
     ];
@@ -128,7 +126,6 @@ export function swipeActions(entry: LibraryEntry, filter: LibraryFilter, rowActi
         onPress: () => {
           deleteSource(db, source.id);
           haptic("success");
-          requestSync();
         },
       },
     ];
@@ -153,7 +150,6 @@ function primerActions(target: PrimerTarget, id: string, openedAt: string | null
       onPress: () => {
         setPrimerOpened(db, target, id, !openedAt);
         haptic("light");
-        requestSync();
       },
     },
   ];
@@ -177,7 +173,6 @@ function queuedPrimerActions(sourceId: string, rowActions: RowActions): SwipeAct
       onPress: () => {
         queuePrimer(db, sourceId, false);
         haptic("light");
-        requestSync();
       },
     },
     {
@@ -188,7 +183,6 @@ function queuedPrimerActions(sourceId: string, rowActions: RowActions): SwipeAct
       onPress: () => {
         finishPrimer(db, sourceId);
         haptic("success");
-        requestSync();
       },
     },
   ];

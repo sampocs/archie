@@ -3,7 +3,6 @@ import * as WebBrowser from "expo-web-browser";
 import { deleteSource, judgeSender } from "@/db/actions";
 import { db } from "@/db/client";
 import { haptic } from "@/ui/haptics";
-import { requestSync } from "@/sync/useSync";
 
 import { isGmailForwarding } from "./confirmations";
 import type { SourceRow } from "./join";
@@ -39,5 +38,4 @@ export async function confirmSignup(source: Pick<SourceRow, "id" | "confirmUrl" 
 export function dismissSignup(sourceId: string): void {
   deleteSource(db, sourceId);
   haptic("success");
-  requestSync();
 }

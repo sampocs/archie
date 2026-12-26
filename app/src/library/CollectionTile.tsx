@@ -10,7 +10,7 @@ const MOSAIC_GAP = 2;
 
 type CollectionTileProps = { collection: CollectionWithItems; onPress: () => void };
 
-/** One collection in Saved: a 2x2 mosaic of its newest thumbnails over its name and post count. */
+/** One collection in Library → Collections: a 2x2 mosaic of its newest thumbnails over its name and post count. */
 export function CollectionTile({ collection, onPress }: CollectionTileProps) {
   const theme = useTheme();
   const images = mosaicImages(collection);

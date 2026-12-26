@@ -12,13 +12,15 @@ type PostCardProps = { item: CollectionItemRow };
 
 /**
  * One saved post as a compact row: a small picture beside where it's from, when it was saved, its caption and note. The
- * caption and note are cut short so several posts fit on screen; the original has the rest. A text-only post has no
- * picture and gets another line of caption; a video without a thumbnail keeps a neutral tile for its play mark. Its
- * long-press menu comes from the `LongPressMenu` wrapped around it.
+ * caption is cut short so several posts fit on screen, since the original has the rest; the note is only here, so it
+ * shows whole. A text-only post has no picture and gets another line of caption; a video without a thumbnail keeps a
+ * neutral tile for its play mark. Its long-press menu comes from the `LongPressMenu` wrapped around it.
  */
 export function PostCard({ item }: PostCardProps) {
   const theme = useTheme();
   const isLight = theme.scheme === "light";
+  // Blank lines in a post would use up the few lines its caption gets.
+  const caption = (item.title ?? item.url).replace(/\s+/g, " ");
   const hasMedia = Boolean(item.imageUrl) || isVideo(item);
 
   return (
@@ -62,10 +64,10 @@ export function PostCard({ item }: PostCardProps) {
           </Text>
         </View>
         <Text variant="body" numberOfLines={hasMedia ? 2 : 3}>
-          {item.title ?? item.url}
+          {caption}
         </Text>
         {item.note ? (
-          <Text variant="secondary" tone="ink2" numberOfLines={1} style={{ fontStyle: "italic" }}>
+          <Text variant="secondary" tone="ink2" style={{ fontStyle: "italic" }}>
             {item.note}
           </Text>
         ) : null}

@@ -14,7 +14,7 @@ import type { LibraryData } from "./join";
 
 const DOMAIN_DOT = 10;
 
-/** Library's Saved mode: starred items by domain, then collections. */
+/** Library's Collections tab: starred items by domain, then collections. */
 export function SavedView({ data }: { data: LibraryData }) {
   const theme = useTheme();
   const router = useRouter();

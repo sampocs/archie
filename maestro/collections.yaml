@@ -88,7 +88,7 @@ appId: com.sampocs.archie
     visible:
       id: "collection-empty"
     timeout: 5000
-# Deleting the collection from its "…" menu goes back to Saved.
+# Deleting the collection from its "…" menu goes back to the Collections tab.
 - tapOn:
     id: "collection-more"
 - tapOn: "Delete collection"

@@ -15,7 +15,7 @@ import { CollectionTile } from "./CollectionTile";
 
 const NEW_TILE_MIN_HEIGHT = 140;
 
-/** Saved's Collections section: a tile per collection, then a "New collection" tile; long-press opens Rename/Delete. */
+/** The user's collections: a tile per collection, then a "New collection" tile; long-press opens Rename/Delete. */
 export function CollectionsSection() {
   const theme = useTheme();
   const router = useRouter();

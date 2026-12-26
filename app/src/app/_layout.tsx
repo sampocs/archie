@@ -98,7 +98,6 @@ function AppStack() {
           <Stack.Screen name="source/[id]" />
           <Stack.Screen name="primer/[id]" />
           <Stack.Screen name="topic/[id]" />
-          <Stack.Screen name="favorites/[domain]" />
           <Stack.Screen name="collection/[id]" />
           <Stack.Screen name="take/[id]" />
           <Stack.Screen name="take/version" />

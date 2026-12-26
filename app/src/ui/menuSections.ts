@@ -1,5 +1,5 @@
 /**
- * One action in a native menu. `startsGroup` opens a new section, `icon` is an SF Symbol name, and an item with a
+ * One action in a native menu. `startsGroup` opens a new section (named by `groupTitle`), `icon` is an SF Symbol name, and an item with a
  * `submenu` opens that list in place instead of running `onPress`.
  */
 export type MenuItem = {
@@ -8,6 +8,7 @@ export type MenuItem = {
   testID: string;
   subtitle?: string;
   startsGroup?: boolean;
+  groupTitle?: string;
   icon?: string;
 } & ({ onPress: () => void; submenu?: undefined } | { submenu: MenuItem[]; onPress?: undefined });
 

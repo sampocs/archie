@@ -1,6 +1,6 @@
 import * as Clipboard from "expo-clipboard";
 import * as Network from "expo-network";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Pressable, View } from "react-native";
 
@@ -21,7 +21,7 @@ import { CaptureOptions } from "@/capture/CaptureOptions";
 import { canSaveToCollection, resolveCollectionPick } from "@/capture/collectionChoice";
 import { CollectionDropdown } from "@/capture/CollectionDropdown";
 import { isHttpUrl } from "@/capture/extractUrl";
-import { CaptureChoice, CollectionPick, EMPTY_CHOICE } from "@/capture/types";
+import { CaptureChoice, chooseIntent, CollectionPick, EMPTY_CHOICE } from "@/capture/types";
 import { promptCollectionName } from "@/collections/prompts";
 import { readLastCollectionId } from "@/collections/sharedCollections";
 import { saveToCollection } from "@/collections/saveToCollection";
@@ -59,7 +59,11 @@ export default function AddScreen() {
   const bookMode = isBookModeText(url);
   // A chat shared from Claude goes to Ask, not the Library: the import screen reads it and opens it as a chat.
   const claudeChatId = claudeShareId(url);
-  const [choice, setChoice] = useState<CaptureChoice>(EMPTY_CHOICE);
+  // Opened from a collection's page: saving into that collection is already picked.
+  const { collection: openedFrom } = useLocalSearchParams<{ collection?: string }>();
+  const [choice, setChoice] = useState<CaptureChoice>(
+    openedFrom ? chooseIntent(EMPTY_CHOICE, "collection", { kind: "existing", id: openedFrom }) : EMPTY_CHOICE,
+  );
   const collections = useCollectionsData().map(({ id, name }) => ({ id, name }));
   const [lastUsedId, setLastUsedId] = useState<string | null>(null);
   const shownPick = resolveCollectionPick(choice.collection, collections, lastUsedId);

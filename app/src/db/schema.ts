@@ -209,7 +209,7 @@ export const newsletterSenders = sqliteTable("newsletter_senders", {
   changeSeq: integer("change_seq").notNull(),
 });
 
-// Collections (Library → Saved): just-for-fun scrapbooks. Their posts live in their own table and are never sources,
+// Collections (their own Library tab): just-for-fun scrapbooks. Their posts live in their own table and are never sources,
 // so no library, search, Today or review query can see them.
 export const collections = sqliteTable("collections", {
   id: text("id").primaryKey(),

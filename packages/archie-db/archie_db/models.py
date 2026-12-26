@@ -678,7 +678,7 @@ class Collection(Base):
     id: Mapped[uuid.UUID] = mapped_column(postgresql.UUID(as_uuid=True), primary_key=True)
     user_id: Mapped[int] = mapped_column(sqlalchemy.BigInteger, sqlalchemy.ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(sqlalchemy.String(200))
-    # Tile order on Saved; a new collection goes at the end, so this is creation order until something reorders it.
+    # Tile order in Library; a new collection goes at the end, so this is creation order until something reorders it.
     position: Mapped[float] = mapped_column(sqlalchemy.Double)
     created_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
     updated_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())

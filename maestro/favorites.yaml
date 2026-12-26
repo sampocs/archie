@@ -1,6 +1,6 @@
 appId: com.sampocs.archie
 ---
-# Star an item from its page, find it under Library → Saved → its domain, then unstar it there with a swipe.
+# Star an item from its page, find it under Library → Collections → its domain, then unstar it there with a swipe.
 # The dev test user isn't whitelisted, so the source never gets a domain and is grouped under Other.
 - runFlow: login.yaml
 - tapOn:

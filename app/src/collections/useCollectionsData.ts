@@ -24,7 +24,7 @@ export function useCollectionsState(): { collections: CollectionWithItems[]; loa
   return { collections: grouped, loaded: collectionsUpdatedAt !== undefined && itemsUpdatedAt !== undefined };
 }
 
-/** Every live collection with its posts, for Saved, the collection page and the add sheet. */
+/** Every live collection with its posts, for the Collections tab, the collection page and the add sheet. */
 export function useCollectionsData(): CollectionWithItems[] {
   return useCollectionsState().collections;
 }

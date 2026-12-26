@@ -28,7 +28,7 @@ type Mode = "all" | "domains" | "saved" | "takes";
 const MODES: { mode: Mode; label: string }[] = [
   { mode: "all", label: "All" },
   { mode: "domains", label: "Domains" },
-  { mode: "saved", label: "Saved" },
+  { mode: "saved", label: "Collections" },
   { mode: "takes", label: "Takes" },
 ];
 

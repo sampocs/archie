@@ -17,7 +17,7 @@ export function domainFavorites(sources: LibrarySource[], domain: DomainName): S
     .sort((first, second) => second.favoritedAt.localeCompare(first.favoritedAt));
 }
 
-/** Saved's Favorites rows: one per domain with stars, biggest first, ties in `DOMAINS` order. */
+/** The Collections tab's Favorites rows: one per domain with stars, biggest first, ties in `DOMAINS` order. */
 export function favoriteDomains(sources: LibrarySource[]): FavoriteDomain[] {
   const groups = DOMAINS.map((domain): FavoriteDomain => {
     const favorites = domainFavorites(sources, domain);

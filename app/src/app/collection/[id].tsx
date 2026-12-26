@@ -75,7 +75,7 @@ export default function CollectionScreen() {
           </Text>
           <Text variant="largeTitle">{collection.name}</Text>
         </View>
-        <View style={{ gap: 14 }}>
+        <View style={{ gap: 10 }}>
           {collection.items.length === 0 ? (
             <Text tone="ink2" testID="collection-empty">
               Nothing saved here yet.

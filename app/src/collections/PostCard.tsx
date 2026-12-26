@@ -6,18 +6,21 @@ import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
 
-import { formatDuration, isVideo, postByline, postSiteName, savedDate, type CollectionItemRow } from "./collections";
+import { formatDuration, isVideo, postByline, savedDate, type CollectionItemRow } from "./collections";
 
 type PostCardProps = { item: CollectionItemRow };
 
 /**
- * One saved post: its picture, where it's from, when it was saved, its caption and note. A text-only post has no picture
- * row; a video without a thumbnail keeps a neutral tile with the site so its play mark has somewhere to sit. Its
- * long-press menu comes from the `LongPressMenu` wrapped around it.
+ * One saved post as a compact row: a small picture beside where it's from, when it was saved, its caption and note. The
+ * caption is cut short so several posts fit on screen, since the original has the rest; the note is only here, so it
+ * shows whole. A text-only post has no picture and gets another line of caption; a video without a thumbnail keeps a
+ * neutral tile for its play mark. Its long-press menu comes from the `LongPressMenu` wrapped around it.
  */
 export function PostCard({ item }: PostCardProps) {
   const theme = useTheme();
   const isLight = theme.scheme === "light";
+  // Blank lines in a post would use up the few lines its caption gets.
+  const caption = (item.title ?? item.url).replace(/\s+/g, " ");
   const hasMedia = Boolean(item.imageUrl) || isVideo(item);
 
   return (
@@ -38,11 +41,7 @@ export function PostCard({ item }: PostCardProps) {
         <View style={[styles.media, { backgroundColor: theme.colors.press }]}>
           {item.imageUrl ? (
             <Image source={{ uri: item.imageUrl }} contentFit="cover" style={StyleSheet.absoluteFill} />
-          ) : (
-            <Text variant="headline" tone="ink3">
-              {postSiteName(item.url)}
-            </Text>
-          )}
+          ) : null}
           {isVideo(item) ? (
             <View style={styles.play}>
               <Text style={styles.playGlyph}>▶</Text>
@@ -64,7 +63,9 @@ export function PostCard({ item }: PostCardProps) {
             {savedDate(item.createdAt)}
           </Text>
         </View>
-        <Text variant="body">{item.title ?? item.url}</Text>
+        <Text variant="body" numberOfLines={hasMedia ? 2 : 3}>
+          {caption}
+        </Text>
         {item.note ? (
           <Text variant="secondary" tone="ink2" style={{ fontStyle: "italic" }}>
             {item.note}
@@ -76,29 +77,35 @@ export function PostCard({ item }: PostCardProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
+  card: {
+    flexDirection: "row",
+    gap: 12,
+    padding: 10,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   shadow: { shadowColor: "#0E0E0C", shadowOpacity: 0.06, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
-  media: { aspectRatio: 16 / 9, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  media: { width: 112, height: 76, borderRadius: 10, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   play: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: "rgba(0,0,0,0.45)",
     alignItems: "center",
     justifyContent: "center",
   },
-  playGlyph: { color: "#FFFFFF", fontSize: 18 },
+  playGlyph: { color: "#FFFFFF", fontSize: 11 },
   duration: {
     position: "absolute",
-    right: 10,
-    bottom: 10,
+    right: 5,
+    bottom: 5,
     backgroundColor: "rgba(0,0,0,0.5)",
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    borderRadius: 5,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
   },
-  durationText: { color: "#FFFFFF", fontFamily: fontFamily.mono, fontSize: 11 },
-  body: { paddingTop: 11, paddingHorizontal: 14, paddingBottom: 13, gap: 6 },
+  durationText: { color: "#FFFFFF", fontFamily: fontFamily.mono, fontSize: 10 },
+  body: { flex: 1, justifyContent: "center", gap: 3 },
   metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   byline: { flexShrink: 1 },
 });

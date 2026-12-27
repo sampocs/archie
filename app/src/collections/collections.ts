@@ -6,7 +6,7 @@ export type CollectionRow = typeof schema.collections.$inferSelect;
 export type CollectionItemRow = typeof schema.collectionItems.$inferSelect;
 export type CollectionWithItems = CollectionRow & { items: CollectionItemRow[] };
 
-export const MOSAIC_SIZE = 4;
+const MOSAIC_SIZE = 4;
 
 /** Live collections in tile order, each with its live posts newest first. */
 export function groupCollections(collections: CollectionRow[], items: CollectionItemRow[]): CollectionWithItems[] {
@@ -22,10 +22,9 @@ export function groupCollections(collections: CollectionRow[], items: Collection
   }));
 }
 
-/** The Collections list's order: the one saved to most recently first; an empty one counts from when it was made. */
-export function byLastSaved(collections: CollectionWithItems[]): CollectionWithItems[] {
-  const lastSaved = (collection: CollectionWithItems): string => collection.items[0]?.createdAt ?? collection.createdAt;
-  return [...collections].sort((a, b) => lastSaved(b).localeCompare(lastSaved(a)));
+/** The Collections list's order: by name, whatever its case, with numbers in counting order. */
+export function byName(collections: CollectionWithItems[]): CollectionWithItems[] {
+  return [...collections].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
 }
 
 export type PostMatch = { item: CollectionItemRow; collectionName: string };
@@ -41,11 +40,24 @@ export function searchPosts(collections: CollectionWithItems[], query: string): 
     .sort((a, b) => b.item.createdAt.localeCompare(a.item.createdAt));
 }
 
-/** A row's 2×2 mosaic: the four newest thumbnails, padded with null (a neutral cell). */
-export function mosaicImages(collection: CollectionWithItems): (string | null)[] {
-  const images = collection.items.map((item) => item.imageUrl).filter((url): url is string => url !== null);
-  const newest = images.slice(0, MOSAIC_SIZE);
-  return [...newest, ...Array<null>(MOSAIC_SIZE - newest.length).fill(null)];
+/** The pictures a row's thumbnail can use, newest post first, without those that `failed` to load. */
+export function thumbnailImages(collection: CollectionWithItems, failed: string[]): string[] {
+  return collection.items
+    .map((item) => item.imageUrl)
+    .filter((url): url is string => url !== null && !failed.includes(url))
+    .slice(0, MOSAIC_SIZE);
+}
+
+/**
+ * The thumbnail's columns, left to right, so the pictures there are always fill the square: one alone, two side by side,
+ * three as a tall one beside two stacked, four as a grid that reads across.
+ */
+export function mosaicColumns(images: string[]): string[][] {
+  if (images.length < MOSAIC_SIZE) return [images.slice(0, 1), images.slice(1)].filter((column) => column.length > 0);
+  return [
+    [images[0], images[2]],
+    [images[1], images[3]],
+  ];
 }
 
 export function savedCountLabel(count: number): string {

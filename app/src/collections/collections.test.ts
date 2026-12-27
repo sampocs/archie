@@ -1,15 +1,16 @@
 import {
-  byLastSaved,
+  byName,
   defaultCollectionId,
   formatDuration,
   groupCollections,
   isVideo,
-  mosaicImages,
+  mosaicColumns,
   postByline,
   postSourceLabel,
   savedCountLabel,
   savedDate,
   searchPosts,
+  thumbnailImages,
   type CollectionItemRow,
   type CollectionRow,
   type CollectionWithItems,
@@ -67,18 +68,13 @@ describe("groupCollections", () => {
   });
 });
 
-it("byLastSaved puts the collection saved to last first; an empty one counts from when it was made", () => {
-  const collection = (id: string, createdAt: string, items: CollectionItemRow[]): CollectionWithItems => ({
-    ...collectionRow({ id, createdAt }),
-    items,
-  });
-  const collections = [
-    collection("old", "2026-11-01T00:00:00Z", [itemRow({ createdAt: "2026-11-02T00:00:00Z" })]),
-    collection("empty", "2026-11-04T00:00:00Z", []),
-    collection("active", "2026-10-01T00:00:00Z", [itemRow({ createdAt: "2026-11-09T00:00:00Z" })]),
-  ];
+it("byName sorts collections alphabetically, whatever their case", () => {
+  const named = ["Tools", "bears", "AI Frontend", "Cubs", "Bears 10", "Bears 2"].map((name) => ({
+    ...collectionRow({ id: name, name }),
+    items: [],
+  }));
 
-  expect(byLastSaved(collections).map(({ id }) => id)).toEqual(["active", "empty", "old"]);
+  expect(byName(named).map(({ name }) => name)).toEqual(["AI Frontend", "bears", "Bears 2", "Bears 10", "Cubs", "Tools"]);
 });
 
 describe("searchPosts", () => {
@@ -116,28 +112,24 @@ describe("searchPosts", () => {
   });
 });
 
-describe("mosaicImages", () => {
-  it("takes the four newest image URLs, skipping posts without one", () => {
-    const items = [
-      itemRow({ id: "1", imageUrl: null }),
-      itemRow({ id: "2", imageUrl: "b" }),
-      itemRow({ id: "3", imageUrl: "c" }),
-      itemRow({ id: "4", imageUrl: "d" }),
-      itemRow({ id: "5", imageUrl: "e" }),
-      itemRow({ id: "6", imageUrl: "f" }),
-    ];
+describe("thumbnailImages", () => {
+  it("takes the four newest pictures, passing over posts without one and pictures that failed", () => {
+    const items = [null, "b", "c", "d", "e", "f"].map((imageUrl, index) => itemRow({ id: String(index), imageUrl }));
 
-    expect(mosaicImages(withItems(items))).toEqual(["b", "c", "d", "e"]);
+    expect(thumbnailImages(withItems(items), [])).toEqual(["b", "c", "d", "e"]);
+    expect(thumbnailImages(withItems(items), ["c"])).toEqual(["b", "d", "e", "f"]);
   });
+});
 
-  it("pads with neutral cells", () => {
-    expect(mosaicImages(withItems([itemRow({ imageUrl: "a" }), itemRow({ imageUrl: "b" })]))).toEqual([
-      "a",
-      "b",
-      null,
-      null,
-    ]);
-    expect(mosaicImages(withItems([]))).toEqual([null, null, null, null]);
+describe("mosaicColumns", () => {
+  it.each([
+    [[], []],
+    [["a"], [["a"]]],
+    [["a", "b"], [["a"], ["b"]]],
+    [["a", "b", "c"], [["a"], ["b", "c"]]],
+    [["a", "b", "c", "d"], [["a", "c"], ["b", "d"]]],
+  ])("fills the square with %j", (images, columns) => {
+    expect(mosaicColumns(images)).toEqual(columns);
   });
 });
 

@@ -8,7 +8,8 @@ import { haptic } from "@/ui/haptics";
 
 import { formatDuration, isVideo, postByline, savedDate, type CollectionItemRow } from "./collections";
 
-type PostCardProps = { item: CollectionItemRow };
+// `collectionName` says where the post is saved, in a list that mixes collections (search).
+type PostCardProps = { item: CollectionItemRow; collectionName?: string };
 
 /**
  * One saved post as a compact row: a small picture beside where it's from, when it was saved, its caption and note. The
@@ -16,7 +17,7 @@ type PostCardProps = { item: CollectionItemRow };
  * shows whole. A text-only post has no picture and gets another line of caption; a video without a thumbnail keeps a
  * neutral tile for its play mark. Its long-press menu comes from the `LongPressMenu` wrapped around it.
  */
-export function PostCard({ item }: PostCardProps) {
+export function PostCard({ item, collectionName }: PostCardProps) {
   const theme = useTheme();
   const isLight = theme.scheme === "light";
   // Blank lines in a post would use up the few lines its caption gets.
@@ -69,6 +70,11 @@ export function PostCard({ item }: PostCardProps) {
         {item.note ? (
           <Text variant="secondary" tone="ink2" style={{ fontStyle: "italic" }}>
             {item.note}
+          </Text>
+        ) : null}
+        {collectionName ? (
+          <Text variant="secondary" tone="ink3" numberOfLines={1}>
+            {`in ${collectionName}`}
           </Text>
         ) : null}
       </View>

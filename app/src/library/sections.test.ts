@@ -1,5 +1,15 @@
 import type { LibraryData } from "./join";
-import { byWeek, entryKey, filterCounts, filterEntries, firstEntries, type LibraryEntry, type LibraryFilter } from "./sections";
+import {
+  byWeek,
+  domainCounts,
+  entryKey,
+  filterCounts,
+  filterEntries,
+  firstEntries,
+  narrowedEntries,
+  type LibraryEntry,
+  type LibraryFilter,
+} from "./sections";
 import { noteSource, sourceRow, topicPrimerRow, topicRow } from "./testRows";
 
 const NOW = new Date("2026-11-04T15:00:00Z");
@@ -113,6 +123,36 @@ describe("filterCounts", () => {
   it("leaves snoozed entries out", () => {
     // Queued: 3 awake sources + 2 awake primers (the snoozed source and the snoozed primer are left out).
     expect(filterCounts(data, NOW)).toEqual({ all: 12, queued: 5, reading: 0, done: 4, inbox: 2, primers: 3 });
+  });
+});
+
+describe("narrowing Everything to a domain", () => {
+  const filed: LibraryData = {
+    ...data,
+    sources: [
+      sourceRow({ id: "ai-1", domain: "AI" }),
+      sourceRow({ id: "ai-2", domain: "AI", state: "consumed" }),
+      sourceRow({ id: "macro", domain: "Macro" }),
+      sourceRow({ id: "macro-snoozed", domain: "Macro", snoozedUntil: FUTURE }),
+      sourceRow({ id: "unfiled", domain: null }),
+    ],
+    topics: [topicRow({ id: "live", domain: "Crypto" })],
+    topicPrimers: [topicPrimerRow({ id: "tp-live", topicId: "live" })],
+  };
+
+  it("lists the domain's items and topic primers; an unfiled item is under Other", () => {
+    expect(narrowedEntries(filed, "Macro").map(entryKey)).toEqual(["source-macro", "source-macro-snoozed"]);
+    expect(narrowedEntries(filed, "Crypto").map(entryKey)).toEqual(["topic-primer-tp-live"]);
+    expect(narrowedEntries(filed, "Other").map(entryKey)).toEqual(["source-unfiled"]);
+  });
+
+  it("counts awake items only, biggest first with ties in domain order, leaving out empty domains", () => {
+    expect(domainCounts(filed, NOW)).toEqual([
+      { domain: "AI", count: 2 },
+      { domain: "Macro", count: 1 },
+      { domain: "Crypto", count: 1 },
+      { domain: "Other", count: 1 },
+    ]);
   });
 });
 

@@ -62,7 +62,7 @@ Every source the user consumes goes through:
 
 ## Screens
 
-Tab bar: **Today · Review · Library · Ask · Settings**, every tab the same size, with Today first; the app opens on Today. Settings holds the newsletter address, the review reminder, removed topics and sign-out.
+Tab bar: **Today · Review · Library · Ask · Settings**, every tab the same size, with Today first; the app opens on Today. Settings holds the newsletter address, the review reminder, topics, removed topics and sign-out.
 
 ### Today
 - **Pulse brief** (see below): a preview card that opens the brief
@@ -70,12 +70,13 @@ Tab bar: **Today · Review · Library · Ask · Settings**, every tab the same s
 - **Up next**: the top of my queue
 
 ### Library
-- A four-way control under the title, **All · Domains · Collections · Takes**; search and filters belong to All.
-- One list of everything: queued, in progress, consumed, inbox, and primers. Search bar on top. Filters for status, type, and domain/topic.
-- **Books**: a Reading filter sits between Queued and Done. Adding a book queues a spoiler-free primer in Up next. "Finished it" (with optional thoughts) moves the book to Done and writes a web-researched refresher plus cards from the thoughts. Some cards can start later (a card's availability date keeps it out of reviews until then). A one-off bootstrap import turned my three old book-notes docs into Finished books with hand-tuned cards. See `2026-11-10-books-design.md`.
+- Two sides, switched by two large titles at the top: **Library** (things to learn from) and **Collections** (just-for-fun posts saved to find again).
+- **Library side**: a search bar over four filters, **Queued · Everything · ★ Favorites · Takes**, opening on Queued. Everything lists all of it (queued, in progress, consumed, inbox and primers); a dropdown at its top right narrows it to one status (Reading, Done, Inbox, Primers) or one domain.
+- **Favorites**: a ★ on any library item (item page navbar, a gold ★ on its row), newest star first, swipe to unstar.
+- **Books**: Reading is one of the statuses in Everything's dropdown. Adding a book queues a spoiler-free primer in Up next. "Finished it" (with optional thoughts) moves the book to Done and writes a web-researched refresher plus cards from the thoughts. Some cards can start later (a card's availability date keeps it out of reviews until then). A one-off bootstrap import turned my three old book-notes docs into Finished books with hand-tuned cards. See `2026-11-10-books-design.md`.
 - **Item page**: gist, key ideas, numbers (timestamped), my reaction or notes, a primer section collapsed as "Background you might need," related items, the cards it produced, and an "Ask Carl about this" bar. An item with a web page (an article, video, podcast, a newsletter's web version) has "Open original ›" under its summary and in its ••• menu; notes, chat items and books with no web page have none.
-- **Domains view**: the Domains segment, showing domains → topics, each with its items.
-- **Collections**: the tab holds Favorites and collections. **Favorites**: a ★ on any library item (item page navbar, a gold ★ on its row), grouped by domain on the tab, each domain's favorites newest star first, swipe to unstar. **Collections** themselves: just-for-fun scrapbooks saved from the add sheet's or share sheet's "Save to a collection" (a dropdown preselected to the last one used, ＋ New collection…), shown under Favorites as tiles with a mosaic of the newest thumbnails and "N saved" (long-press to rename or delete). A collection page is a feed of posts in compact rows, so several fit on screen (small thumbnail, who posted it, where it's from, date saved, shortened caption, note) that open the original; posts never appear in All, Domains, search, Today, Pulse, Ask or the pipeline. **Takes**: opinions and talking points written in the take editor (from the add sheet's "Write a take ›" or the Takes empty state), dictated with the keyboard mic, with an optional **Clean it up** (Archie turns it into a one-line thesis, main points and an answered objection, using only the owner's words; the raw text is kept and shown under "See what you said"). Every save that changes the body makes a dated version (Earlier versions, Restore this version). Library → Takes lists them by last update with All · Opinions · Talking points chips. Each take gets 2–4 review cards graded against the owner's wording, rewritten on each new version, reviewable at once and shown in Review as "Your take". Takes aren't filed, searchable or in Ask.
+- **Topics page**: Settings → Topics lists domains → topics with how many items each has; tap a topic to open it, hold it for its menu, or add one.
+- **Collections side**: just-for-fun scrapbooks saved from the add sheet's or share sheet's "Save to a collection" (a dropdown preselected to the last one used, ＋ New collection…), shown as one compact list, last saved to first, each with a small mosaic of its newest thumbnails and its count (long-press to rename or delete). A search above the list covers every saved post: caption, author, note, link and collection name. A collection page has its name and count on top, with ＋ to save a link into it, over a feed of posts in compact rows, so several fit on screen (small thumbnail, who posted it, where it's from, date saved, shortened caption, note) that open the original; posts never appear in the Library side, its search, Topics, Today, Pulse, Ask or the pipeline. **Takes**: opinions and talking points written in the take editor (from the add sheet's "Write a take ›" or the Takes empty state), dictated with the keyboard mic, with an optional **Clean it up** (Archie turns it into a one-line thesis, main points and an answered objection, using only the owner's words; the raw text is kept and shown under "See what you said"). Every save that changes the body makes a dated version (Earlier versions, Restore this version). The Takes filter lists them by last update with All · Opinions · Talking points chips. Each take gets 2–4 review cards graded against the owner's wording, rewritten on each new version, reviewable at once and shown in Review as "Your take". Takes aren't filed, searchable or in Ask.
 
 ### ＋ (Add)
 The ＋ in the Library header opens the add sheet: the same Finished / Queue flow as the share sheet, plus a third choice, **Save to a collection**.
@@ -114,7 +115,7 @@ The ＋ in the Library header opens the add sheet: the same Finished / Queue flo
 ## Primers
 
 - **Always built** for every consumed or queued source, and always available on the item page.
-- **A resource, not a task.** Reached from the item, or queued as its own queue entry (when I said "Parts lost me" or "Queue the primer"). Newsletters get one on request. Topic primers live on their topic page, with an unread dot in Domains.
+- **A resource, not a task.** Reached from the item, or queued as its own queue entry (when I said "Parts lost me" or "Queue the primer"). Newsletters get one on request. Topic primers live on their topic page, with an unread dot in Settings → Topics.
 - Written for a smart beginner: friendly, short (~5–8 min), no assumed jargon, spoiler-free for books and shows.
 - v1 detects gaps from **my stated reaction plus what is or isn't already in my library**. There's no knowledge scoring yet.
 

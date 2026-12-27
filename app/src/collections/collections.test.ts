@@ -1,4 +1,5 @@
 import {
+  byLastSaved,
   defaultCollectionId,
   formatDuration,
   groupCollections,
@@ -8,6 +9,7 @@ import {
   postSourceLabel,
   savedCountLabel,
   savedDate,
+  searchPosts,
   type CollectionItemRow,
   type CollectionRow,
   type CollectionWithItems,
@@ -62,6 +64,55 @@ describe("groupCollections", () => {
 
     expect(grouped.map((collection) => collection.id)).toEqual(["tie-older", "tie-newer", "late"]);
     expect(grouped.map((collection) => collection.items.map((item) => item.id))).toEqual([[], [], ["new", "old"]]);
+  });
+});
+
+it("byLastSaved puts the collection saved to last first; an empty one counts from when it was made", () => {
+  const collection = (id: string, createdAt: string, items: CollectionItemRow[]): CollectionWithItems => ({
+    ...collectionRow({ id, createdAt }),
+    items,
+  });
+  const collections = [
+    collection("old", "2026-11-01T00:00:00Z", [itemRow({ createdAt: "2026-11-02T00:00:00Z" })]),
+    collection("empty", "2026-11-04T00:00:00Z", []),
+    collection("active", "2026-10-01T00:00:00Z", [itemRow({ createdAt: "2026-11-09T00:00:00Z" })]),
+  ];
+
+  expect(byLastSaved(collections).map(({ id }) => id)).toEqual(["active", "empty", "old"]);
+});
+
+describe("searchPosts", () => {
+  const collections: CollectionWithItems[] = [
+    {
+      ...collectionRow({ id: "bears", name: "Bears videos" }),
+      items: [
+        itemRow({ id: "caption", title: "Every blitz pickup", createdAt: "2026-11-01T00:00:00Z" }),
+        itemRow({ id: "bare", createdAt: "2026-11-02T00:00:00Z" }),
+      ],
+    },
+    {
+      ...collectionRow({ id: "funny", name: "Funny" }),
+      items: [
+        itemRow({ id: "note", note: "the zero BLITZ one", createdAt: "2026-11-03T00:00:00Z" }),
+        itemRow({ id: "author", author: "@oldtape", url: "https://x.com/a/1", createdAt: "2026-10-01T00:00:00Z" }),
+      ],
+    },
+  ];
+  const found = (query: string): string[] => searchPosts(collections, query).map(({ item }) => item.id);
+
+  it("finds posts across collections in any case, newest first, and says where each is", () => {
+    expect(searchPosts(collections, "blitz").map(({ item, collectionName }) => [item.id, collectionName])).toEqual([
+      ["note", "Funny"],
+      ["caption", "Bears videos"],
+    ]);
+  });
+
+  it("matches author, link and collection name, and needs every word", () => {
+    expect(found("oldtape")).toEqual(["author"]);
+    expect(found("x.com")).toEqual(["author"]);
+    expect(found("bears")).toEqual(["bare", "caption"]);
+    expect(found("bears blitz")).toEqual(["caption"]);
+    expect(found("bears oldtape")).toEqual([]);
   });
 });
 

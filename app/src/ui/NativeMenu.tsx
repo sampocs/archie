@@ -1,7 +1,8 @@
-import { Button, ContextMenu, Host, Image, Label, Menu, RNHostView, Section, Text, type ButtonProps } from "@expo/ui/swift-ui";
-import { accessibilityLabel, contentShape, frame, shapes } from "@expo/ui/swift-ui/modifiers";
+import { Button, ContextMenu, HStack, Host, Image, Label, Menu, RNHostView, Section, Text, type ButtonProps } from "@expo/ui/swift-ui";
+import { accessibilityLabel, contentShape, font, foregroundStyle, frame, padding, shapes } from "@expo/ui/swift-ui/modifiers";
 import type { ReactElement } from "react";
 
+import { textStyles } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 
 import { menuSections, type MenuItem } from "./menuSections";
@@ -46,6 +47,42 @@ export function MoreMenu({ testID, items, accessibilityLabel: label = "More" }: 
   );
 }
 
+// SwiftUI finds a font by the name inside its file, not by the name the app loads it under.
+const DROPDOWN_FONT = "Geist-SemiBold";
+const DROPDOWN_CHEVRON_SIZE = 10;
+// Room above and below the small label to tap, given back to the layout as the "…" button does.
+const DROPDOWN_TAP_PADDING = 12;
+
+type DropdownMenuProps = { testID: string; label: string; color: string; items: MenuItem[]; accessibilityLabel: string };
+
+/** The current choice beside a small chevron; tapping it pulls down the other choices. */
+export function DropdownMenu({ testID, label, color, items, accessibilityLabel: spokenLabel }: DropdownMenuProps) {
+  const theme = useTheme();
+
+  return (
+    <Host matchContents colorScheme={theme.scheme} testID={testID} style={{ marginVertical: -DROPDOWN_TAP_PADDING }}>
+      <Menu
+        label={
+          <HStack
+            spacing={4}
+            modifiers={[
+              foregroundStyle(color),
+              padding({ vertical: DROPDOWN_TAP_PADDING, leading: DROPDOWN_TAP_PADDING }),
+              contentShape(shapes.rectangle()),
+              accessibilityLabel(spokenLabel),
+            ]}
+          >
+            <Text modifiers={[font({ family: DROPDOWN_FONT, size: textStyles.secondary.fontSize })]}>{label}</Text>
+            <Image systemName="chevron.down" size={DROPDOWN_CHEVRON_SIZE} color={color} />
+          </HStack>
+        }
+      >
+        <MenuEntries items={items} />
+      </Menu>
+    </Host>
+  );
+}
+
 type LongPressMenuProps = { items: MenuItem[]; children: ReactElement; fitContent?: boolean };
 
 /**
@@ -75,7 +112,7 @@ export function LongPressMenu({ items, children, fitContent = false }: LongPress
 // The system draws a separator between sections, which is how groups and the destructive tail read apart.
 function MenuEntries({ items }: { items: MenuItem[] }) {
   return menuSections(items).map((section) => (
-    <Section key={section[0].testID}>
+    <Section key={section[0].testID} title={section[0].groupTitle}>
       {section.map((item) => (
         <MenuEntry key={item.testID} item={item} />
       ))}

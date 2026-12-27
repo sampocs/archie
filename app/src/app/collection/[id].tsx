@@ -12,6 +12,7 @@ import { useCollectionsState } from "@/collections/useCollectionsData";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { AddButton } from "@/ui/AddButton";
 import { haptic } from "@/ui/haptics";
 import { LongPressMenu, MoreMenu, type MenuItem } from "@/ui/NativeMenu";
 
@@ -66,14 +67,24 @@ export default function CollectionScreen() {
     <Screen
       title=""
       onBack={router.back}
-      headerRight={<MoreMenu testID="collection-more" items={menuItems} />}
+      headerRight={
+        <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.lg }}>
+          <MoreMenu testID="collection-more" items={menuItems} />
+          <AddButton
+            testID="collection-add"
+            onPress={() => router.push({ pathname: "/add", params: { collection: collection.id } })}
+          />
+        </View>
+      }
     >
       <View testID="collection-page" style={{ gap: theme.spacing.md }}>
-        <View style={{ gap: 4 }}>
-          <Text variant="kicker" tone="ink3" testID="collection-kicker">
-            {`Collection · ${savedCountLabel(collection.items.length)}`}
+        <View style={{ flexDirection: "row", alignItems: "baseline", gap: theme.spacing.md }}>
+          <Text variant="largeTitle" style={{ flex: 1 }}>
+            {collection.name}
           </Text>
-          <Text variant="largeTitle">{collection.name}</Text>
+          <Text testID="collection-count" tone="ink3" accessibilityLabel={savedCountLabel(collection.items.length)}>
+            {collection.items.length}
+          </Text>
         </View>
         <View style={{ gap: 10 }}>
           {collection.items.length === 0 ? (

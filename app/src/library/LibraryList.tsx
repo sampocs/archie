@@ -1,13 +1,13 @@
 import { useRouter } from "expo-router";
 import { ReactNode, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { useFirstSyncPending } from "@/sync/useSync";
 import { useTakesData } from "@/takes/useTakesData";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { FilterChips } from "@/ui/FilterChips";
 import { GroupedList } from "@/ui/GroupedList";
-import { haptic } from "@/ui/haptics";
 import { ItemRow } from "@/ui/ItemRow";
 import { ProcessingLine } from "@/ui/ProcessingLine";
 import { QueuedPrimerRow } from "@/ui/QueuedPrimerRow";
@@ -17,7 +17,10 @@ import { StatusTagView } from "@/ui/StatusTagView";
 import { useNow } from "@/ui/useNow";
 
 import { ConfirmCards, SenderCards } from "./ConfirmCard";
+import { starredSources } from "./favorites";
+import { FavoritesList } from "./FavoritesList";
 import type { LibraryData, LibrarySource, TopicPrimerRow, TopicRow } from "./join";
+import { NarrowMenu } from "./NarrowMenu";
 import { QueueList } from "./QueueList";
 import { swipeActions, useRowActions, type RowActions } from "./rowActions";
 import { matchesQuery, searchText } from "./search";
@@ -28,14 +31,18 @@ import {
   filterCounts,
   filterEntries,
   firstEntries,
-  LIBRARY_FILTERS,
+  isLibraryStatus,
+  narrowedEntries,
+  type LibraryChip,
   type LibraryEntry,
   type LibraryFilter,
+  type Narrowing,
 } from "./sections";
 import { renderableResults, SearchResultsView } from "./SearchResultsView";
 import { formatReturnTime } from "./snooze";
 import { localExtras } from "./serverSearch";
 import { SwipeRow } from "./SwipeRow";
+import { TakesView } from "./TakesView";
 import { useServerSearch } from "./useServerSearch";
 import { statusTag, upNext } from "./visibility";
 
@@ -44,23 +51,16 @@ type LibraryListProps = {
   // Whether `data` has been read from the phone's database yet; until then an empty list says nothing.
   loaded: boolean;
   query: string;
-  filter: LibraryFilter;
-  // How many of the filter's rows to draw.
+  chip: LibraryChip;
+  // What Everything is narrowed to; the other chips ignore it.
+  narrowing: Narrowing | null;
+  // How many of the list's rows to draw.
   limit: number;
-  onFilterChange: (filter: LibraryFilter) => void;
+  onChipChange: (chip: LibraryChip) => void;
+  onNarrowingChange: (narrowing: Narrowing | null) => void;
 };
 
-
-const FILTER_LABELS: Record<LibraryFilter, string> = {
-  all: "All",
-  queued: "Queued",
-  reading: "Reading",
-  done: "Done",
-  inbox: "Inbox",
-  primers: "Primers",
-};
-
-/** The Library list: filter chips over time sections (or the queue), or search results while a query is typed. */
+/** The Library side: filter chips over the chosen list, or search results while a query is typed. */
 export function LibraryList(props: LibraryListProps) {
   const now = useNow();
 
@@ -71,81 +71,58 @@ export function LibraryList(props: LibraryListProps) {
   );
 }
 
-function LibraryListBody({ data, loaded, query, filter, limit, onFilterChange }: LibraryListProps) {
+function LibraryListBody(props: LibraryListProps) {
+  const { data, loaded, query, chip, narrowing, limit } = props;
   const theme = useTheme();
   const now = useNow();
+  const takes = useTakesData();
   const { rowActions, sheets } = useRowActions(data.sources);
-  const searching = query.trim() !== "";
-  const empty = loaded ? <EmptyFilter data={data} /> : null;
+
+  if (query.trim() !== "") {
+    return (
+      <View>
+        <SearchResults data={data} query={query} rowActions={rowActions} />
+        {sheets}
+      </View>
+    );
+  }
+
+  const counts = filterCounts(data, now);
+  const chips: { key: LibraryChip; label: string; count: number }[] = [
+    { key: "queued", label: "Queued", count: counts.queued },
+    { key: "all", label: "Everything", count: counts.all },
+    { key: "favorites", label: "★ Favorites", count: starredSources(data.sources).length },
+    { key: "takes", label: "Takes", count: takes.length },
+  ];
+  const body = { data, limit, now, rowActions };
 
   return (
-    <View style={{ gap: theme.spacing.section }}>
-      {searching ? (
-        <SearchResults data={data} query={query} rowActions={rowActions} />
+    <View style={{ gap: theme.spacing.lg }}>
+      <FilterChips options={chips} selected={chip} onChange={props.onChipChange} testIDPrefix="filter" />
+      {chip === "takes" ? (
+        <TakesView />
       ) : (
         <>
-          <FilterChips filter={filter} counts={filterCounts(data, now)} onChange={onFilterChange} />
-          {/* Waiting signup confirmations sit above the list on every chip. */}
+          {/* Waiting signup confirmations sit above every list of items. */}
           <ConfirmCards confirmations={data.confirmations} />
-          {/* Newsletters from a sender nobody has allowed yet wait below them, also on every chip. */}
+          {/* Newsletters from a sender nobody has allowed yet wait below them. */}
           <SenderCards pendingSenders={data.pendingSenders} />
-          {filter === "queued" ? (
-            <QueueBody data={data} limit={limit} empty={empty} now={now} rowActions={rowActions} />
-          ) : (
-            <WeekBody data={data} filter={filter} limit={limit} empty={empty} now={now} rowActions={rowActions} />
-          )}
         </>
       )}
+      {chip === "queued" ? (
+        <QueueBody {...body} empty={loaded ? <EmptyList data={data} line="Nothing queued." /> : null} />
+      ) : null}
+      {chip === "all" ? (
+        <EverythingBody
+          {...body}
+          empty={loaded ? <EmptyList data={data} line="Nothing here yet." /> : null}
+          narrowing={narrowing}
+          onNarrowingChange={props.onNarrowingChange}
+        />
+      ) : null}
+      {chip === "favorites" ? <FavoritesList data={data} loaded={loaded} limit={limit} /> : null}
       {sheets}
     </View>
-  );
-}
-
-function FilterChips(props: {
-  filter: LibraryFilter;
-  counts: Record<LibraryFilter, number>;
-  onChange: (filter: LibraryFilter) => void;
-}) {
-  const theme = useTheme();
-
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
-      {LIBRARY_FILTERS.map((filter) => {
-        const selected = filter === props.filter;
-        return (
-          <Pressable
-            key={filter}
-            testID={`filter-${filter}`}
-            onPress={() => {
-              haptic("selection");
-              props.onChange(filter);
-            }}
-            style={{
-              flexDirection: "row",
-              gap: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.md,
-              paddingVertical: 7,
-              borderRadius: 999,
-              backgroundColor: selected ? theme.colors.chrome : theme.colors.surface,
-            }}
-          >
-            <Text variant="secondary" tone={selected ? "onChrome" : "ink2"}>
-              {FILTER_LABELS[filter]}
-            </Text>
-            {filter === "all" ? null : (
-              <Text
-                testID={`filter-count-${filter}`}
-                variant="secondary"
-                tone={selected ? "onChrome" : "ink2"}
-                style={{ opacity: 0.55 }}
-              >
-                {props.counts[filter]}
-              </Text>
-            )}
-          </Pressable>
-        );
-      })}
-    </ScrollView>
   );
 }
 
@@ -186,32 +163,44 @@ function QueueBody({ data, limit, empty, now, rowActions }: BodyProps) {
   );
 }
 
-function WeekBody(props: BodyProps & { filter: LibraryFilter }) {
-  const entries = filterEntries(props.data, props.filter);
-  const all = byWeek(entries, props.now);
-  const sections = firstEntries(all, props.limit);
+function EverythingBody(
+  props: BodyProps & { narrowing: Narrowing | null; onNarrowingChange: (narrowing: Narrowing | null) => void },
+) {
+  const { data, narrowing, limit, now, rowActions } = props;
+  const entries = narrowedEntries(data, narrowing);
+  const all = byWeek(entries, now);
+  const sections = firstEntries(all, limit);
+  const filter = isLibraryStatus(narrowing) ? narrowing : "all";
+  const menu = <NarrowMenu data={data} now={now} narrowing={narrowing} onChange={props.onNarrowingChange} />;
 
-  if (entries.length === 0) return props.empty;
-
-  const section = (title: string, sectionEntries: LibraryEntry[]): ReactNode =>
-    sectionEntries.length === 0 ? null : (
-      <GroupedList title={title}>
-        {sectionEntries.map((entry) => (
-          <EntryRow key={entryKey(entry)} entry={entry} filter={props.filter} rowActions={props.rowActions} />
-        ))}
-      </GroupedList>
-    );
+  const dated = [
+    { title: "This week", entries: sections.thisWeek },
+    { title: "Earlier", entries: sections.earlier },
+  ].filter((section) => section.entries.length > 0);
+  // The menu sits at the right of whatever heading comes first, so it stays put as the list under it changes.
+  const menuOnFirstSection = dated.length > 0;
 
   return (
     <>
-      {section("This week", sections.thisWeek)}
-      {section("Earlier", sections.earlier)}
+      {menuOnFirstSection ? null : <View style={{ alignItems: "flex-end" }}>{menu}</View>}
+      {entries.length === 0 ? props.empty : null}
+      {dated.map((section, index) => (
+        <GroupedList
+          key={section.title}
+          title={section.title}
+          right={menuOnFirstSection && index === 0 ? menu : undefined}
+        >
+          {section.entries.map((entry) => (
+            <EntryRow key={entryKey(entry)} entry={entry} filter={filter} rowActions={rowActions} />
+          ))}
+        </GroupedList>
+      ))}
       <SnoozedSection
         entries={sections.snoozed}
         total={all.snoozed.length}
-        filter={props.filter}
-        now={props.now}
-        rowActions={props.rowActions}
+        filter={filter}
+        now={now}
+        rowActions={rowActions}
       />
     </>
   );
@@ -363,11 +352,14 @@ function TopicPrimerItem(props: { primer: TopicPrimerRow; topic: TopicRow; trail
   );
 }
 
-function EmptyFilter({ data }: { data: LibraryData }) {
+/** `line` when the list alone is empty; a whole library with nothing in it says how to start one. */
+function EmptyList({ data, line }: { data: LibraryData; line: string }) {
   const firstSyncPending = useFirstSyncPending();
 
+  const libraryEmpty = data.sources.length === 0 && data.topicPrimers.length === 0;
+
   // Nothing on the phone at all may only mean it hasn't pulled the library yet (a new phone, or a fresh sign-in).
-  if (firstSyncPending && data.sources.length === 0 && data.topicPrimers.length === 0) {
+  if (firstSyncPending && libraryEmpty) {
     return (
       <Text testID="library-syncing" tone="ink2">
         Syncing your library…
@@ -377,7 +369,7 @@ function EmptyFilter({ data }: { data: LibraryData }) {
 
   return (
     <Text testID="library-empty" tone="ink2">
-      Nothing here yet. Paste a link in ＋.
+      {libraryEmpty ? "Nothing here yet. Paste a link in ＋." : line}
     </Text>
   );
 }

@@ -1,7 +1,6 @@
 appId: com.sampocs.archie
 ---
-# Star an item from its page, find it under Library → Collections → its domain, then unstar it there with a swipe.
-# The dev test user isn't whitelisted, so the source never gets a domain and is grouped under Other.
+# Star an item from its page, find it under Library's Favorites filter, then unstar it there with a swipe.
 - runFlow: login.yaml
 - tapOn:
     id: "library-add"
@@ -45,27 +44,20 @@ appId: com.sampocs.archie
 - tapOn:
     id: "screen-back"
 - tapOn:
-    id: "library-mode-saved"
+    id: "filter-favorites"
 - assertVisible:
-    id: "saved-favorites"
-- tapOn:
-    id: "favorites-domain-other"
-- assertVisible:
-    id: "favorites-page"
+    id: "favorites-list"
 # The row's title becomes "Example Domain" once fetched and its meta has no host, so match the row by id.
 - assertVisible:
     id: "favorite-row-.*"
-# A swipe from the row element doesn't open it on this page (the gesture never reaches the swipeable), so swipe the
-# first row by screen position.
+# A swipe from the row element doesn't open it here (the gesture never reaches the swipeable), so swipe the first row by
+# screen position.
 - waitForAnimationToEnd
 - swipe:
-    start: "80%, 24%"
-    end: "10%, 24%"
+    start: "80%, 33%"
+    end: "10%, 33%"
     duration: 800
 - tapOn:
     id: "favorite-unstar-.*"
-- assertVisible: "No favorites in Other yet."
-- tapOn:
-    id: "screen-back"
 - assertVisible:
-    id: "saved-empty"
+    id: "favorites-empty"

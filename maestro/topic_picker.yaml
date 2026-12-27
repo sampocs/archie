@@ -44,8 +44,8 @@ appId: com.sampocs.archie
       id: tab-library
     timeout: 15000
 - tapOn:
-    id: tab-library
+    id: tab-settings
 - tapOn:
-    id: library-mode-domains
+    id: topics-link
 - assertVisible:
     id: topic-chip-robotics

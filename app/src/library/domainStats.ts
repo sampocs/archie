@@ -8,9 +8,6 @@ export type DomainChip = { topic: TopicRow; count: number; own: boolean; unreadP
 export type DomainCard = {
   domain: DomainName;
   count: number;
-  done: number;
-  queued: number;
-  inbox: number;
   chips: DomainChip[];
 };
 
@@ -26,9 +23,6 @@ export function domainCards(data: LibraryData): DomainCard[] {
   }
 
   const cards = DOMAINS.map((domain): DomainCard => {
-    const sources = data.sources.filter((source) => source.domain === domain);
-    const done = sources.filter((source) => source.state === "consumed").length;
-    const queued = sources.filter((source) => source.state === "queued").length;
     const topics = liveTopics.filter((topic) => topic.domain === domain);
 
     const withItems = topics
@@ -47,10 +41,7 @@ export function domainCards(data: LibraryData): DomainCard[] {
 
     return {
       domain,
-      count: sources.length,
-      done,
-      queued,
-      inbox: sources.length - done - queued,
+      count: data.sources.filter((source) => source.domain === domain).length,
       chips: [...withItems, ...ownEmpty],
     };
   });

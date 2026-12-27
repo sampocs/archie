@@ -1,4 +1,5 @@
 import type * as schema from "@/db/schema";
+import { matchesQuery } from "@/library/search";
 import { MONTHS } from "@/today/todayLabels";
 
 export type CollectionRow = typeof schema.collections.$inferSelect;
@@ -21,7 +22,26 @@ export function groupCollections(collections: CollectionRow[], items: Collection
   }));
 }
 
-/** The tile's 2×2 mosaic: the four newest thumbnails, padded with null (a neutral cell). */
+/** The Collections list's order: the one saved to most recently first; an empty one counts from when it was made. */
+export function byLastSaved(collections: CollectionWithItems[]): CollectionWithItems[] {
+  const lastSaved = (collection: CollectionWithItems): string => collection.items[0]?.createdAt ?? collection.createdAt;
+  return [...collections].sort((a, b) => lastSaved(b).localeCompare(lastSaved(a)));
+}
+
+export type PostMatch = { item: CollectionItemRow; collectionName: string };
+
+/** Posts in any collection whose caption, author, note, link or collection name has every word, newest first. */
+export function searchPosts(collections: CollectionWithItems[], query: string): PostMatch[] {
+  return collections
+    .flatMap((collection) => collection.items.map((item) => ({ item, collectionName: collection.name })))
+    .filter(({ item, collectionName }) => {
+      const parts = [item.title, item.author, item.note, item.url, postSourceLabel(item), collectionName];
+      return matchesQuery(parts.filter(Boolean).join("\n").toLowerCase(), query);
+    })
+    .sort((a, b) => b.item.createdAt.localeCompare(a.item.createdAt));
+}
+
+/** A row's 2×2 mosaic: the four newest thumbnails, padded with null (a neutral cell). */
 export function mosaicImages(collection: CollectionWithItems): (string | null)[] {
   const images = collection.items.map((item) => item.imageUrl).filter((url): url is string => url !== null);
   const newest = images.slice(0, MOSAIC_SIZE);

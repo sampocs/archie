@@ -26,13 +26,6 @@ const data = (sources: LibrarySource[], topics: TopicRow[], topicPrimers: TopicP
 });
 
 describe("domainCards", () => {
-  it("splits a domain's items into done, queued and inbox", () => {
-    const [card] = domainCards(
-      data([source({ state: "consumed" }), source({ state: "queued" }), source({ state: "briefed" }), source({})], []),
-    );
-    expect([card.count, card.done, card.queued, card.inbox]).toEqual([4, 1, 1, 2]);
-  });
-
   it("shows a domain with only a user topic, as an own chip with no items", () => {
     const cards = domainCards(data([], [topic({ id: "u", domain: "AI", name: "Agents", origin: "user" })]));
     expect(cards).toHaveLength(1);

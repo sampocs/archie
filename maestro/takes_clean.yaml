@@ -16,7 +16,7 @@ appId: com.sampocs.archie
     visible: "Library"
     timeout: 15000
 - tapOn:
-    id: "library-mode-takes"
+    id: "filter-takes"
 # Takes is empty for this user, so the empty state's button opens the editor.
 - tapOn:
     id: "takes-write"

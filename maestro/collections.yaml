@@ -1,8 +1,8 @@
 appId: com.sampocs.archie
 ---
 # Make a collection from the add sheet while saving a link into it, see the post on the collection page and not in
-# Library → All, move the post into a new collection from its long-press menu, delete the emptied collection from the
-# page's "…" menu, then delete the new one from its tile's long-press menu. The menus are native, so their items are
+# Library → Everything, find it with the search across collections, move the post into a new collection from its long-press menu, delete the emptied collection from the
+# page's "…" menu, then delete the new one from its row's long-press menu. The menus are native, so their items are
 # tapped by label.
 - runFlow: login.yaml
 - tapOn:
@@ -44,32 +44,43 @@ appId: com.sampocs.archie
       id: "add-url"
     timeout: 5000
 - tapOn:
-    id: "library-mode-saved"
+    id: "library-side-collections"
 - assertVisible:
-    id: "saved-collections"
+    id: "collections-list"
+# A post is found by its link, from any collection.
 - tapOn:
-    id: "collection-tile-.*"
+    id: "collections-search"
+- inputText: "collections-flow"
+- assertVisible:
+    id: "collections-results"
+- assertVisible:
+    id: "collection-post-.*"
+- eraseText
+- tapOn:
+    id: "collection-row-.*"
 - extendedWaitUntil:
     visible:
       id: "collection-page"
     timeout: 5000
 - assertVisible:
-    id: "collection-kicker"
-    text: "(?i).*1 saved.*"
+    id: "collection-count"
+    text: "1 saved"
 # The post's caption becomes the page title once the preview lands, so match the post by id.
 - assertVisible:
     id: "collection-post-.*"
 - tapOn:
     id: "screen-back"
-# A collection post is never a source: All doesn't list it.
+# A collection post is never a source: Everything doesn't list it.
 - tapOn:
-    id: "library-mode-all"
+    id: "library-side-library"
+- tapOn:
+    id: "filter-all"
 - assertNotVisible:
     text: ".*collections-flow.*"
 - tapOn:
-    id: "library-mode-saved"
+    id: "library-side-collections"
 - tapOn:
-    id: "collection-tile-.*"
+    id: "collection-row-.*"
 - extendedWaitUntil:
     visible:
       id: "collection-page"
@@ -88,7 +99,7 @@ appId: com.sampocs.archie
     visible:
       id: "collection-empty"
     timeout: 5000
-# Deleting the collection from its "…" menu goes back to the Collections tab.
+# Deleting the collection from its "…" menu goes back to the Collections side.
 - tapOn:
     id: "collection-more"
 - tapOn: "Delete collection"

@@ -22,6 +22,8 @@ import { Text } from "./Text";
 
 type ScreenProps = {
   title: string;
+  // Drawn in place of the large title, e.g. Library's two titles that switch sides.
+  titleView?: ReactNode;
   children?: ReactNode;
   headerRight?: ReactNode;
   onBack?: () => void;
@@ -52,6 +54,7 @@ const COMPOSER_DISMISS_DRAG = 12;
 
 export function Screen({
   title,
+  titleView,
   children,
   headerRight,
   onBack,
@@ -113,7 +116,7 @@ export function Screen({
                 <Text variant="largeTitle">‹</Text>
               </Pressable>
             ) : null}
-            <Text variant="largeTitle">{title}</Text>
+            {titleView ?? <Text variant="largeTitle">{title}</Text>}
           </View>
           {headerRight}
         </Pressable>

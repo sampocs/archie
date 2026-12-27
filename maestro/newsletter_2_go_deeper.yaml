@@ -4,7 +4,10 @@ appId: com.sampocs.archie
 - tapOn:
     id: "tab-library"
 - tapOn:
-    id: "filter-inbox"
+    id: "filter-all"
+- tapOn:
+    id: "library-narrow"
+- tapOn: "Inbox · .*"
 - extendedWaitUntil:
     visible: ".*Putting it to a vote.*"
     timeout: 180000
@@ -53,7 +56,8 @@ appId: com.sampocs.archie
     visible: ".*review cards? added from.*"
     timeout: 15000
 - tapOn:
-    id: "filter-done"
+    id: "library-narrow"
+- tapOn: "Done · .*"
 - tapOn: ".*Putting it to a vote.*"
 - scrollUntilVisible:
     element:

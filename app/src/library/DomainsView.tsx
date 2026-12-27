@@ -18,7 +18,7 @@ type DomainsViewProps = { data: LibraryData };
 
 const UNREAD_DOT = 10;
 
-/** Library's Domains mode: a card per domain with a progress bar and its topic chips, plus "add a topic". */
+/** Settings' Topics page: a card per domain with its topic chips, plus "add a topic". */
 export function DomainsView({ data }: DomainsViewProps) {
   const theme = useTheme();
   const [adding, setAdding] = useState(false);
@@ -39,7 +39,6 @@ export function DomainsView({ data }: DomainsViewProps) {
 function DomainCardView({ card, topics }: { card: DomainCard; topics: TopicRow[] }) {
   const theme = useTheme();
   const color = theme.domains[card.domain];
-  const percent = (part: number): `${number}%` => `${card.count === 0 ? 0 : (part / card.count) * 100}%`;
 
   return (
     <Card testID={`domain-${slugify(card.domain)}`} style={{ gap: theme.spacing.md }}>
@@ -49,11 +48,6 @@ function DomainCardView({ card, topics }: { card: DomainCard; topics: TopicRow[]
           {card.domain}
         </Text>
         <Text tone="ink3">{card.count}</Text>
-      </View>
-      <View style={{ flexDirection: "row", height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: theme.colors.press }}>
-        <View style={{ width: percent(card.done), backgroundColor: color }} />
-        <View style={{ width: percent(card.queued), backgroundColor: color, opacity: 0.6 }} />
-        <View style={{ width: percent(card.inbox), backgroundColor: color, opacity: 0.3 }} />
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.sm }}>
         {card.chips.map((chip) => (

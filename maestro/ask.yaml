@@ -35,6 +35,13 @@ appId: com.sampocs.archie
     id: "intent-finished"
 - tapOn:
     id: "add-save"
+# Library opens on Queued, and a finished item is under Everything.
+- extendedWaitUntil:
+    notVisible:
+      id: "add-url"
+    timeout: 5000
+- tapOn:
+    id: "filter-all"
 - extendedWaitUntil:
     visible: ".*How to Do Great Work.*"
     timeout: 90000

@@ -1,11 +1,18 @@
+import { asDomain, DOMAINS, type DomainName } from "@/topics/domains";
 import { CHAT_KIND, READING_STATE } from "@/ui/sourceLabels";
 
 import { isLiveTopic, type LibraryData, type LibrarySource, type TopicPrimerRow, type TopicRow } from "./join";
 import { isSnoozed } from "./visibility";
 
-export type LibraryFilter = "all" | "queued" | "reading" | "done" | "inbox" | "primers";
+export type LibraryStatus = "reading" | "done" | "inbox" | "primers";
+export type LibraryFilter = "all" | "queued" | LibraryStatus;
 
-export const LIBRARY_FILTERS: LibraryFilter[] = ["all", "queued", "reading", "done", "inbox", "primers"];
+export const LIBRARY_STATUSES: LibraryStatus[] = ["reading", "done", "inbox", "primers"];
+const LIBRARY_FILTERS: LibraryFilter[] = ["all", "queued", ...LIBRARY_STATUSES];
+
+/** The Library's filter row. Everything can be narrowed further, by a status or a domain. */
+export type LibraryChip = "queued" | "all" | "favorites" | "takes";
+export type Narrowing = LibraryStatus | DomainName;
 
 export type LibraryEntry =
   | { kind: "source"; source: LibrarySource }
@@ -19,6 +26,10 @@ const WEEK_MS = 7 * 86_400_000;
 
 export function isLibraryFilter(value: unknown): value is LibraryFilter {
   return LIBRARY_FILTERS.includes(value as LibraryFilter);
+}
+
+export function isLibraryStatus(value: Narrowing | null): value is LibraryStatus {
+  return LIBRARY_STATUSES.includes(value as LibraryStatus);
 }
 
 export function entryKey(entry: LibraryEntry): string {
@@ -71,6 +82,24 @@ export function filterEntries(data: LibraryData, filter: LibraryFilter): Library
   return [...sources(() => true), ...topicPrimerEntries(data)];
 }
 
+/** What Everything lists once narrowed to a status or a domain; an item not filed yet counts as Other, as it reads. */
+export function narrowedEntries(data: LibraryData, narrowing: Narrowing | null): LibraryEntry[] {
+  if (narrowing === null) return filterEntries(data, "all");
+  if (isLibraryStatus(narrowing)) return filterEntries(data, narrowing);
+  return filterEntries(data, "all").filter((entry) => entryDomain(entry) === narrowing);
+}
+
+/** The domains with something to list outside the Snoozed section, biggest first, ties in `DOMAINS` order. */
+export function domainCounts(data: LibraryData, now: Date): { domain: DomainName; count: number }[] {
+  const listed = filterEntries(data, "all").filter((entry) => !isSnoozed({ snoozedUntil: entrySnoozedUntil(entry) }, now));
+  const counts = new Map<DomainName, number>();
+  for (const entry of listed) counts.set(entryDomain(entry), (counts.get(entryDomain(entry)) ?? 0) + 1);
+
+  return DOMAINS.map((domain) => ({ domain, count: counts.get(domain) ?? 0 }))
+    .filter(({ count }) => count > 0)
+    .sort((first, second) => second.count - first.count);
+}
+
 /** How many entries each filter shows outside its Snoozed section. */
 export function filterCounts(data: LibraryData, now: Date): Record<LibraryFilter, number> {
   const visible = (filter: LibraryFilter): number =>
@@ -109,6 +138,10 @@ export function firstEntries(sections: WeekSections, limit: number): WeekSection
     earlier: earlier.slice(0, room(thisWeek.length)),
     snoozed: snoozed.slice(0, room(thisWeek.length + earlier.length)),
   };
+}
+
+function entryDomain(entry: LibraryEntry): DomainName {
+  return asDomain(entry.kind === "topicPrimer" ? entry.topic.domain : entry.source.domain);
 }
 
 function topicPrimerEntries(data: LibraryData): LibraryEntry[] {

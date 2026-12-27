@@ -17,7 +17,8 @@ import { haptic } from "./haptics";
 // `primerWords` gives the queued primer's reading time; null while the primer is still being written. `cardsOff` is the
 // source's "Remove cards", which the cards row starts from. `cardsPath` is where Make cards goes (null hides the
 // row: no Ask on this account). `onMakeCards` runs once the sheet has finished closing after a Save with the row
-// ticked, so the chat it opens isn't pushed under a closing sheet. `book` turns the sheet into a book's "Finished it":
+// ticked, so the chat it opens isn't pushed under a closing sheet. `onFinished` runs then too, after any other Save: the
+// item's page leaves there, while a list stays put. `book` turns the sheet into a book's "Finished it":
 // thoughts only.
 type FinishSheetProps = {
   sourceId: string;
@@ -25,6 +26,7 @@ type FinishSheetProps = {
   cardsOff: boolean;
   cardsPath: SourceCardsPath | null;
   onMakeCards: () => void;
+  onFinished?: () => void;
   book?: { title: string };
   visible: boolean;
   onClose: () => void;
@@ -44,14 +46,14 @@ const AMOUNTS: { reaction: Reaction; label: string }[] = [
  * Done finishes it.
  */
 export function FinishSheet(props: FinishSheetProps) {
-  const { sourceId, primerWords, cardsOff, cardsPath, onMakeCards, book, visible, onClose } = props;
+  const { sourceId, primerWords, cardsOff, cardsPath, onMakeCards, onFinished, book, visible, onClose } = props;
   const theme = useTheme();
   const [reaction, setReaction] = useState<Reaction | null>(null);
   const [note, setNote] = useState("");
   const [queuePrimer, setQueuePrimer] = useState(false);
   const [makeCards, setMakeCards] = useState(!cardsOff);
-  // Set by a Save that goes on to make cards; read once the sheet is gone.
-  const cardsAfterClose = useRef(false);
+  // What a Save goes on to do; read once the sheet is gone, and null when it was closed without saving.
+  const afterSave = useRef<"makeCards" | "finished" | null>(null);
 
   // Start the cards row from the source's current setting each time the sheet opens, since the menu or a pull can
   // change it while the sheet is closed.
@@ -65,19 +67,20 @@ export function FinishSheet(props: FinishSheetProps) {
     if (hasCardsRow && makeCards === cardsOff) setCardsOff(db, sourceId, !makeCards);
     finishSource(db, { sourceId, reaction, note: note.trim() || null, queuePrimer });
     haptic("success");
-    cardsAfterClose.current = hasCardsRow && makeCards;
+    afterSave.current = hasCardsRow && makeCards ? "makeCards" : "finished";
     onClose();
   }
 
   function afterClose(): void {
-    if (!cardsAfterClose.current) return;
-    cardsAfterClose.current = false;
-    onMakeCards();
+    const next = afterSave.current;
+    afterSave.current = null;
+    if (next === "makeCards") onMakeCards();
+    if (next === "finished") onFinished?.();
   }
 
   if (book) {
     return (
-      <BottomSheet visible={visible} onClose={onClose} testID="finish-sheet">
+      <BottomSheet visible={visible} onClose={onClose} onDismiss={afterClose} testID="finish-sheet">
         <Text variant="headline">{`Finished ${book.title}`}</Text>
         <TextField
           testID="finish-note"

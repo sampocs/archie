@@ -22,6 +22,7 @@ from archie_api.edits import routes as edits_routes
 from archie_api.ingest import routes as ingest_routes
 from archie_api.notes import routes as notes_routes
 from archie_api.problems import routes as problems_routes
+from archie_api.query import routes as query_routes
 from archie_api.review import routes as review_routes
 from archie_api.search import routes as search_routes
 from archie_api.sources import routes as sources_routes
@@ -58,6 +59,7 @@ def create_app() -> fastapi.FastAPI:
     app.include_router(ask_routes.router)
     app.include_router(ask_import_routes.router)
     app.include_router(edits_routes.router)
+    app.include_router(query_routes.router)
 
     if _test_routes_enabled():
         app.include_router(test_routes.router)

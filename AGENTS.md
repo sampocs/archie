@@ -46,6 +46,20 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
   and you tell Sam plainly what it is and how to remove it
 - Deploys: Railway project `archie`, declared in `.railway/railway.ts`. Pushes deploy after CI passes; `railway config plan` / `apply` change infrastructure (see `docs/deploy.md`)
 
+## Reading the production database
+
+`POST https://archie-production-4856.up.railway.app/query` runs one read-only SQL query against the live database, for
+sessions that can't open a Postgres connection. In Sam's cloud environment the password is a network secret, added to the
+request on its way out, so send no header (elsewhere it is `X-Query-Secret`, the `QUERY_SECRET` variable in Railway):
+
+```
+curl -sS https://archie-production-4856.up.railway.app/query --data-binary "SELECT id, title FROM sources LIMIT 5"
+```
+
+It answers `{"columns": [...], "rows": [[...]], "truncated": false}`, or a 400 with Postgres's error. One `SELECT` or
+`WITH` per request, 10 seconds, 1,000 rows, 2 MB; `sessions` is hidden. The account can't write: a manual change to the
+data needs Sam's OK first and goes another way. This repo is public, so never put rows in code, commits, PRs or CI logs.
+
 ## Testing
 
 Pick the narrowest check that covers the change: jest and pytest for logic and the API (both are quick), then

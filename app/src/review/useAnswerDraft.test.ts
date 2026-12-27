@@ -186,6 +186,7 @@ describe("cancelling a dictation", () => {
     await press((draft) => draft.send());
     await press((draft) => draft.cancelMic());
     expect(latest.draft).toMatchObject({ sending: false, micStatus: "idle" });
+    expect(upload.mock.lastCall?.[1].signal?.aborted).toBe(true);
 
     await land("it spirals");
     expect(latest.draft.answer).toBe("inflation");

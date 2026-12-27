@@ -36,6 +36,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   const starting = useRef(false);
   // Bumped by `cancel`, so a recording it threw away can't still start or deliver a transcript.
   const take = useRef(0);
+  const uploading = useRef<AbortController | null>(null);
   // The last recording being let go. A new one waits for it, or the old one's cleanup would switch recording off under it.
   const releasing = useRef<Promise<void>>(Promise.resolve());
 
@@ -116,6 +117,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
 
     // An answer sent mid-dictation waits on this, so a stalled upload must end.
     const controller = new AbortController();
+    uploading.current = controller;
     const timer = setTimeout(() => controller.abort(), TRANSCRIBE_TIMEOUT_MS);
     // Any failure (offline, a timeout, 413, 503, the provider) reads the same to the user: type it instead.
     const body = await apiUpload("/review/transcribe", { form, sessionKey, signal: controller.signal }).catch(
@@ -171,6 +173,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   /** Stop and throw away whatever is under way: a recording, or a transcript still on its way. */
   function cancel(): void {
     take.current += 1;
+    uploading.current?.abort();
     clearTimeout(stopTimer.current);
     if (statusRef.current === "recording") void release().catch(() => {});
     moveTo("idle");

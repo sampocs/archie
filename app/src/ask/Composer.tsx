@@ -130,8 +130,12 @@ export function Composer({
                 gap: theme.spacing.md,
               }}
             >
+              {/* At the far left, clear of the mic: the mic moves over when ↑ appears, and must not land under a tap
+                  meant for ✕. */}
               {dictating ? (
-                <CancelDictationButton testID="ask-mic-cancel" onPress={recorder.cancel} hitSlop={toolSlop} />
+                <View style={{ marginRight: "auto" }}>
+                  <CancelDictationButton testID="ask-mic-cancel" onPress={recorder.cancel} hitSlop={toolSlop} />
+                </View>
               ) : null}
               <MicButton
                 testID="ask-mic"

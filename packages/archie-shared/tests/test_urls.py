@@ -42,6 +42,18 @@ def test_normalize_collapses_x_article_urls() -> None:
     assert urls.normalize_url("https://x.com/i/article/2033603974675227095") == expected
 
 
+def test_normalize_drops_new_york_times_share_params_on_its_hosts_only() -> None:
+    """A gift link, an app share and the plain address are one article; elsewhere `source` can pick the page."""
+    shared = "https://www.nytimes.com/athletic/1/a/?unlocked_article_code=1.AB.cd&source=user_shared_article&smid=ta-ios-share"
+
+    assert urls.normalize_url(shared) == "https://nytimes.com/athletic/1/a"
+    assert (
+        urls.normalize_url("https://cooking.nytimes.com/recipes/1?smid=ck-recipe")
+        == "https://cooking.nytimes.com/recipes/1"
+    )
+    assert urls.normalize_url("https://example.com/a?source=2") == "https://example.com/a?source=2"
+
+
 def test_normalize_leaves_x_profiles_as_ordinary_urls() -> None:
     """A profile has no post id, so only the generic rules apply."""
     assert urls.normalize_url("https://Twitter.com/naval/?s=20") == "https://twitter.com/naval"

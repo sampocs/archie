@@ -26,8 +26,8 @@ def _add_source(url: str, *, action_id: uuid.UUID | None = None, intent: str = "
     }
 
 
-def _retry_source(source_id: str) -> dict[str, Any]:
-    return {"id": str(uuid.uuid4()), "type": "retry_source", "payload": {"id": source_id}}
+def _retry_source(source_id: str, **extra: Any) -> dict[str, Any]:
+    return {"id": str(uuid.uuid4()), "type": "retry_source", "payload": {"id": source_id, **extra}}
 
 
 def _push(authed: httpx.Client, *actions: dict[str, Any]) -> list[dict[str, Any]]:
@@ -412,6 +412,42 @@ def test_retry_source_restarts_a_failed_source_from_fetching(live_stack: LiveSta
     assert (row["processing"], row["processing_error"]) == ("processing", None)
     assert row["change_seq"] > before["change_seq"]
     assert _queued_jobs(live_stack)[1:] == [("fetch_content", {"source_id": original["payload"]["id"]})]
+
+
+@pytest.mark.parametrize("earlier_capture", [None, {"title": "Author box", "text": "Jane Doe"}])
+def test_retry_source_stores_the_page_the_phone_read(
+    live_stack: LiveStack, earlier_capture: dict[str, str] | None
+) -> None:
+    """The phone's text becomes the source's capture, replacing one that was too short, and fetching starts again."""
+    authed = live_stack.authed(live_stack.sign_in())
+    original = _add_source("https://example.com/a")
+    if earlier_capture is not None:
+        original["payload"]["capture"] = earlier_capture
+    _push(authed, original)
+    source_id = original["payload"]["id"]
+    _set_processing(live_stack, source_id=source_id, processing="failed")
+
+    result = _push(authed, _retry_source(source_id, capture={"title": "The story", "text": "All of it"}))[0]
+
+    assert result["result"] == "applied"
+    assert _pull_sources(authed)[source_id]["processing"] == "processing"
+    assert _queued_jobs(live_stack)[1:] == [("fetch_content", {"source_id": source_id})]
+    with sqlalchemy.orm.Session(session.engine_for(live_stack.database_url)) as db:
+        capture = db.get_one(models.SourceCapture, uuid.UUID(source_id))
+        assert (capture.title, capture.text) == ("The story", "All of it")
+
+
+def test_retry_source_with_an_empty_capture_is_rejected(live_stack: LiveStack) -> None:
+    """A blank capture is refused and the source stays failed, so the phone's mistake never hides the reason."""
+    authed = live_stack.authed(live_stack.sign_in())
+    original = _add_source("https://example.com/a")
+    _push(authed, original)
+    _set_processing(live_stack, source_id=original["payload"]["id"], processing="failed")
+
+    result = _push(authed, _retry_source(original["payload"]["id"], capture={"title": None, "text": " "}))[0]
+
+    assert (result["result"], result["reason"]) == ("rejected", "capture text is empty")
+    assert _pull_sources(authed)[original["payload"]["id"]]["processing"] == "failed"
 
 
 def test_retry_source_skips_fetching_when_the_text_exists(live_stack: LiveStack) -> None:

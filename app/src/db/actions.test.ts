@@ -158,6 +158,16 @@ describe("retrySource", () => {
     expect(JSON.parse(outboxRows[0].payload)).toEqual({ id: "s1" });
   });
 
+  it("sends the page this phone read with the retry", async () => {
+    const db = makeDb();
+    seedFailed(db);
+
+    await retrySource(db, "s1", { title: "A story", text: "All of it" });
+
+    const [action] = db.select().from(schema.outbox).all();
+    expect(JSON.parse(action.payload)).toEqual({ id: "s1", capture: { title: "A story", text: "All of it" } });
+  });
+
   it("rolls the status change back when the outbox insert throws", async () => {
     const db = makeDb("retry_source");
     seedFailed(db);

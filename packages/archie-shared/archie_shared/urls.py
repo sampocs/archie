@@ -15,6 +15,12 @@ from enum import StrEnum
 # Query parameters that only track where a link was shared from. `s` and `t` are X/YouTube share noise.
 DROPPED_QUERY_PARAMS = frozenset({"si", "s", "t", "ref", "fbclid", "gclid"})
 DROPPED_QUERY_PREFIX = "utm_"
+# The New York Times' share and gift-link parameters: the same article, whoever shared it and from wherever. Dropped
+# only on its own hosts, because a name like `source` can pick the page on another site.
+NYTIMES_HOST = "nytimes.com"
+NYTIMES_DROPPED_QUERY_PARAMS = frozenset(
+    {"smid", "smtyp", "source", "unlocked_article_code", "referringsource", "searchresultposition"}
+)
 DROPPED_HOST_PREFIXES = ("www.", "mobile.", "m.")
 
 X_HOSTS = frozenset({"x.com", "twitter.com"})
@@ -50,10 +56,12 @@ def normalize_url(url: str) -> str:
     if post_id is not None:
         return _X_CANONICAL_URL.format(post_id=post_id)
 
+    is_nytimes = host == NYTIMES_HOST or host.endswith(f".{NYTIMES_HOST}")
+    dropped_params = DROPPED_QUERY_PARAMS | NYTIMES_DROPPED_QUERY_PARAMS if is_nytimes else DROPPED_QUERY_PARAMS
     kept_params = [
         (name, value)
         for name, value in urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
-        if name.lower() not in DROPPED_QUERY_PARAMS and not name.lower().startswith(DROPPED_QUERY_PREFIX)
+        if name.lower() not in dropped_params and not name.lower().startswith(DROPPED_QUERY_PREFIX)
     ]
     return urllib.parse.urlunsplit(
         (parts.scheme.lower(), host, parts.path.rstrip("/"), urllib.parse.urlencode(kept_params), "")

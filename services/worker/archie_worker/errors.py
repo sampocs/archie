@@ -8,6 +8,7 @@ from enum import StrEnum
 class FailureReason(StrEnum):
     """User-facing text stored as a source's `processing_error` when its pipeline fails."""
 
+    # The phone matches this text to know which failed pages to read itself: keep `app/src/reader/pageReads.ts` in step.
     TEXT_MISSING = "Couldn't read this page. Share it from Safari to capture it."
     # Same text as the `models.UNREADABLE_EMAIL_ERROR`, which marks an email the API already found unreadable.
     NEWSLETTER_UNREADABLE = "Couldn't read this email."

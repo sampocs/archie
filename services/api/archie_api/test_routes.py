@@ -7,6 +7,7 @@ import uuid
 from typing import Annotated, Any
 
 import fastapi
+import fastapi.responses
 import pydantic
 import sqlalchemy
 from archie_db import changes, models, pipeline, user_topics
@@ -66,6 +67,20 @@ def create_test_session(
     session_key = sessions.create_session(db, user_id=user.id)
     db.commit()
     return TestSessionView(session_key=session_key)
+
+
+_BLOCKED_PAGE_TITLE = "A page only browsers can open"
+_BLOCKED_PAGE = f"""<!doctype html><html><head><title>{_BLOCKED_PAGE_TITLE}</title></head>
+<body><article><h1>{_BLOCKED_PAGE_TITLE}</h1><p>{"Every sentence here was read on the phone. " * 20}</p>
+</article></body></html>"""
+
+
+@router.get("/blocked-page", response_class=fastapi.responses.HTMLResponse)
+def get_blocked_page(user_agent: Annotated[str, fastapi.Header()] = "") -> fastapi.responses.HTMLResponse:
+    """An article that answers 403 to anything but Safari, as some news sites do, so the phone has to read it."""
+    if "Safari/" not in user_agent:
+        return fastapi.responses.HTMLResponse("Forbidden", status_code=fastapi.status.HTTP_403_FORBIDDEN)
+    return fastapi.responses.HTMLResponse(_BLOCKED_PAGE)
 
 
 # What the failed job's error says: invented, so Maestro can look for it and it can't be mistaken for a real failure.

@@ -2,8 +2,9 @@
 
 The text comes from the Safari capture when the phone sent one, else from the X thread (for X posts) or the fetched
 page (for articles, and for an article whose capture is too short to use). Too little text, or a page that answers
-401, 403, 404, 410 or 451 (a paywall, block or missing page), fails the job at once as `TEXT_MISSING`, since fetching
-the same page again will not help; the user is told to share it from Safari instead. The failed row still gets a title
+401, 403, 404, 406, 410 or 451 (a paywall, block or missing page), fails the job at once as `TEXT_MISSING`, since
+fetching the same page again will not help; the phone then reads the page itself (`app/src/reader/`) and retries with
+what it read, and failing that the user is told to share it from Safari. The failed row still gets a title
 so it never shows a bare URL, from the first of: the title it already has, the captured title, the fetched page's own
 title, or a short one Haiku writes from the URL alone (a page that answered a blocked status has none). The model sees
 only the URL, is skipped for a user without a key, and a failed model call changes nothing: the title is a nicety.
@@ -41,8 +42,9 @@ _MIN_ARTICLE_WORDS = 50
 _MIN_X_WORDS = 1
 _URL_TITLE_MAX_WORDS = 15
 _URL_TITLE_MAX_TOKENS = 100
-# Page statuses that mean "paywalled, blocked or gone"; a retry cannot fix them, sharing from Safari can.
-_PERMANENT_PAGE_STATUSES = frozenset({401, 403, 404, 410, 451})
+# Page statuses that mean "paywalled, blocked or gone"; a retry cannot fix them, reading the page on the phone can.
+# 406 is how some sites (CBS News) turn away a client that is not a browser.
+_PERMANENT_PAGE_STATUSES = frozenset({401, 403, 404, 406, 410, 451})
 
 _logger = logging.get_logger(logging.LoggerName.WORKER, "fetch_content")
 

@@ -376,3 +376,10 @@ export const waitingNoteCards = sqliteTable("waiting_note_cards", {
   sourceId: text("source_id").primaryKey(),
   waitingAt: text("waiting_at").notNull(),
 });
+
+// Failed pages this phone has already tried to read itself (see `src/reader/`), so each is read once until the owner
+// taps Retry. Local to this phone: never synced, never touched by a pull.
+export const pageReads = sqliteTable("page_reads", {
+  sourceId: text("source_id").primaryKey(),
+  readAt: text("read_at").notNull(),
+});

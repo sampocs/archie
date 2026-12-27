@@ -223,13 +223,17 @@ const retrySourceAction = defineAction("retry_source", (tx, payload, reason) => 
 });
 
 // Optimistically shows "Processing" while the retry action syncs; the server's pulled status replaces it.
-export async function retrySource(db: AppDb, sourceId: string): Promise<void> {
+export async function retrySource(
+  db: AppDb,
+  sourceId: string,
+  capture?: { title: string | null; text: string },
+): Promise<void> {
   db.transaction((tx) => {
     tx.update(schema.sources)
       .set({ processing: "processing", processingError: null })
       .where(eq(schema.sources.id, sourceId))
       .run();
-    enqueue(tx, retrySourceAction, { id: sourceId });
+    enqueue(tx, retrySourceAction, { id: sourceId, ...(capture ? { capture } : {}) });
   });
 }
 

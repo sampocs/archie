@@ -81,9 +81,11 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     visible: "Cards saved for later"
     timeout: 10000
+# Finishing leaves the item's page for the Library it was opened from.
+- assertVisible:
+    id: "library-add"
 - assertNotVisible:
-    id: "item-finish"
-- assertVisible: "Skimmed"
+    id: "item-title"
 # Back online (the override also resets on a relaunch), Today's banner offers to finish the waiting item's cards.
 - openLink: archie://dev/offline?on=0
 - extendedWaitUntil:
@@ -114,6 +116,7 @@ appId: com.sampocs.archie
     id: "library-narrow"
 - tapOn: "Done · .*"
 - tapOn: ".*example\\.net.*"
+- assertVisible: "Skimmed"
 - tapOn:
     id: "item-more"
 - assertVisible: "Change topic"

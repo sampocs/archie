@@ -305,7 +305,10 @@ export default function SourceScreen() {
                 cardsPath={cardsPath}
                 onMakeCards={() => {
                   if (cardsPath !== null) startSourceCards(router, source, cardsPath);
+                  // The chat closes this page itself once its cards are saved.
+                  if (cardsPath !== "chat") router.back();
                 }}
+                onFinished={router.back}
                 book={isBook ? { title: source.title ?? kindLabel(BOOK_KIND) } : undefined}
                 visible={finishOpen}
                 onClose={() => setFinishOpen(false)}

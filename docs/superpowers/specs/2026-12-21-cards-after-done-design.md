@@ -21,6 +21,8 @@ owner's own wording) and topic primers (their foundation cards come with the top
     banner, toast "Cards saved for later".
   - unticked: marks it done and turns its cards off ("No cards for this"), as the row did before.
   - for an account without Ask, the row is hidden: Done makes no cards.
+  From the item's page, Save also goes back to the page before it (owner, 2026-12-27). With the chat, that happens
+  when its cards are saved; leaving the chat without saving returns to the item.
 - **Adding as Finished** (share sheet or ＋) has the same **Make cards** choice, on by default. There's no summary to
   work from yet, so ticked puts the item on Today's **Cards waiting** banner, which offers it once it has been processed;
   unticked does nothing more. The share extension can't open the database, so it leaves the id in the shared Keychain

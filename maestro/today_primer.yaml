@@ -69,8 +69,11 @@ appId: com.sampocs.archie
     id: "finish-make-cards"
 - tapOn:
     id: "finish-save"
-- tapOn:
-    id: "screen-back"
+# Finishing goes back to Library by itself.
+- extendedWaitUntil:
+    visible:
+      id: "library-add"
+    timeout: 10000
 - tapOn:
     id: "tab-today"
 # The queued primer is the top of the queue, as its own row.

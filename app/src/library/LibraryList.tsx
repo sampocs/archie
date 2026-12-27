@@ -91,7 +91,7 @@ function LibraryListBody(props: LibraryListProps) {
   const chips: { key: LibraryChip; label: string; count: number }[] = [
     { key: "queued", label: "Queued", count: counts.queued },
     { key: "all", label: "Everything", count: counts.all },
-    { key: "favorites", label: "★ Favorites", count: starredSources(data.sources).length },
+    { key: "favorites", label: "Favorites", count: starredSources(data.sources).length },
     { key: "takes", label: "Takes", count: takes.length },
   ];
   const body = { data, limit, now, rowActions };

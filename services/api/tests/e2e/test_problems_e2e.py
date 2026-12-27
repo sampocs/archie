@@ -192,7 +192,7 @@ def test_failing_jobs_count_failures_since_the_last_success_and_clear_when_one_s
     assert analyze["detail"].startswith("2 failed · Anthropic said no. xxx")
     assert len(analyze["detail"]) == checks.MAX_DETAIL_LENGTH
     assert analyze["since"].startswith(_ago(days=1).date().isoformat())
-    assert problems["failing_jobs:transcribe"]["title"] == "Podcast imports failing"
+    assert problems["failing_jobs:transcribe"]["title"] == "Podcast and video imports failing"
     assert problems["failing_jobs:transcribe"]["detail"] == "1 failed"
     assert problems["failing_jobs:name_chat"]["title"] == "name_chat jobs failing"
 

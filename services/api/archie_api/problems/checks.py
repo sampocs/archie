@@ -33,7 +33,7 @@ _WEEKLY_GAP = datetime.timedelta(days=10)
 
 # What the owner reads for each kind of job that keeps failing; any other kind gets a generic title.
 JOB_TITLES: dict[str, str] = {
-    models.JobKind.TRANSCRIBE: "Podcast imports failing",
+    models.JobKind.TRANSCRIBE: "Podcast and video imports failing",
     models.JobKind.FETCH_CONTENT: "Page imports failing",
     models.JobKind.ANALYZE: "Summaries failing",
     models.JobKind.PRIMER: "Primers failing",

@@ -21,7 +21,6 @@ from archie_llm import llm
 from archie_shared import logging
 
 from archie_worker import content
-from archie_worker.content import episode as episode_content
 
 MAX_OUTPUT_TOKENS = 16000
 
@@ -89,10 +88,12 @@ def request(
     *,
     api_key: str,
     context: llm.CallContext,
-    episode: episode_content.PodcastEpisode,
+    about: str,
     text: str,
 ) -> list[Correction]:
     """Ask the corrections model for misheard names in `text`; entries that change nothing are dropped.
+
+    `about` is what is known of the recording (its show, title and description), which usually spells the names.
 
     Raises `llm.ModelOutputError`, `anthropic.APIError` or `json.JSONDecodeError` when there is no usable answer.
     """
@@ -102,10 +103,7 @@ def request(
         context=dataclasses.replace(context, step=llm.CORRECTIONS_STEP),
         models=llm.CORRECTIONS_MODELS,
         system=SYSTEM,
-        user_message=(
-            f"Show: {episode.show_name}\nEpisode title: {episode.title}\nEpisode description: {episode.description}"
-            f"\n\n<transcript>\n{text}\n</transcript>"
-        ),
+        user_message=f"{about}\n\n<transcript>\n{text}\n</transcript>",
         json_schema=SCHEMA,
         max_tokens=MAX_OUTPUT_TOKENS,
     )

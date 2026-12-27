@@ -59,6 +59,15 @@ def mark_fetch_failed(db: sqlalchemy.orm.Session, job: models.Job, reason: str) 
     _text.set_title_if_empty(source, title=capture.title)
 
 
+def mark_transcribe_failed(db: sqlalchemy.orm.Session, job: models.Job, reason: str) -> None:
+    """Failure hook for `transcribe`: an X post falls back to its own text, however its video's job died.
+
+    An episode, or a post that is only a video, has nothing else to read and is marked failed.
+    """
+    if not transcribe.store_post_text(db, job):
+        mark_source_failed(db, job, reason)
+
+
 HANDLERS: dict[models.JobKind, HandlerSpec] = {
     models.JobKind.FETCH_TITLE: HandlerSpec(run=fetch_title.handle),
     models.JobKind.FETCH_CONTENT: HandlerSpec(run=fetch_content.handle, on_final_failure=mark_fetch_failed),
@@ -68,7 +77,7 @@ HANDLERS: dict[models.JobKind, HandlerSpec] = {
     # A long episode is many minutes of downloads and provider calls, so it isn't swept as stale at 900 s.
     models.JobKind.TRANSCRIBE: HandlerSpec(
         run=transcribe.handle,
-        on_final_failure=mark_source_failed,
+        on_final_failure=mark_transcribe_failed,
         stale_after=datetime.timedelta(seconds=3600),
     ),
     # No failure hook: filing never blocks a source from being ready.

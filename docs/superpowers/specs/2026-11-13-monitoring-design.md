@@ -39,7 +39,7 @@ Problems are computed on request. They are never stored, and their text is never
    - **Which failures count:** jobs with status `failed` created after the most recent `done` job of the same kind,
      looking back at most 7 days.
    - **When it clears:** once one job of that kind succeeds.
-   - **Title:** a per-kind label, such as "Podcast imports failing" for transcribe and "Summaries failing" for
+   - **Title:** a per-kind label, such as "Podcast and video imports failing" for transcribe and "Summaries failing" for
      analyze. A Claude key or billing failure shows up here through its error.
    - **Detail:** the count, then the newest `last_error`. The error is cut to its first line and 140 characters.
    - **`since`:** the oldest counted failure.

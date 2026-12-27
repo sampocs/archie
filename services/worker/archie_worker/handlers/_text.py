@@ -11,6 +11,7 @@ from archie_db import changes, jobs, models, pipeline
 
 from archie_worker import content
 from archie_worker.content import episode as episode_content
+from archie_worker.content import post as post_content
 
 _MAX_TITLE_LENGTH = 500
 _MAX_IMAGE_URL_LENGTH = 2048
@@ -57,11 +58,32 @@ def enqueue_transcribe(
     set_title_if_empty(source, title=episode.title)
     _set_image_if_empty(source, image_url=episode.image_url)
     _set_published_at(source, published_at=content.noon_utc(episode.published))
+    _enqueue_transcribe_job(db, source=source, recording={episode_content.EPISODE_KEY: episode.to_payload()})
+
+
+def enqueue_transcribe_post(
+    db: sqlalchemy.orm.Session, *, source: models.Source, post: post_content.VideoPost, image_url: str | None
+) -> None:
+    """Queue a `transcribe` job for the post's video, and fill an empty title and image.
+
+    The source stays `processing`, and has no text until the job stores the post's with the transcript.
+    """
+    if not _lock_live(db, source=source):
+        return
+
+    set_title_if_empty(source, title=post.title)
+    _set_image_if_empty(source, image_url=image_url)
+    _enqueue_transcribe_job(db, source=source, recording={post_content.POST_KEY: post.to_payload()})
+
+
+def _enqueue_transcribe_job(
+    db: sqlalchemy.orm.Session, *, source: models.Source, recording: dict[str, dict[str, Any]]
+) -> None:
     jobs.enqueue(
         db,
         kind=models.JobKind.TRANSCRIBE,
         user_id=source.user_id,
-        payload={pipeline.SOURCE_ID_KEY: str(source.id), episode_content.EPISODE_KEY: episode.to_payload()},
+        payload={pipeline.SOURCE_ID_KEY: str(source.id), **recording},
         max_attempts=pipeline.MAX_ATTEMPTS[models.JobKind.TRANSCRIBE],
     )
 

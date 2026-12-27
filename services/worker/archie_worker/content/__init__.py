@@ -28,13 +28,22 @@ _NUL = "\x00"
 
 
 @dataclass(frozen=True)
+class PostVideo:
+    """A social post's own video: a small MP4 to transcribe and, when known, the playlist that lists its captions."""
+
+    media_url: str
+    playlist_url: str | None = None
+
+
+@dataclass(frozen=True)
 class ExtractedText:
-    """A source's readable text and, when one was found, its title, artwork and publication date."""
+    """A source's readable text and, when one was found, its title, artwork, publication date and video."""
 
     title: str | None
     text: str
     image_url: str | None = None
     published_at: datetime.datetime | None = None
+    video: PostVideo | None = None
 
 
 # Longest caption kept for a saved post; a long X thread's first post can run to thousands of characters.

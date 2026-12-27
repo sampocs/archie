@@ -42,3 +42,6 @@ SPOTIFY_EXCLUSIVE_EPISODE_URL: str | None = "https://open.spotify.com/episode/0i
 # A public X post with a native video, for `fetch_collection_item`'s preview test (cassette `collection_x_video.yaml`).
 # Found on 2026-11-05 from @NFL's timeline; fxtwitter returned a video thumbnail and length for it.
 X_VIDEO_POST_URL = "https://x.com/NFL/status/2118529649387225218"
+
+# A public post by NASA's administrator: a 55 s video of someone speaking, which X captioned automatically.
+X_CAPTIONED_VIDEO_POST_URL = "https://x.com/NASAAdmin/status/2130291863672271357"

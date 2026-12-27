@@ -113,5 +113,33 @@ def test_thread_text_builds_an_x_article_from_its_title_and_blocks() -> None:
     assert result.text == "\n\n".join([data["status"]["text"], article_data["title"], *blocks])
 
 
+def test_thread_text_takes_the_shared_posts_longest_video_only() -> None:
+    """A quoted post's video can be a whole other podcast, and a GIF has no sound: neither is transcribed."""
+    data = _load(QUOTE_FIXTURE)
+    data["status"]["quote"]["media"] = {"videos": [_video("quoted", kind="video", duration=5000)]}
+    data["status"]["media"] = {"videos": [_video("gif", kind="gif", duration=900)]}
+    assert x.thread_text(data=data).video is None
+
+    data["status"]["media"]["videos"] += [
+        _video("short", kind="video", duration=5),
+        _video("long", kind="video", duration=50),
+    ]
+
+    assert x.thread_text(data=data).video == content.PostVideo(media_url="https://video.twimg.com/long.mp4")
+
+
+def test_a_video_off_xs_own_host_is_ignored() -> None:
+    """The worker downloads the URL, so one pointing elsewhere is not followed."""
+    data = _load(QUOTE_FIXTURE)
+    video = _video("long", kind="video", duration=50)
+    data["status"]["media"] = {"videos": [{**video, "url": "https://video.twimg.com.example.com/long.mp4"}]}
+
+    assert x.thread_text(data=data).video is None
+
+
+def _video(name: str, *, kind: str, duration: float) -> dict[str, Any]:
+    return {"url": f"https://video.twimg.com/{name}.mp4", "type": kind, "duration": duration}
+
+
 def _load(name: str) -> dict[str, Any]:
     return json.loads((FIXTURES / name).read_text())

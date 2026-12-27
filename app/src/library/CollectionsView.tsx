@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import {
-  byLastSaved,
-  mosaicImages,
+  byName,
+  mosaicColumns,
   savedCountLabel,
   searchPosts,
+  thumbnailImages,
   type CollectionWithItems,
 } from "@/collections/collections";
 import { PostCard } from "@/collections/PostCard";
@@ -66,15 +67,17 @@ function CollectionList({ collections, loaded }: { collections: CollectionWithIt
       },
     });
 
+  if (!loaded) return null;
+
   return (
     <View style={{ gap: theme.spacing.md }}>
-      {loaded && collections.length === 0 ? (
+      {collections.length === 0 ? (
         <Text testID="collections-empty" tone="ink2">
           Save something just for fun to a collection, and find it here.
         </Text>
       ) : null}
       <GroupedList testID="collections-list">
-        {byLastSaved(collections).map((collection) => (
+        {byName(collections).map((collection) => (
           <LongPressMenu key={collection.id} items={collectionMenuItems(collection)}>
             <CollectionListRow
               collection={collection}
@@ -95,10 +98,9 @@ function CollectionList({ collections, loaded }: { collections: CollectionWithIt
   );
 }
 
-/** A small mosaic of the collection's newest pictures, its name and how many posts it holds. */
+/** The collection's thumbnail, its name and how many posts it holds. */
 function CollectionListRow({ collection, onPress }: { collection: CollectionWithItems; onPress: () => void }) {
   const theme = useTheme();
-  const images = mosaicImages(collection);
   const count = collection.items.length;
 
   return (
@@ -106,24 +108,58 @@ function CollectionListRow({ collection, onPress }: { collection: CollectionWith
       testID={`collection-row-${collection.id}`}
       accessibilityLabel={`${collection.name}, ${savedCountLabel(count)}`}
       onPress={onPress}
-      style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.sm }}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: theme.spacing.md,
+        paddingVertical: theme.spacing.sm,
+        // The long-press menu lifts the row off its card, so it carries the card's color with it.
+        backgroundColor: theme.colors.surface,
+      }}
     >
-      <View style={styles.mosaic}>
-        {[images.slice(0, 2), images.slice(2, 4)].map((row, rowIndex) => (
-          <View key={rowIndex} style={styles.mosaicRow}>
-            {row.map((uri, index) => (
-              <View key={index} style={{ flex: 1, backgroundColor: theme.colors.press }}>
-                {uri ? <Image source={{ uri }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-              </View>
-            ))}
-          </View>
-        ))}
-      </View>
+      <CollectionThumbnail collection={collection} />
       <Text variant="headline" numberOfLines={1} style={{ flex: 1 }}>
         {collection.name}
       </Text>
       <Text tone="ink3">{`${count} ›`}</Text>
     </Pressable>
+  );
+}
+
+/** The newest pictures, laid out to fill the square however many there are; with none, the collection's first letter. */
+function CollectionThumbnail({ collection }: { collection: CollectionWithItems }) {
+  const theme = useTheme();
+  // A site can take a picture down after it was saved; the next one takes its place.
+  const [failed, setFailed] = useState<string[]>([]);
+  const columns = mosaicColumns(thumbnailImages(collection, failed));
+
+  if (columns.length === 0) {
+    const [letter = ""] = collection.name.trim();
+    return (
+      <View style={[styles.mosaic, styles.letterTile, { backgroundColor: theme.colors.press }]}>
+        <Text variant="headline" tone="ink2" allowFontScaling={false}>
+          {letter.toUpperCase()}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.mosaic}>
+      {columns.map((column, columnIndex) => (
+        <View key={columnIndex} style={styles.mosaicColumn}>
+          {column.map((uri, index) => (
+            <Image
+              key={index}
+              source={{ uri }}
+              contentFit="cover"
+              onError={() => setFailed((urls) => [...urls, uri])}
+              style={{ flex: 1, backgroundColor: theme.colors.press }}
+            />
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -189,6 +225,14 @@ function collectionMenuItems(collection: CollectionWithItems): MenuItem[] {
 }
 
 const styles = StyleSheet.create({
-  mosaic: { width: MOSAIC_SIDE, height: MOSAIC_SIDE, borderRadius: 10, overflow: "hidden", gap: MOSAIC_GAP },
-  mosaicRow: { flex: 1, flexDirection: "row", gap: MOSAIC_GAP },
+  mosaic: {
+    flexDirection: "row",
+    width: MOSAIC_SIDE,
+    height: MOSAIC_SIDE,
+    borderRadius: 10,
+    overflow: "hidden",
+    gap: MOSAIC_GAP,
+  },
+  mosaicColumn: { flex: 1, gap: MOSAIC_GAP },
+  letterTile: { alignItems: "center", justifyContent: "center" },
 });

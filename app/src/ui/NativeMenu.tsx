@@ -1,6 +1,7 @@
 import { Button, ContextMenu, HStack, Host, Image, Label, Menu, RNHostView, Section, Text, type ButtonProps } from "@expo/ui/swift-ui";
 import { accessibilityLabel, contentShape, font, foregroundStyle, frame, padding, shapes } from "@expo/ui/swift-ui/modifiers";
-import type { ReactElement } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement } from "react";
+import { View } from "react-native";
 
 import { textStyles } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
@@ -91,18 +92,45 @@ type LongPressMenuProps = { items: MenuItem[]; children: ReactElement; fitConten
  * content too, for a chip that sits in a wrapping row.
  */
 export function LongPressMenu({ items, children, fitContent = false }: LongPressMenuProps) {
-  const theme = useTheme();
   if (items.length === 0) return children;
+  if (fitContent) return <MenuHost items={items}>{children}</MenuHost>;
+  return <FullWidthMenuHost items={items}>{children}</FullWidthMenuHost>;
+}
 
-  const matchContents = fitContent ? true : { vertical: true };
+// The native host asks its content how wide it wants to be, so a long line of text would push the row past the screen's
+// edge. The row's width is measured out here instead, before the first paint, and set on the content.
+function FullWidthMenuHost({ items, children }: { items: MenuItem[]; children: ReactElement }) {
+  const container = useRef<ComponentRef<typeof View>>(null);
+  const [width, setWidth] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    container.current?.measure((_x, _y, measured) => setWidth(measured));
+  }, []);
+
   return (
-    <Host matchContents={matchContents} colorScheme={theme.scheme}>
+    <View ref={container} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {width === null ? (
+        children
+      ) : (
+        <MenuHost items={items}>
+          <View style={{ width }}>{children}</View>
+        </MenuHost>
+      )}
+    </View>
+  );
+}
+
+function MenuHost({ items, children }: { items: MenuItem[]; children: ReactElement }) {
+  const theme = useTheme();
+
+  return (
+    <Host matchContents colorScheme={theme.scheme}>
       <ContextMenu>
         <ContextMenu.Items>
           <MenuEntries items={items} />
         </ContextMenu.Items>
         <ContextMenu.Trigger>
-          <RNHostView matchContents={matchContents}>{children}</RNHostView>
+          <RNHostView matchContents>{children}</RNHostView>
         </ContextMenu.Trigger>
       </ContextMenu>
     </Host>

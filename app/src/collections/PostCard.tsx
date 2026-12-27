@@ -14,8 +14,8 @@ type PostCardProps = { item: CollectionItemRow; collectionName?: string };
 /**
  * One saved post as a compact row: a small picture beside where it's from, when it was saved, its caption and note. The
  * caption is cut short so several posts fit on screen, since the original has the rest; the note is only here, so it
- * shows whole. A text-only post has no picture and gets another line of caption; a video without a thumbnail keeps a
- * neutral tile for its play mark. Its long-press menu comes from the `LongPressMenu` wrapped around it.
+ * shows whole. A text-only post has no picture; a video without a thumbnail keeps a neutral tile for its play mark.
+ * Its long-press menu comes from the `LongPressMenu` wrapped around it.
  */
 export function PostCard({ item, collectionName }: PostCardProps) {
   const theme = useTheme();
@@ -23,6 +23,8 @@ export function PostCard({ item, collectionName }: PostCardProps) {
   // Blank lines in a post would use up the few lines its caption gets.
   const caption = (item.title ?? item.url).replace(/\s+/g, " ");
   const hasMedia = Boolean(item.imageUrl) || isVideo(item);
+  // Three lines fit beside the picture; a line under the caption takes the third one's place, so rows stay the same height.
+  const hasLineBelow = Boolean(item.note) || collectionName !== undefined;
 
   return (
     <Pressable
@@ -64,7 +66,7 @@ export function PostCard({ item, collectionName }: PostCardProps) {
             {savedDate(item.createdAt)}
           </Text>
         </View>
-        <Text variant="body" numberOfLines={hasMedia ? 2 : 3}>
+        <Text variant="body" numberOfLines={hasMedia && hasLineBelow ? 2 : 3} style={styles.caption}>
           {caption}
         </Text>
         {item.note ? (
@@ -114,4 +116,6 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: "center", gap: 3 },
   metaRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   byline: { flexShrink: 1 },
+  // Three of these and the line above them come to the picture's height.
+  caption: { lineHeight: 18 },
 });

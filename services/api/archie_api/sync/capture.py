@@ -58,6 +58,7 @@ class _AddSourcePayload(pydantic.BaseModel):
 
 class _RetrySourcePayload(pydantic.BaseModel):
     id: uuid.UUID
+    capture: _CapturePayload | None = None
 
 
 def add_source(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
@@ -99,7 +100,11 @@ def add_source(db: orm.Session, *, user: models.User, payload: dict[str, object]
 
 
 def retry_source(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
-    """Restart the pipeline for the user's failed source; returns the rejection reason, or None when applied."""
+    """Restart the pipeline for the user's failed source; returns the rejection reason, or None when applied.
+
+    The phone sends a `capture` when it read a page the server could not; it replaces the source's earlier one, which
+    was missing or too short to use.
+    """
     try:
         parsed = _RetrySourcePayload.model_validate(payload)
     except pydantic.ValidationError:
@@ -110,6 +115,12 @@ def retry_source(db: orm.Session, *, user: models.User, payload: dict[str, objec
         return _NOT_FAILED
     if source.processing != models.ProcessingStatus.FAILED:
         return _NOT_FAILED
+
+    capture_reason = _validate_capture(parsed.capture)
+    if capture_reason is not None:
+        return capture_reason
+    if parsed.capture is not None:
+        _replace_capture(db, source_id=source.id, capture=parsed.capture)
 
     _restart_pipeline(db, source=source)
     return None
@@ -315,6 +326,17 @@ def _start_if_now_processable(db: orm.Session, *, existing: models.Source) -> No
 
 def _add_capture(db: orm.Session, *, source_id: uuid.UUID, capture: _CapturePayload) -> None:
     db.add(models.SourceCapture(source_id=source_id, title=capture.title, text=capture.text))
+    db.flush()
+
+
+def _replace_capture(db: orm.Session, *, source_id: uuid.UUID, capture: _CapturePayload) -> None:
+    existing = db.get(models.SourceCapture, source_id)
+    if existing is None:
+        _add_capture(db, source_id=source_id, capture=capture)
+        return
+
+    existing.title = capture.title
+    existing.text = capture.text
     db.flush()
 
 

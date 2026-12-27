@@ -203,6 +203,10 @@ maestro-claude-import: reset-local-data
 maestro-card-changes: reset-local-data
 	@maestro/run_card_changes.sh
 
+# A page that refuses the server (a dev route): the phone reads it instead. Spends nothing.
+maestro-blocked-page: reset-local-data
+	@maestro/run_blocked_page.sh
+
 # Problems banner: seeds a failed summary job through the dev route, then checks Today's banner and its sheet.
 maestro-problems: reset-local-data
 	@maestro/run_problems.sh
@@ -245,4 +249,4 @@ app-ios: $(if $(DB_SUFFIX),sim)
 		XCODE_XCCONFIG_FILE="$(APP_XCCONFIG)" \
 		npx expo run:ios --port $(METRO_PORT) $(if $(DB_SUFFIX),--device "$(SIM_NAME)")
 
-.PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-claude-import maestro-card-changes maestro-problems maestro-offline db-create env-info maestro-affected sim app-ios
+.PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-claude-import maestro-card-changes maestro-problems maestro-blocked-page maestro-offline db-create env-info maestro-affected sim app-ios

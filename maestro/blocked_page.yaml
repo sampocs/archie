@@ -1,0 +1,34 @@
+appId: com.sampocs.archie
+---
+# A page that turns the server away (403) but opens in a browser: the phone reads it and the source gets its text.
+# PAGE_URL comes from run_blocked_page.sh. The user isn't the owner, so no model runs: "Add your own API key" is the step
+# after the text is stored, and the title is the one the phone read.
+- runFlow: login.yaml
+- tapOn:
+    id: "library-add"
+# The first tap right after login is sometimes swallowed while the screen settles.
+- runFlow:
+    when:
+      notVisible:
+        id: "add-url"
+    commands:
+      - tapOn:
+          id: "library-add"
+- extendedWaitUntil:
+    visible:
+      id: "add-url"
+    timeout: 5000
+- tapOn:
+    id: "add-url"
+- inputText: ${PAGE_URL}
+- tapOn:
+    id: "intent-queue"
+- tapOn:
+    id: "add-save"
+- extendedWaitUntil:
+    visible: ".*A page only browsers can open.*"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: ".*Add your own API key.*"
+    timeout: 15000
+- assertNotVisible: ".*Couldn't read this page.*"

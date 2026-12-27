@@ -1,0 +1,39 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - httpbin.org
+      user-agent:
+      - python-httpx/0.28.1
+    method: GET
+    uri: https://httpbin.org/status/406
+  response:
+    body:
+      string: '{"message": "Client did not request a supported media type.", "accept":
+        ["image/webp", "image/svg+xml", "image/jpeg", "image/png", "image/*"]}'
+    headers:
+      access-control-allow-credentials:
+      - 'true'
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - Retry-After, RateLimit, RateLimit-Policy, WWW-Authenticate
+      content-length:
+      - '142'
+      content-type:
+      - application/json
+      date:
+      - Sun, 27 Dec 2026 23:07:12 GMT
+      x-content-type-options:
+      - nosniff
+    status:
+      code: 406
+      message: Not Acceptable
+version: 1

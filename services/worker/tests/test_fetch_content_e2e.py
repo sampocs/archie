@@ -353,7 +353,7 @@ def test_a_server_error_from_the_page_is_retried(engine: sqlalchemy.Engine, repl
     assert _source(engine, source_id).processing == models.ProcessingStatus.PROCESSING
 
 
-@pytest.mark.parametrize("status", [401, 403, 404, 410, 451])
+@pytest.mark.parametrize("status", [401, 403, 404, 406, 410, 451])
 def test_a_blocked_or_missing_page_fails_for_good_without_a_retry(
     engine: sqlalchemy.Engine, replay: Replay, status: int
 ) -> None:

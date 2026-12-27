@@ -13,6 +13,7 @@ import { SignOutContext } from "@/context/SignOutContext";
 import { db, seedSyncState, useDbMigrations } from "@/db/client";
 import * as schema from "@/db/schema";
 import { RefreshToastRoot } from "@/notes/RefreshToastRoot";
+import { PageReaderRoot } from "@/reader/PageReaderRoot";
 import { ReminderRoot } from "@/review/ReminderRoot";
 import { SharedWaitingCardsRoot } from "@/share/SharedWaitingCardsRoot";
 import { SyncRoot } from "@/sync/SyncRoot";
@@ -45,6 +46,7 @@ export default function RootLayout() {
       {session.status === "signedIn" && <ReminderRoot />}
       {session.status === "signedIn" && <CollectionsMirror />}
       {session.status === "signedIn" && <SharedWaitingCardsRoot />}
+      {session.status === "signedIn" && <PageReaderRoot />}
       <AppStack />
       {session.status === "signedIn" && <RefreshToastRoot />}
     </GestureHandlerRootView>

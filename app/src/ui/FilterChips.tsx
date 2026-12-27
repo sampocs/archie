@@ -13,12 +13,15 @@ type FilterChipsProps<Key extends string> = {
   testIDPrefix: string;
 };
 
-/** One row of filter chips with counts; it scrolls sideways when they don't fit. */
+/**
+ * One row of filter chips with counts. It is sized so Library's four fit across a 393pt phone with three-digit counts;
+ * it scrolls sideways when they don't, as with large text.
+ */
 export function FilterChips<Key extends string>({ options, selected, onChange, testIDPrefix }: FilterChipsProps<Key>) {
   const theme = useTheme();
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: theme.spacing.sm }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
       {options.map(({ key, label, count }) => {
         const isSelected = key === selected;
         const tone = isSelected ? "onChrome" : "ink2";
@@ -32,17 +35,23 @@ export function FilterChips<Key extends string>({ options, selected, onChange, t
             }}
             style={{
               flexDirection: "row",
-              gap: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.md,
+              alignItems: "baseline",
+              gap: 3,
+              paddingHorizontal: theme.spacing.sm,
               paddingVertical: 7,
               borderRadius: 999,
               backgroundColor: isSelected ? theme.colors.chrome : theme.colors.surface,
             }}
           >
-            <Text variant="secondary" tone={tone}>
+            <Text variant="secondary" tone={tone} style={{ fontSize: 13 }}>
               {label}
             </Text>
-            <Text testID={`${testIDPrefix}-count-${key}`} variant="secondary" tone={tone} style={{ opacity: 0.55 }}>
+            <Text
+              testID={`${testIDPrefix}-count-${key}`}
+              variant="secondary"
+              tone={tone}
+              style={{ fontSize: 11, opacity: 0.55 }}
+            >
               {count}
             </Text>
           </Pressable>

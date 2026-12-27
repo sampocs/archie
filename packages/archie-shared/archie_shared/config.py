@@ -24,6 +24,7 @@ OPENAI_API_KEY_ENV = "OPENAI_API_KEY"
 SUPADATA_API_KEY_ENV = "SUPADATA_API_KEY"
 INGEST_SECRET_ENV = "INGEST_SECRET"
 INGEST_EMAIL_DOMAIN_ENV = "INGEST_EMAIL_DOMAIN"
+QUERY_SECRET_ENV = "QUERY_SECRET"
 
 # Newsletters arrive in an early-morning burst plus a few stragglers by mid-afternoon, so the brief is rewritten at
 # set local times rather than after every arrival; each rewrite re-reads the whole inbox, so fewer runs cost less.
@@ -62,6 +63,7 @@ class Settings(BaseSettings):
     supadata_api_key: str | None = None
     ingest_secret: str | None = None
     ingest_email_domain: str | None = None
+    query_secret: str | None = None
 
     def require_database_url(self) -> str:
         """Return the Postgres URL, raising a clear error if it is missing."""

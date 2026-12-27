@@ -9,6 +9,7 @@ import time
 
 import httpx
 import pytest
+from archie_db import read_role
 from archie_shared import config
 from archie_testing import harness
 
@@ -18,6 +19,7 @@ STARTUP_TIMEOUT_SECONDS = 30.0
 EXIT_TIMEOUT_SECONDS = 15.0
 SIGNAL_BURST = [signal.SIGTERM, signal.SIGINT] * 500
 POLL_INTERVAL_SECONDS = 0.1
+QUERY_SECRET = "test-query-secret"
 
 
 def test_a_burst_of_stop_signals_exits_cleanly_and_leaves_no_children(migrated_database_url: str) -> None:
@@ -28,6 +30,7 @@ def test_a_burst_of_stop_signals_exits_cleanly_and_leaves_no_children(migrated_d
         **os.environ,
         config.DATABASE_URL_ENV: migrated_database_url,
         config.ARCHIE_ENV_ENV: "test",
+        config.QUERY_SECRET_ENV: QUERY_SECRET,
         "PORT": str(port),
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
     }
@@ -35,6 +38,8 @@ def test_a_burst_of_stop_signals_exits_cleanly_and_leaves_no_children(migrated_d
 
     try:
         _wait_for_health(port=port, launcher=launcher)
+        read_role.connect(migrated_database_url, query_secret=QUERY_SECRET).close()  # the launcher set it up
+
         child_pids = _child_pids(launcher.pid)
         assert len(child_pids) == 2, f"expected the API and the worker as children, found {child_pids}"
 

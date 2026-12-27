@@ -182,9 +182,7 @@ function EverythingBody(
 
   return (
     <>
-      {menuOnFirstSection ? null : (
-        <View style={{ alignItems: "flex-end" }}>{menu}</View>
-      )}
+      {menuOnFirstSection ? null : <View style={{ alignItems: "flex-end" }}>{menu}</View>}
       {entries.length === 0 ? props.empty : null}
       {dated.map((section, index) => (
         <GroupedList

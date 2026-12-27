@@ -107,6 +107,7 @@ function AppStack() {
           <Stack.Screen name="card/[id]" />
           <Stack.Screen name="brief" />
           <Stack.Screen name="brief/story/[index]" />
+          <Stack.Screen name="settings/topics" />
           <Stack.Screen name="settings/removed-topics" />
           <Stack.Screen name="settings/newsletters" />
           <Stack.Screen name="settings/review" />

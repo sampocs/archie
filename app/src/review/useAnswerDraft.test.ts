@@ -10,18 +10,20 @@ import { TRANSCRIBE_FAILED_MESSAGE } from "./useRecorder";
 jest.mock("@/api/client", () => ({ apiUpload: jest.fn() }));
 jest.mock("expo-file-system", () => ({ File: class {} }));
 const mockRecord = jest.fn();
+const mockStop = jest.fn(async () => {});
+const mockAudioMode = jest.fn(async (_mode: { allowsRecording: boolean }) => {});
 const mockPermission = jest.fn(async () => ({ granted: true }));
 jest.mock("expo-audio", () => {
   const recorder = {
     uri: "file:///answer.m4a",
     prepareToRecordAsync: async () => {},
     record: () => mockRecord(),
-    stop: async () => {},
+    stop: () => mockStop(),
   };
   return {
     AudioModule: { requestRecordingPermissionsAsync: () => mockPermission() },
     RecordingPresets: {},
-    setAudioModeAsync: async () => {},
+    setAudioModeAsync: (mode: { allowsRecording: boolean }) => mockAudioMode(mode),
     useAudioRecorder: () => recorder,
   };
 });
@@ -157,6 +159,54 @@ describe("sending an answer", () => {
 
     expect(latest.draft.answer).toBe("it spirals");
     expect(submitted).toEqual([]);
+    await close();
+  });
+});
+
+describe("cancelling a dictation", () => {
+  it("while recording, uploads nothing and keeps what was typed", async () => {
+    upload.mockClear();
+    const { latest, submitted, errors, press, close } = await openDraft();
+    await press((draft) => draft.changeAnswer("inflation"));
+    await press((draft) => draft.toggleMic());
+    await press((draft) => draft.cancelMic());
+
+    expect(latest.draft).toMatchObject({ answer: "inflation", micStatus: "idle" });
+    expect(upload).not.toHaveBeenCalled();
+    expect(submitted).toEqual([]);
+    expect(errors).toEqual([]);
+    await close();
+  });
+
+  it("while a send waits for the transcript, calls off the send and drops the words", async () => {
+    const land = pendingTranscript();
+    const { latest, submitted, press, close } = await openDraft();
+    await press((draft) => draft.changeAnswer("inflation"));
+    await press((draft) => draft.toggleMic());
+    await press((draft) => draft.send());
+    await press((draft) => draft.cancelMic());
+    expect(latest.draft).toMatchObject({ sending: false, micStatus: "idle" });
+
+    await land("it spirals");
+    expect(latest.draft.answer).toBe("inflation");
+    expect(submitted).toEqual([]);
+    await close();
+  });
+
+  it("then dictating again at once waits for the first recording to let go of the microphone", async () => {
+    let stopped: () => void = () => {};
+    mockStop.mockReturnValueOnce(new Promise<void>((resolve) => (stopped = resolve)));
+    const { latest, press, close } = await openDraft();
+    await press((draft) => draft.toggleMic());
+    mockRecord.mockClear();
+    await press((draft) => draft.cancelMic());
+    await press((draft) => draft.toggleMic());
+    expect(mockRecord).not.toHaveBeenCalled();
+
+    await act(async () => stopped());
+    expect(mockRecord).toHaveBeenCalledTimes(1);
+    expect(mockAudioMode.mock.lastCall?.[0].allowsRecording).toBe(true);
+    expect(latest.draft.micStatus).toBe("recording");
     await close();
   });
 });

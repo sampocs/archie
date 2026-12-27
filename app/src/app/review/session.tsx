@@ -379,7 +379,7 @@ function CardStep({
   const theme = useTheme();
   const router = useRouter();
   const { phase, submit, selfGrade, knewIt } = useGrader({ card, wasDue, sessionKey, onGraded });
-  const { answer, changeAnswer, send, sending, micStatus, toggleMic } = useAnswerDraft({
+  const { answer, changeAnswer, send, sending, micStatus, toggleMic, cancelMic } = useAnswerDraft({
     cardId: card.id,
     sessionKey,
     onSubmit: (text) => void submit(text),
@@ -399,6 +399,7 @@ function CardStep({
           showMic={micVisible(online, micStatus)}
           micStatus={micStatus}
           onMic={toggleMic}
+          onCancelMic={cancelMic}
         />
       ) : null}
       {phase.kind === "grading" ? <GradingCard answer={phase.answer} acceptedAnswer={card.answer} acceptedDetail={card.detail} /> : null}

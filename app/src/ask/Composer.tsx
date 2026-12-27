@@ -14,7 +14,7 @@ import { Card } from "@/theme/components/Card";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
 import { useTheme } from "@/theme/useTheme";
-import { MicButton, SendButton } from "@/ui/InputTools";
+import { CancelDictationButton, MicButton, SendButton } from "@/ui/InputTools";
 
 type ComposerProps = {
   placeholder: string;
@@ -91,6 +91,7 @@ export function Composer({
   }
 
   const recording = recorder.status === "recording";
+  const dictating = recorder.status !== "idle";
   const micNotice = micError ? (
     <Text testID="ask-mic-error" variant="secondary" tone="ink2">
       {micError}
@@ -129,6 +130,13 @@ export function Composer({
                 gap: theme.spacing.md,
               }}
             >
+              {/* At the far left, clear of the mic: the mic moves over when ↑ appears, and must not land under a tap
+                  meant for ✕. */}
+              {dictating ? (
+                <View style={{ marginRight: "auto" }}>
+                  <CancelDictationButton testID="ask-mic-cancel" onPress={recorder.cancel} hitSlop={toolSlop} />
+                </View>
+              ) : null}
               <MicButton
                 testID="ask-mic"
                 accessibilityLabel={recording ? "Stop dictating" : "Dictate"}
@@ -176,6 +184,9 @@ export function Composer({
           multiline
           style={{ flex: 1, maxHeight: 140 }}
         />
+        {dictating ? (
+          <CancelDictationButton testID="ask-mic-cancel" onPress={recorder.cancel} hitSlop={barToolSlop} />
+        ) : null}
         <MicButton
           testID="ask-mic"
           accessibilityLabel={recording ? "Stop dictating" : "Dictate"}

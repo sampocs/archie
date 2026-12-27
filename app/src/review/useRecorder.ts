@@ -36,6 +36,9 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   const starting = useRef(false);
   // Bumped by `cancel`, so a recording it threw away can't still start or deliver a transcript.
   const take = useRef(0);
+  const uploading = useRef<AbortController | null>(null);
+  // The last recording being let go. A new one waits for it, or the old one's cleanup would switch recording off under it.
+  const releasing = useRef<Promise<void>>(Promise.resolve());
 
   function moveTo(next: RecorderStatus): void {
     statusRef.current = next;
@@ -58,6 +61,13 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     return setAudioModeAsync({ allowsRecording: false }).catch(() => {});
   }
 
+  // Settles once the microphone is free. Rejects if the recorder wouldn't stop.
+  function release(): Promise<void> {
+    const released = recorder.stop().finally(leaveRecordingMode);
+    releasing.current = released.catch(() => {});
+    return released;
+  }
+
   async function start(): Promise<void> {
     // Read before the first wait, so a cancel at any point while starting up is seen.
     const startedTake = take.current;
@@ -67,6 +77,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
       return;
     }
 
+    await releasing.current;
     if (take.current !== startedTake) return;
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await recorder.prepareToRecordAsync();
@@ -86,8 +97,8 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
     moveTo("transcribing");
     const stoppedTake = take.current;
 
-    await recorder.stop();
-    await setAudioModeAsync({ allowsRecording: false });
+    await release();
+    if (take.current !== stoppedTake) return;
     const text = await transcribe(recorder.uri, uploadDurationMs(Date.now() - startedAt.current));
 
     if (!mounted.current || take.current !== stoppedTake) return;
@@ -106,6 +117,7 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
 
     // An answer sent mid-dictation waits on this, so a stalled upload must end.
     const controller = new AbortController();
+    uploading.current = controller;
     const timer = setTimeout(() => controller.abort(), TRANSCRIBE_TIMEOUT_MS);
     // Any failure (offline, a timeout, 413, 503, the provider) reads the same to the user: type it instead.
     const body = await apiUpload("/review/transcribe", { form, sessionKey, signal: controller.signal }).catch(
@@ -118,7 +130,9 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
 
   // The auto-stop timer and the tap share this boundary: a recorder that fails to stop must not strand "transcribing".
   function runStop(): Promise<void> {
+    const stoppedTake = take.current;
     return stop().catch(() => {
+      if (take.current !== stoppedTake) return;
       moveTo("idle");
       if (mounted.current) callbacks.current.onError(TRANSCRIBE_FAILED_MESSAGE);
     });
@@ -159,9 +173,9 @@ export function useRecorder({ cardId, sessionKey, onText, onError }: RecorderArg
   /** Stop and throw away whatever is under way: a recording, or a transcript still on its way. */
   function cancel(): void {
     take.current += 1;
+    uploading.current?.abort();
     clearTimeout(stopTimer.current);
-    if (statusRef.current === "recording") void recorder.stop().catch(() => {});
-    if (statusRef.current !== "idle") void leaveRecordingMode();
+    if (statusRef.current === "recording") void release().catch(() => {});
     moveTo("idle");
   }
 

@@ -57,5 +57,11 @@ export function useAnswerDraft({ cardId, sessionKey, onSubmit, onError }: Answer
     else onSubmit(answerRef.current);
   }
 
-  return { answer, changeAnswer, send, sending, micStatus: recorder.status, toggleMic: recorder.toggle };
+  // Calls off a send that was waiting for the words, too: what was typed stays in the box.
+  function cancelMic(): void {
+    recorder.cancel();
+    moveToSending(false);
+  }
+
+  return { answer, changeAnswer, send, sending, micStatus: recorder.status, toggleMic: recorder.toggle, cancelMic };
 }

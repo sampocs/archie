@@ -6,7 +6,7 @@ import { useAllowFontScaling } from "@/theme/fontScaling";
 import { Text } from "@/theme/components/Text";
 import { textStyles } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
-import { INPUT_TOOL_SIZE, MicButton, SendButton } from "@/ui/InputTools";
+import { CancelDictationButton, INPUT_TOOL_SIZE, MicButton, SendButton } from "@/ui/InputTools";
 
 // The grade endpoint takes up to 4000 characters.
 const MAX_ANSWER_LENGTH = 4000;
@@ -25,13 +25,14 @@ type AnswerBoxProps = {
   showMic: boolean;
   micStatus: RecorderStatus;
   onMic: () => void;
+  onCancelMic: () => void;
 };
 
 /**
  * The white answer card: type or dictate, then ↑. With nothing typed or being said the mic is the dark button and
  * "Show answer" sits quietly bottom-left; an answer swaps both for ↑.
  */
-export function AnswerBox({ value, onChangeText, onSubmit, sending, showMic, micStatus, onMic }: AnswerBoxProps) {
+export function AnswerBox({ value, onChangeText, onSubmit, sending, showMic, micStatus, onMic, onCancelMic }: AnswerBoxProps) {
   const theme = useTheme();
   const allowFontScaling = useAllowFontScaling();
   // Words being dictated count as an answer, so ↑ sends them rather than offering "Show answer".
@@ -70,29 +71,34 @@ export function AnswerBox({ value, onChangeText, onSubmit, sending, showMic, mic
             </Text>
           </Pressable>
         ) : null}
-        {/* A dictation started from an empty box keeps the mic at the right edge, with ↑ to its left: ↑ in the mic's
-            place would turn the tap meant to stop recording into a send. */}
-        <View style={[styles.tools, { flexDirection: untyped ? "row-reverse" : "row", gap: theme.spacing.md }]}>
-          {showMic ? (
-            <MicButton
-              testID="review-mic"
-              accessibilityLabel={micStatus === "recording" ? "Stop recording" : "Record your answer"}
-              status={micStatus}
-              onPress={onMic}
-              primary={empty}
-              dimmed={sending}
-              hitSlop={untyped ? lastToolSlop : toolSlop}
-            />
-          ) : null}
-          {empty ? null : (
-            <SendButton
-              testID="review-submit"
-              accessibilityLabel="Submit answer"
-              onPress={onSubmit}
-              busy={sending}
-              hitSlop={untyped ? toolSlop : lastToolSlop}
-            />
+        <View style={[styles.tools, { gap: theme.spacing.md }]}>
+          {micStatus === "idle" ? null : (
+            <CancelDictationButton testID="review-mic-cancel" onPress={onCancelMic} hitSlop={toolSlop} />
           )}
+          {/* A dictation started from an empty box keeps the mic at the right edge, with ↑ to its left: ↑ in the mic's
+              place would turn the tap meant to stop recording into a send. */}
+          <View style={[styles.pair, { flexDirection: untyped ? "row-reverse" : "row", gap: theme.spacing.md }]}>
+            {showMic ? (
+              <MicButton
+                testID="review-mic"
+                accessibilityLabel={micStatus === "recording" ? "Stop recording" : "Record your answer"}
+                status={micStatus}
+                onPress={onMic}
+                primary={empty}
+                dimmed={sending}
+                hitSlop={untyped ? lastToolSlop : toolSlop}
+              />
+            ) : null}
+            {empty ? null : (
+              <SendButton
+                testID="review-submit"
+                accessibilityLabel="Submit answer"
+                onPress={onSubmit}
+                busy={sending}
+                hitSlop={untyped ? toolSlop : lastToolSlop}
+              />
+            )}
+          </View>
         </View>
       </View>
     </Card>
@@ -113,6 +119,7 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   toolbar: { flexDirection: "row", alignItems: "center" },
-  tools: { alignItems: "center", marginLeft: "auto" },
+  tools: { flexDirection: "row", alignItems: "center", marginLeft: "auto" },
+  pair: { alignItems: "center" },
   showAnswer: { height: INPUT_TOOL_SIZE, justifyContent: "center" },
 });

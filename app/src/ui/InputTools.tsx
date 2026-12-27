@@ -8,6 +8,7 @@ import { useTheme } from "@/theme/useTheme";
 export const INPUT_TOOL_SIZE = 48;
 const MIC_ICON_SIZE = 26;
 const SEND_ICON_SIZE = 24;
+const CANCEL_ICON_SIZE = 24;
 
 type MicButtonProps = {
   testID: string;
@@ -46,6 +47,31 @@ export function MicButton({ testID, accessibilityLabel, status, onPress, primary
           color={recording ? "#FFFFFF" : dark ? theme.colors.onChrome : theme.colors.ink}
         />
       )}
+    </RoundButton>
+  );
+}
+
+type CancelDictationButtonProps = {
+  testID: string;
+  onPress: () => void;
+  hitSlop?: PressableProps["hitSlop"];
+};
+
+/** The quiet round ✕ shown while dictating: throws the recording away and leaves the box as it was. */
+export function CancelDictationButton({ testID, onPress, hitSlop }: CancelDictationButtonProps) {
+  const theme = useTheme();
+
+  return (
+    <RoundButton
+      testID={testID}
+      accessibilityLabel="Cancel dictation"
+      onPress={onPress}
+      disabled={false}
+      hitSlop={hitSlop}
+      color={theme.colors.press}
+      dimmed={false}
+    >
+      <Ionicons name="close" size={CANCEL_ICON_SIZE} color={theme.colors.ink} />
     </RoundButton>
   );
 }

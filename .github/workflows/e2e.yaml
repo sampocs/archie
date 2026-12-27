@@ -238,7 +238,7 @@ jobs:
       if: failure() && steps.plan.outputs.run == 'true'
       run: |
         echo "::group::Screen (accessibility text)"
-        maestro --device "$MAESTRO_DEVICE" hierarchy 2>/dev/null | grep -oE '"(accessibilityText|text|resource-id)" *: *"[^"]+"' | sort -u || true
+        maestro --device "$MAESTRO_DEVICE" hierarchy 2>/dev/null | grep -oE '"(accessibilityText|text|resource-id|bounds)" *: *"[^"]+"' || true
         echo "::endgroup::"
         echo "::group::Backend log"
         tail -150 "$RUNNER_TEMP/backend.log" || true

@@ -1,4 +1,4 @@
-import { domainChips } from "./domainStats";
+import { domainCards } from "./domainStats";
 import type { LibraryData, LibrarySource, TopicPrimerRow, TopicRow } from "./join";
 import { topicPrimerRow } from "./testRows";
 
@@ -25,15 +25,16 @@ const data = (sources: LibrarySource[], topics: TopicRow[], topicPrimers: TopicP
   topicPrimers,
 });
 
-describe("domainChips", () => {
-  it("shows a user topic with no items as an own chip, only in its domain", () => {
-    const library = data([], [topic({ id: "u", domain: "AI", name: "Agents", origin: "user" })]);
-    expect(domainChips(library, "AI")).toEqual([expect.objectContaining({ count: 0, own: true })]);
-    expect(domainChips(library, "Macro")).toEqual([]);
+describe("domainCards", () => {
+  it("shows a domain with only a user topic, as an own chip with no items", () => {
+    const cards = domainCards(data([], [topic({ id: "u", domain: "AI", name: "Agents", origin: "user" })]));
+    expect(cards).toHaveLength(1);
+    expect(cards[0].count).toBe(0);
+    expect(cards[0].chips).toEqual([expect.objectContaining({ count: 0, own: true })]);
   });
 
   it("leaves out removed and merged topics, and starter topics without items", () => {
-    const chips = domainChips(
+    const cards = domainCards(
       data(
         [source({ topicId: "a" }), source({ topicId: "b" })],
         [
@@ -42,28 +43,36 @@ describe("domainChips", () => {
           topic({ id: "d", name: "Empty starter" }),
         ],
       ),
-      "Macro",
     );
-    expect(chips).toEqual([]);
+    expect(cards[0].chips).toEqual([]);
   });
 
   it("lists topics with items by count, then the user's own empty ones", () => {
-    const chips = domainChips(
+    const [card] = domainCards(
       data(
         [source({ topicId: "a" }), source({ topicId: "b" }), source({ topicId: "b" })],
         [topic({ id: "a", name: "A" }), topic({ id: "b", name: "B" }), topic({ id: "c", name: "C", origin: "user" })],
       ),
-      "Macro",
     );
-    expect(chips.map((chip) => [chip.topic.name, chip.count, chip.own])).toEqual([
+    expect(card.chips.map((chip) => [chip.topic.name, chip.count, chip.own])).toEqual([
       ["B", 2, false],
       ["A", 1, false],
       ["C", 0, true],
     ]);
   });
 
+  it("orders cards by count, then domain order", () => {
+    const cards = domainCards(
+      data(
+        [source({ domain: "AI" }), source({ domain: "Finance" }), source({ domain: "Macro" }), source({ domain: "Macro" })],
+        [],
+      ),
+    );
+    expect(cards.map((card) => card.domain)).toEqual(["Macro", "Finance", "AI"]);
+  });
+
   it("marks a topic whose current primer is unopened, and only that one", () => {
-    const chips = domainChips(
+    const [card] = domainCards(
       data(
         ["unread", "opened", "old", "none"].map((topicId) => source({ topicId })),
         [
@@ -80,9 +89,8 @@ describe("domainChips", () => {
           topicPrimerRow({ id: "p4", topicId: "own" }),
         ],
       ),
-      "Macro",
     );
-    expect(Object.fromEntries(chips.map((chip) => [chip.topic.name, chip.unreadPrimer]))).toEqual({
+    expect(Object.fromEntries(card.chips.map((chip) => [chip.topic.name, chip.unreadPrimer]))).toEqual({
       Unread: true,
       Opened: false,
       Old: false,

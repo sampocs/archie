@@ -1,6 +1,3 @@
-import { useState } from "react";
-
-import { AddTopicSheet } from "@/topics/AddTopicSheet";
 import { slugify } from "@/topics/topicName";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
@@ -30,10 +27,9 @@ type NarrowMenuProps = {
   onChange: (narrowing: Narrowing | null) => void;
 };
 
-/** Everything's dropdown: narrow the list to one status or one domain, or add a topic. */
+/** Everything's dropdown: narrow the list to one status or one domain. */
 export function NarrowMenu({ data, now, narrowing, onChange }: NarrowMenuProps) {
   const theme = useTheme();
-  const [addingTopic, setAddingTopic] = useState(false);
   const counts = filterCounts(data, now);
   const label = narrowing === null ? "All" : narrowingLabel(narrowing);
   const color = narrowing === null || isLibraryStatus(narrowing) ? theme.colors.ink2 : theme.domains[narrowing];
@@ -61,32 +57,16 @@ export function NarrowMenu({ data, now, narrowing, onChange }: NarrowMenuProps) 
       "Domain",
       domainCounts(data, now).map(({ domain, count }) => choice(domain, `${domain} · ${count}`)),
     ),
-    {
-      testID: "add-topic",
-      label: "Add a topic…",
-      icon: "plus",
-      startsGroup: true,
-      onPress: () => setAddingTopic(true),
-    },
   ];
 
   return (
-    <>
-      <DropdownMenu
-        testID="library-narrow"
-        label={label}
-        color={color}
-        items={items}
-        accessibilityLabel={`Showing ${label}. Narrow the list`}
-      />
-      {/* A new topic shows among its domain's topics, so the list moves there. */}
-      <AddTopicSheet
-        topics={data.topics}
-        visible={addingTopic}
-        onClose={() => setAddingTopic(false)}
-        onAdded={onChange}
-      />
-    </>
+    <DropdownMenu
+      testID="library-narrow"
+      label={label}
+      color={color}
+      items={items}
+      accessibilityLabel={`Showing ${label}. Narrow the list`}
+    />
   );
 }
 

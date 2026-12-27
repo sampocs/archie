@@ -13,7 +13,7 @@ import { useTheme } from "@/theme/useTheme";
 import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
 
-/** The Settings tab: the newsletter address, review settings, removed topics and sign-out. */
+/** The Settings tab: the newsletter address, review settings, topics, removed topics and sign-out. */
 export default function SettingsScreen() {
   const router = useRouter();
   const signOut = useSignOut();
@@ -44,6 +44,12 @@ export default function SettingsScreen() {
         />
       </GroupedList>
       <GroupedList title="TOPICS">
+        <SettingsRow
+          testID="topics-link"
+          label="Topics"
+          trailing="›"
+          onPress={() => router.push("/settings/topics")}
+        />
         <SettingsRow
           testID="removed-topics-link"
           label="Removed topics"

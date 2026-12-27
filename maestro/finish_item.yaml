@@ -109,7 +109,10 @@ appId: com.sampocs.archie
 - tapOn:
     id: "tab-library"
 - tapOn:
-    id: "filter-done"
+    id: "filter-all"
+- tapOn:
+    id: "library-narrow"
+- tapOn: "Done · .*"
 - tapOn: ".*example\\.net.*"
 - tapOn:
     id: "item-more"

@@ -51,7 +51,7 @@ export default function TopicScreen() {
     if (mergedIntoId) router.replace({ pathname: "/topic/[id]", params: { id: mergedIntoId } });
   }, [mergedIntoId, router]);
 
-  // Opening the primer marks it opened (once), which clears its unread dot in Domains.
+  // Opening the primer marks it opened (once), which clears its unread dot in Settings → Topics.
   const unopenedPrimerId = primerOpen && primer && !primer.openedAt ? primer.id : null;
   useEffect(() => {
     if (!unopenedPrimerId) return;

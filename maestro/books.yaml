@@ -1,7 +1,7 @@
 appId: com.sampocs.archie
 ---
 # A book, end to end: type a title in the Library ＋, Find book (the live Open Library lookup), keep Reading, Add book;
-# the book is under Library ▸ Reading, its page waits for the spoiler-free primer, and the primer is in Up next.
+# the book is under Library ▸ Everything ▸ Reading, its page waits for the spoiler-free primer, and the primer is in Up next.
 # Needs the owner's keys: the worker writes the book primer with Anthropic and web search (a few cents). Run it only
 # against `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
 - runFlow: login.yaml
@@ -50,13 +50,16 @@ appId: com.sampocs.archie
 - assertVisible: "You'll get a spoiler-free primer now. Tap Finished it on the book when you're done."
 - tapOn:
     id: "add-book"
-# Adding lands on Library; the book lives under the Reading filter.
+# Adding lands on Library; the book lives under Everything, narrowed to Reading.
 - extendedWaitUntil:
     visible:
-      id: "filter-reading"
+      id: "filter-all"
     timeout: 5000
 - tapOn:
-    id: "filter-reading"
+    id: "filter-all"
+- tapOn:
+    id: "library-narrow"
+- tapOn: "Reading · .*"
 - extendedWaitUntil:
     visible: ".*Spy and the Traitor.*Book.*"
     timeout: 10000

@@ -17,8 +17,6 @@ import { StatusTagView } from "@/ui/StatusTagView";
 import { useNow } from "@/ui/useNow";
 
 import { ConfirmCards, SenderCards } from "./ConfirmCard";
-import { domainChips } from "./domainStats";
-import { DomainTopics } from "./DomainTopics";
 import { starredSources } from "./favorites";
 import { FavoritesList } from "./FavoritesList";
 import type { LibraryData, LibrarySource, TopicPrimerRow, TopicRow } from "./join";
@@ -168,13 +166,11 @@ function QueueBody({ data, limit, empty, now, rowActions }: BodyProps) {
 function EverythingBody(
   props: BodyProps & { narrowing: Narrowing | null; onNarrowingChange: (narrowing: Narrowing | null) => void },
 ) {
-  const theme = useTheme();
   const { data, narrowing, limit, now, rowActions } = props;
   const entries = narrowedEntries(data, narrowing);
   const all = byWeek(entries, now);
   const sections = firstEntries(all, limit);
   const filter = isLibraryStatus(narrowing) ? narrowing : "all";
-  const topics = narrowing === null || isLibraryStatus(narrowing) ? [] : domainChips(data, narrowing);
   const menu = <NarrowMenu data={data} now={now} narrowing={narrowing} onChange={props.onNarrowingChange} />;
 
   const dated = [
@@ -182,20 +178,12 @@ function EverythingBody(
     { title: "Earlier", entries: sections.earlier },
   ].filter((section) => section.entries.length > 0);
   // The menu sits at the right of whatever heading comes first, so it stays put as the list under it changes.
-  const menuOnFirstSection = topics.length === 0 && dated.length > 0;
+  const menuOnFirstSection = dated.length > 0;
 
   return (
     <>
       {menuOnFirstSection ? null : (
-        <View style={{ gap: theme.spacing.sm }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <Text variant="monoLabel" tone="ink3">
-              {topics.length > 0 ? "Topics" : ""}
-            </Text>
-            {menu}
-          </View>
-          {topics.length > 0 ? <DomainTopics chips={topics} topics={data.topics} /> : null}
-        </View>
+        <View style={{ alignItems: "flex-end" }}>{menu}</View>
       )}
       {entries.length === 0 ? props.empty : null}
       {dated.map((section, index) => (

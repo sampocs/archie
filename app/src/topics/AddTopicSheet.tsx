@@ -17,15 +17,10 @@ import { slugify, topicNameError } from "./topicName";
 // "Other" is the catch-all, so it goes last.
 const CHOICES: DomainName[] = [...DOMAINS.filter((domain) => domain !== "Other"), "Other"];
 
-type AddTopicSheetProps = {
-  topics: TopicRow[];
-  visible: boolean;
-  onClose: () => void;
-  onAdded: (domain: DomainName) => void;
-};
+type AddTopicSheetProps = { topics: TopicRow[]; visible: boolean; onClose: () => void };
 
 /** Add a topic the user wants to understand: pick its domain, name it. */
-export function AddTopicSheet({ topics, visible, onClose, onAdded }: AddTopicSheetProps) {
+export function AddTopicSheet({ topics, visible, onClose }: AddTopicSheetProps) {
   const theme = useTheme();
   const [domain, setDomain] = useState<DomainName>(CHOICES[0]);
   const [name, setName] = useState("");
@@ -41,7 +36,6 @@ export function AddTopicSheet({ topics, visible, onClose, onAdded }: AddTopicShe
   function save(): void {
     addTopic(db, { domain, name });
     haptic("success");
-    onAdded(domain);
     onClose();
   }
 

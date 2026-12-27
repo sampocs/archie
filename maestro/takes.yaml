@@ -42,7 +42,7 @@ appId: com.sampocs.archie
       id: "take-editor"
     timeout: 5000
 - tapOn:
-    id: "library-mode-takes"
+    id: "filter-takes"
 - tapOn: ".*Maestro takes flow.*"
 - assertVisible:
     id: "take-page"

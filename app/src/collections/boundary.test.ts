@@ -9,7 +9,7 @@ import { matchesQuery, searchText } from "@/library/search";
 jest.mock("expo-crypto", () => ({ randomUUID: () => require("crypto").randomUUID() }));
 
 // Collection posts live in their own table, so the Library's queries (the same ones `useLibraryData` runs) and its
-// search can't see them: All, Domains, Today and search read only `sources`.
+// search can't see them: Everything, Topics, Today and search read only `sources`.
 it("a saved post never reaches the library's sources or its search", async () => {
   const db = makeTestDb();
   await addSource(db, { url: "https://example.com/reading", intent: "queue" });

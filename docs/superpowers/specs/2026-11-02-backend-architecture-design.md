@@ -110,7 +110,7 @@ Every user-owned table has a `user_id`. The names below describe each table's jo
 - **Content-specific steps:**
   - The cards step is skipped for entertainment-only content. Within long episodes, cards come only from the educational sections.
 - **Sources:** each source kind has its own fetcher.
-  - fxtwitter, falling back to vxtwitter, for X
+  - fxtwitter, falling back to vxtwitter, for X; a post's own video is transcribed with audio + Groq, falling back to X's automatic captions, then to the post's text alone (Library posts only: a saved collection post isn't summarized)
   - the Safari page capture for articles
   - Supadata, falling back to a residential proxy or audio + Groq, for YouTube
   - the podcast feed or audio + Groq for podcasts

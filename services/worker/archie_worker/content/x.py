@@ -1,14 +1,19 @@
-"""X posts: fetch a post's thread from fxtwitter (vxtwitter as a fallback) and turn it into text."""
+"""X posts: fetch a post's thread from fxtwitter (vxtwitter as a fallback) and turn it into text, and read the
+automatic captions of a post's video from X's own video host."""
 
 from __future__ import annotations
 
+import html
+import re
 import time
+import urllib.parse
 from typing import Any
 
 import httpx
 from archie_shared import logging
 
 from archie_worker import content
+from archie_worker.handlers import fetch_title as title_page
 
 FXTWITTER_THREAD_URL = "https://api.fxtwitter.com/2/thread/{post_id}"
 VXTWITTER_STATUS_URL = "https://api.vxtwitter.com/i/status/{post_id}"
@@ -24,6 +29,13 @@ TITLE_POST_LENGTH = 80
 # fxtwitter answers 404 sporadically for valid posts (see spikes/x_fxtwitter/RESULTS.md); those succeed on retry.
 _RETRYABLE_STATUSES = frozenset({404})
 
+VIDEO_HOST = "video.twimg.com"
+_CAPTIONS_TIMEOUT_SECONDS = 15
+_CAPTIONS_MAX_BYTES = 5_000_000
+_PLAYLIST_URI = re.compile(r'URI="([^"]+)"')
+_VTT_CUE_START = re.compile(r"^(?:(\d+):)?(\d{2}):(\d{2}\.\d{3}) -->")
+_VTT_TAG = re.compile(r"<[^>]+>")
+
 _logger = logging.get_logger(logging.LoggerName.WORKER, "x")
 
 
@@ -38,6 +50,63 @@ def fetch_thread(*, post_id: str) -> content.ExtractedText:
         _logger.warning("fxtwitter failed for post %s (%r); trying vxtwitter", post_id, error)
 
     return _single_post_text(data=_get_json(url=VXTWITTER_STATUS_URL.format(post_id=post_id)))
+
+
+def fetch_captions(*, playlist_url: str) -> list[content.Segment]:
+    """The video's captions as timed segments, English when it has them; empty when it has none.
+
+    The video's playlist names a captions playlist, which names the WebVTT files. Raises `httpx.HTTPError`,
+    `TimeoutError` or `ValueError` when one can't be read.
+    """
+    tracks = [line for line in _get_captions_file(playlist_url).splitlines() if "TYPE=SUBTITLES" in line]
+    if not tracks:
+        return []
+
+    track = next((line for line in tracks if 'LANGUAGE="en' in line), tracks[0])
+    uri = _PLAYLIST_URI.search(track)
+    if uri is None:
+        raise ValueError(f"Captions track without a URI in {playlist_url}")
+
+    captions_url = urllib.parse.urljoin(playlist_url, uri.group(1))
+    files = [line for line in _get_captions_file(captions_url).splitlines() if line and not line.startswith("#")]
+    return [
+        segment
+        for file in files
+        for segment in vtt_segments(_get_captions_file(urllib.parse.urljoin(captions_url, file)))
+    ]
+
+
+def vtt_segments(vtt: str) -> list[content.Segment]:
+    """One segment per WebVTT cue with text, without X's per-word timing tags."""
+    segments: list[content.Segment] = []
+    for block in re.split(r"\n\s*\n", vtt.replace("\r\n", "\n")):
+        lines = block.strip().splitlines()
+        cues = [(index, match) for index, line in enumerate(lines) if (match := _VTT_CUE_START.match(line))]
+        if not cues:
+            continue
+
+        index, cue = cues[0]
+        hours, minutes, seconds = cue.groups()
+        text = " ".join(html.unescape(_VTT_TAG.sub("", " ".join(lines[index + 1 :]))).split())
+        if text:
+            segments.append(
+                content.Segment(start=int(hours or 0) * 3600 + int(minutes) * 60 + float(seconds), text=text)
+            )
+    return segments
+
+
+def _get_captions_file(url: str) -> str:
+    # A playlist names the next URL to fetch, so every one must stay on X's video host.
+    if not _is_video_host(url):
+        raise ValueError(f"Captions URL is not on {VIDEO_HOST}: {url}")
+    return title_page.fetch_bytes(
+        url=url, timeout_seconds=_CAPTIONS_TIMEOUT_SECONDS, max_bytes=_CAPTIONS_MAX_BYTES
+    ).decode("utf-8", errors="replace")
+
+
+def _is_video_host(url: str) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme == "https" and parts.hostname == VIDEO_HOST
 
 
 def fetch_post_preview(*, post_id: str) -> content.LinkPreview:
@@ -95,7 +164,8 @@ def thread_text(*, data: dict[str, Any]) -> content.ExtractedText:
     A reply's thread also holds other authors' ancestors, which are skipped. Each post contributes its
     text, then its quoted post as `Quoting @handle: ...`, then an X Article as its title and body blocks.
     The joined text is capped at `content.MAX_TEXT_LENGTH` characters.
-    The title is the Article's, else `@handle: ` and the first 80 characters of the first post.
+    The title is the Article's, else `@handle: ` and the first 80 characters of the first post. The video is the
+    shared post's own: one in a quoted post, or further down the thread, is left out.
     """
     shared_post = data["status"]
     handle = shared_post["author"]["screen_name"]
@@ -104,12 +174,38 @@ def thread_text(*, data: dict[str, Any]) -> content.ExtractedText:
 
     paragraphs = [paragraph for post in posts for paragraph in _post_paragraphs(post=post)]
     first_article = posts[0].get("article")
-    title = first_article["title"] if first_article else f"@{handle}: {posts[0]['text'][:TITLE_POST_LENGTH]}"
+    title = first_article["title"] if first_article else _post_title(handle=handle, text=posts[0]["text"])
     return content.ExtractedText(
         title=title,
         text="\n\n".join(paragraphs)[: content.MAX_TEXT_LENGTH],
         image_url=shared_post["author"].get("avatar_url"),
+        video=_post_video(videos=(shared_post.get("media") or {}).get("videos") or []),
     )
+
+
+def _post_title(*, handle: str, text: str) -> str:
+    return f"@{handle}: {text[:TITLE_POST_LENGTH]}" if text.strip() else f"@{handle}"
+
+
+def _post_video(*, videos: list[dict[str, Any]]) -> content.PostVideo | None:
+    """The longest of a post's videos, as its smallest MP4 (only the audio is used); None without a usable one.
+
+    A GIF is an MP4 of type `gif`, which has no sound. vxtwitter lists only one MP4 per video, its length in
+    milliseconds, and no captions.
+    """
+    playable = [video for video in videos if video.get("type") == "video"]
+    if not playable:
+        return None
+
+    video = max(playable, key=lambda item: item.get("duration") or item.get("duration_millis") or 0)
+    formats = [item for item in video.get("formats") or [] if _is_video_host(item.get("url") or "")]
+    mp4s = [item for item in formats if item.get("container") == "mp4" and item.get("bitrate")]
+    media_url = min(mp4s, key=lambda item: item["bitrate"])["url"] if mp4s else video.get("url") or ""
+    if not _is_video_host(media_url):
+        return None
+
+    playlist_url = next((item["url"] for item in formats if item.get("container") == "m3u8"), None)
+    return content.PostVideo(media_url=media_url, playlist_url=playlist_url)
 
 
 def _post_paragraphs(*, post: dict[str, Any]) -> list[str]:
@@ -136,8 +232,9 @@ def _single_post_text(*, data: dict[str, Any]) -> content.ExtractedText:
         paragraphs.append(f"Quoting @{quoted['user_screen_name']}: {quoted['text']}")
 
     return content.ExtractedText(
-        title=f"@{handle}: {data['text'][:TITLE_POST_LENGTH]}",
+        title=_post_title(handle=handle, text=data["text"]),
         text="\n\n".join(paragraph for paragraph in paragraphs if paragraph.strip()),
+        video=_post_video(videos=data.get("media_extended") or []),
     )
 
 

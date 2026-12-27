@@ -1,0 +1,92 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - api.fxtwitter.com
+      user-agent:
+      - archie-worker/0.1
+    method: GET
+    uri: https://api.fxtwitter.com/2/thread/2130291863672271357
+  response:
+    body:
+      string: "{\"status\":{\"type\":\"status\",\"url\":\"https://x.com/NASAAdmin/status/2130291863672271357\",\"id\":\"2130291863672271357\",\"text\":\"Roman
+        has opened her eyes and shown us more of the universe than we\u2019ve ever
+        seen before, and this is just the beginning.\\n\\nThank you @theAGU, for sharing
+        your stage for this historic moment and to the @NASA science team for captivating
+        the world with your work and all it promises to reveal in the years ahead.\",\"raw_text\":{\"text\":\"Roman
+        has opened her eyes and shown us more of the universe than we\u2019ve ever
+        seen before, and this is just the beginning.\\n\\nThank you @theAGU, for sharing
+        your stage for this historic moment and to the @NASA science team for captivating
+        the world with your work and all it promises to reveal in the years ahead.\",\"display_text_range\":[0,309],\"facets\":[{\"type\":\"mention\",\"indices\":[132,139],\"original\":\"theAGU\",\"id\":\"39530187\"},{\"type\":\"mention\",\"indices\":[200,205],\"original\":\"NASA\",\"id\":\"11348282\"},{\"type\":\"media\",\"indices\":[280,303],\"id\":\"2130291722701639680\",\"display\":\"pic.x.com/9lL0JByAro\",\"original\":\"https://t.co/9lL0JByAro\",\"replacement\":\"https://x.com/NASAAdmin/status/2130291863672271357/video/1\"}]},\"author\":{\"screen_name\":\"NASAAdmin\",\"url\":\"https://x.com/NASAAdmin\",\"id\":\"2000593641480605696\",\"followers\":230572,\"following\":120,\"likes\":6762,\"media_count\":421,\"statuses\":2297,\"name\":\"NASA
+        Administrator Jared Isaacman\",\"description\":\"Serving President Donald
+        J. Trump as the 15th @NASA Administrator | Leading the next Golden Age of
+        space discovery \U0001F680\",\"raw_description\":{\"text\":\"Serving President
+        Donald J. Trump as the 15th @NASA Administrator | Leading the next Golden
+        Age of space discovery \U0001F680\",\"facets\":[{\"type\":\"mention\",\"indices\":[46,51],\"original\":\"NASA\",\"id\":\"\"}]},\"location\":\"\",\"banner_url\":\"https://pbs.twimg.com/profile_banners/2000593641480605696/1766090641\",\"avatar_url\":\"https://pbs.twimg.com/profile_images/2001755387486232576/mf5hRS_U_200x200.jpg\",\"joined\":\"Mon
+        Dec 15 15:47:57 +0000 2025\",\"protected\":false,\"website\":{\"url\":\"http://www.nasa.gov\",\"display_url\":\"nasa.gov\"},\"verification\":{\"verified\":true,\"verified_at\":null,\"type\":\"government\"},\"type\":\"profile\"},\"replies\":84,\"reposts\":409,\"likes\":3680,\"bookmarks\":120,\"quotes\":22,\"embed_card\":\"player\",\"created_at\":\"Tue
+        Dec 08 13:22:13 +0000 2026\",\"created_timestamp\":1796736133,\"possibly_sensitive\":false,\"views\":236751,\"is_note_tweet\":true,\"community_note\":null,\"lang\":\"en\",\"replying_to\":null,\"media\":{\"all\":[{\"id\":\"2130291722701639680\",\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"thumbnail_url\":\"https://pbs.twimg.com/media/HZBRCPEXAAIJuER.jpg\",\"duration\":55.333,\"width\":2048,\"height\":1152,\"format\":\"video/mp4\",\"type\":\"video\",\"formats\":[{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/pl/TZUsyIEYxO_jZswx.m3u8?tag=29&v=0e6&tp=1\",\"container\":\"m3u8\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/480x270/ulzz_MJLoPaeibCs.mp4?tag=29\",\"bitrate\":256000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/640x360/A4b0-iyFmsAu3vCs.mp4?tag=29\",\"bitrate\":832000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1280x720/gxoIv-LgOREh6raI.mp4?tag=29\",\"bitrate\":2176000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1920x1080/oemAfWF96MncLuLn.mp4?tag=29\",\"bitrate\":10368000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"bitrate\":25128000,\"container\":\"mp4\",\"codec\":\"h264\"}],\"publisher\":null}],\"videos\":[{\"id\":\"2130291722701639680\",\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"thumbnail_url\":\"https://pbs.twimg.com/media/HZBRCPEXAAIJuER.jpg\",\"duration\":55.333,\"width\":2048,\"height\":1152,\"format\":\"video/mp4\",\"type\":\"video\",\"formats\":[{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/pl/TZUsyIEYxO_jZswx.m3u8?tag=29&v=0e6&tp=1\",\"container\":\"m3u8\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/480x270/ulzz_MJLoPaeibCs.mp4?tag=29\",\"bitrate\":256000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/640x360/A4b0-iyFmsAu3vCs.mp4?tag=29\",\"bitrate\":832000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1280x720/gxoIv-LgOREh6raI.mp4?tag=29\",\"bitrate\":2176000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1920x1080/oemAfWF96MncLuLn.mp4?tag=29\",\"bitrate\":10368000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"bitrate\":25128000,\"container\":\"mp4\",\"codec\":\"h264\"}],\"publisher\":null}]},\"provider\":\"twitter\",\"reposted_by\":null},\"thread\":[{\"type\":\"status\",\"url\":\"https://x.com/NASAAdmin/status/2130291863672271357\",\"id\":\"2130291863672271357\",\"text\":\"Roman
+        has opened her eyes and shown us more of the universe than we\u2019ve ever
+        seen before, and this is just the beginning.\\n\\nThank you @theAGU, for sharing
+        your stage for this historic moment and to the @NASA science team for captivating
+        the world with your work and all it promises to reveal in the years ahead.\",\"raw_text\":{\"text\":\"Roman
+        has opened her eyes and shown us more of the universe than we\u2019ve ever
+        seen before, and this is just the beginning.\\n\\nThank you @theAGU, for sharing
+        your stage for this historic moment and to the @NASA science team for captivating
+        the world with your work and all it promises to reveal in the years ahead.\",\"display_text_range\":[0,309],\"facets\":[{\"type\":\"mention\",\"indices\":[132,139],\"original\":\"theAGU\",\"id\":\"39530187\"},{\"type\":\"mention\",\"indices\":[200,205],\"original\":\"NASA\",\"id\":\"11348282\"},{\"type\":\"media\",\"indices\":[280,303],\"id\":\"2130291722701639680\",\"display\":\"pic.x.com/9lL0JByAro\",\"original\":\"https://t.co/9lL0JByAro\",\"replacement\":\"https://x.com/NASAAdmin/status/2130291863672271357/video/1\"}]},\"author\":{\"screen_name\":\"NASAAdmin\",\"url\":\"https://x.com/NASAAdmin\",\"id\":\"2000593641480605696\",\"followers\":230572,\"following\":120,\"likes\":6762,\"media_count\":421,\"statuses\":2297,\"name\":\"NASA
+        Administrator Jared Isaacman\",\"description\":\"Serving President Donald
+        J. Trump as the 15th @NASA Administrator | Leading the next Golden Age of
+        space discovery \U0001F680\",\"raw_description\":{\"text\":\"Serving President
+        Donald J. Trump as the 15th @NASA Administrator | Leading the next Golden
+        Age of space discovery \U0001F680\",\"facets\":[{\"type\":\"mention\",\"indices\":[46,51],\"original\":\"NASA\",\"id\":\"\"}]},\"location\":\"\",\"banner_url\":\"https://pbs.twimg.com/profile_banners/2000593641480605696/1766090641\",\"avatar_url\":\"https://pbs.twimg.com/profile_images/2001755387486232576/mf5hRS_U_200x200.jpg\",\"joined\":\"Mon
+        Dec 15 15:47:57 +0000 2025\",\"protected\":false,\"website\":{\"url\":\"http://www.nasa.gov\",\"display_url\":\"nasa.gov\"},\"verification\":{\"verified\":true,\"verified_at\":null,\"type\":\"government\"},\"type\":\"profile\"},\"replies\":84,\"reposts\":409,\"likes\":3680,\"bookmarks\":120,\"quotes\":22,\"embed_card\":\"player\",\"created_at\":\"Tue
+        Dec 08 13:22:13 +0000 2026\",\"created_timestamp\":1796736133,\"possibly_sensitive\":false,\"views\":236751,\"is_note_tweet\":true,\"community_note\":null,\"lang\":\"en\",\"replying_to\":null,\"media\":{\"all\":[{\"id\":\"2130291722701639680\",\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"thumbnail_url\":\"https://pbs.twimg.com/media/HZBRCPEXAAIJuER.jpg\",\"duration\":55.333,\"width\":2048,\"height\":1152,\"format\":\"video/mp4\",\"type\":\"video\",\"formats\":[{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/pl/TZUsyIEYxO_jZswx.m3u8?tag=29&v=0e6&tp=1\",\"container\":\"m3u8\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/480x270/ulzz_MJLoPaeibCs.mp4?tag=29\",\"bitrate\":256000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/640x360/A4b0-iyFmsAu3vCs.mp4?tag=29\",\"bitrate\":832000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1280x720/gxoIv-LgOREh6raI.mp4?tag=29\",\"bitrate\":2176000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1920x1080/oemAfWF96MncLuLn.mp4?tag=29\",\"bitrate\":10368000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"bitrate\":25128000,\"container\":\"mp4\",\"codec\":\"h264\"}],\"publisher\":null}],\"videos\":[{\"id\":\"2130291722701639680\",\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"thumbnail_url\":\"https://pbs.twimg.com/media/HZBRCPEXAAIJuER.jpg\",\"duration\":55.333,\"width\":2048,\"height\":1152,\"format\":\"video/mp4\",\"type\":\"video\",\"formats\":[{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/pl/TZUsyIEYxO_jZswx.m3u8?tag=29&v=0e6&tp=1\",\"container\":\"m3u8\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/480x270/ulzz_MJLoPaeibCs.mp4?tag=29\",\"bitrate\":256000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/640x360/A4b0-iyFmsAu3vCs.mp4?tag=29\",\"bitrate\":832000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1280x720/gxoIv-LgOREh6raI.mp4?tag=29\",\"bitrate\":2176000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/1920x1080/oemAfWF96MncLuLn.mp4?tag=29\",\"bitrate\":10368000,\"container\":\"mp4\",\"codec\":\"h264\"},{\"url\":\"https://video.twimg.com/amplify_video/2130291722701639680/vid/avc1/3840x2160/JygekBrCx0dzxAq9.mp4?tag=29\",\"bitrate\":25128000,\"container\":\"mp4\",\"codec\":\"h264\"}],\"publisher\":null}]},\"provider\":\"twitter\",\"reposted_by\":null}],\"author\":{\"screen_name\":\"NASAAdmin\",\"url\":\"https://x.com/NASAAdmin\",\"id\":\"2000593641480605696\",\"followers\":230572,\"following\":120,\"likes\":6762,\"media_count\":421,\"statuses\":2297,\"name\":\"NASA
+        Administrator Jared Isaacman\",\"description\":\"Serving President Donald
+        J. Trump as the 15th @NASA Administrator | Leading the next Golden Age of
+        space discovery \U0001F680\",\"raw_description\":{\"text\":\"Serving President
+        Donald J. Trump as the 15th @NASA Administrator | Leading the next Golden
+        Age of space discovery \U0001F680\",\"facets\":[{\"type\":\"mention\",\"indices\":[46,51],\"original\":\"NASA\",\"id\":\"\"}]},\"location\":\"\",\"banner_url\":\"https://pbs.twimg.com/profile_banners/2000593641480605696/1766090641\",\"avatar_url\":\"https://pbs.twimg.com/profile_images/2001755387486232576/mf5hRS_U_200x200.jpg\",\"joined\":\"Mon
+        Dec 15 15:47:57 +0000 2025\",\"protected\":false,\"website\":{\"url\":\"http://www.nasa.gov\",\"display_url\":\"nasa.gov\"},\"verification\":{\"verified\":true,\"verified_at\":null,\"type\":\"government\"},\"type\":\"profile\"},\"code\":200}"
+    headers:
+      access-control-allow-origin:
+      - '*'
+      allow:
+      - OPTIONS, GET, PURGE, HEAD
+      alt-svc:
+      - h3=":443"; ma=86400
+      cf-ray:
+      - a70c04b6d9835707-IAD
+      connection:
+      - keep-alive
+      content-length:
+      - '11103'
+      content-type:
+      - application/json
+      date:
+      - Sun, 27 Dec 2026 23:13:54 GMT
+      nel:
+      - '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'
+      report-to:
+      - '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=2Y5egJqCPJrWG1t%2B01KTd2zfB1WQu1AwRE8pcCJzDE49duPOFB5j5wMs7XDcsQnFi6W3DQJHg9wmHkMa7p4EBVeT18naS4R2XwA9YgcK2pPZhbQwovvoL67XyEojlf4S1ElljQ%3D%3D"}]}'
+      server:
+      - cloudflare
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains; preload
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept-Encoding, User-Agent
+      x-powered-by:
+      - fixtweet-main-b8622ae-2026-12-26T21:34:52
+      x-trans-rights:
+      - 'true'
+    status:
+      code: 200
+      message: OK
+version: 1

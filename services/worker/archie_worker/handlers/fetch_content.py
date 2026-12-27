@@ -1,13 +1,14 @@
 """`fetch_content`: get a source's readable text, store it as a `text` artifact, and queue the kind's next steps.
 
-The text comes from the Safari capture when the phone sent one, else from the X thread (for X posts) or the fetched
-page (for articles, and for an article whose capture is too short to use). Too little text, or a page that answers
-401, 403, 404, 406, 410 or 451 (a paywall, block or missing page), fails the job at once as `TEXT_MISSING`, since
-fetching the same page again will not help; the phone then reads the page itself (`app/src/reader/`) and retries with
-what it read, and failing that the user is told to share it from Safari. The failed row still gets a title
+The text comes from the X thread (for X posts), else from the Safari capture when the phone sent one, else from the
+fetched page (for articles, and for an article whose capture is too short to use). Too little text, or a page that
+answers 401, 403, 404, 406, 410 or 451 (a paywall, block or missing page), fails the job at once as `TEXT_MISSING`,
+since fetching the same page again will not help; the phone then reads the page itself (`app/src/reader/`) and retries
+with what it read, and failing that the user is told to share it from Safari. The failed row still gets a title
 so it never shows a bare URL, from the first of: the title it already has, the captured title, the fetched page's own
 title, or a short one Haiku writes from the URL alone (a page that answered a blocked status has none). The model sees
 only the URL, is skipped for a user without a key, and a failed model call changes nothing: the title is a nicety.
+An X post with a video of its own isn't stored here: `transcribe` is queued with the post's text and stores both.
 A newsletter has no page to fetch (its URL is `newsletter:<message-id>`), so one without a capture, or with too little
 text, fails as `NEWSLETTER_UNREADABLE`. Other failures are retried. Following the loop's handler contract, the source
 is read and marked `processing` in a committed transaction before any outside call (the title's model call included),
@@ -34,6 +35,7 @@ from archie_shared import config, logging, urls
 from archie_worker import content, errors, keys, prompts
 from archie_worker.content import article, podcast, transcripts, x, youtube
 from archie_worker.content import episode as episode_content
+from archie_worker.content import post as post_content
 from archie_worker.handlers import _text, fetch_title
 
 _PAGE_TIMEOUT_SECONDS = 15
@@ -91,6 +93,11 @@ def handle(db: sqlalchemy.orm.Session, job: models.Job) -> None:
         if error.reason == errors.FailureReason.TEXT_MISSING and _is_page_kind(source_input):
             _title_failed_source(db, job=job, source_input=source_input, page_title=None)
         raise
+
+    if extracted.video is not None:
+        post = post_content.VideoPost(title=extracted.title or "", text=extracted.text, video=extracted.video)
+        _text.enqueue_transcribe_post(db, source=source, post=post, image_url=extracted.image_url)
+        return
 
     word_count = len(extracted.text.split())
     minimum_words = _MIN_X_WORDS if source_input.kind == models.SourceKind.X else _MIN_ARTICLE_WORDS
@@ -253,11 +260,25 @@ def _start_processing(db: sqlalchemy.orm.Session, *, source: models.Source) -> _
 
 
 def _get_text(source_input: _SourceInput) -> content.ExtractedText:
-    """The source's text: its capture if it has one, else the X thread or the fetched page.
+    """The source's text: the X thread, else its capture if it has one, else the fetched page.
+
+    An X post is always looked up, since a capture of its page has no video and none of the thread's structure; the
+    capture stands in when the lookup fails or finds nothing to read.
 
     An article whose capture is too short to use falls back to its page: the share sheet sometimes reads the wrong part
     of a page (only the author box, say) while the page itself is readable. The capture's title stays the fallback.
     """
+    if source_input.kind == models.SourceKind.X:
+        try:
+            post = _fetch_x(source_input)
+            # A photo-only post has no text of its own, so its capture is the better read.
+            if post.text.strip() or post.video is not None or source_input.capture_text is None:
+                return post
+        except (httpx.HTTPError, ValueError, KeyError, errors.PermanentJobError) as error:
+            if source_input.capture_text is None:
+                raise
+            _logger.info("Source %s post lookup failed, using its capture: %r", source_input.source_id, error)
+
     if source_input.capture_text is not None:
         captured = content.ExtractedText(
             title=source_input.capture_title, text=article.clean_capture(source_input.capture_text)
@@ -269,13 +290,14 @@ def _get_text(source_input: _SourceInput) -> content.ExtractedText:
         # A paywall teaser can be no better than the capture; the page wins only when it has more text.
         return page if len(page.text.split()) > len(captured.text.split()) else captured
 
-    if source_input.kind == models.SourceKind.X:
-        post_id = urls.x_post_id(source_input.url)
-        if post_id is None:
-            raise errors.PermanentJobError(errors.FailureReason.TEXT_MISSING)
-        return x.fetch_thread(post_id=post_id)
-
     return _fetch_article(source_input)
+
+
+def _fetch_x(source_input: _SourceInput) -> content.ExtractedText:
+    post_id = urls.x_post_id(source_input.url)
+    if post_id is None:
+        raise errors.PermanentJobError(errors.FailureReason.TEXT_MISSING)
+    return x.fetch_thread(post_id=post_id)
 
 
 def _fetch_article(source_input: _SourceInput) -> content.ExtractedText:

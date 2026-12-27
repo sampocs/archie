@@ -22,6 +22,7 @@ class FailureReason(StrEnum):
     YOUTUBE_NEEDS_SETUP = "YouTube transcripts need setup on the server (a Supadata key)."
     NO_CAPTIONS = "This video has no captions."
     VIDEO_UNAVAILABLE = "This video isn't available."
+    VIDEO_WITHOUT_SPEECH = "This post is only a video, and Archie couldn't find any speech in it."
     PREVIEW_UNAVAILABLE = "Couldn't load a preview for this link."
 
 

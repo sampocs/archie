@@ -131,6 +131,7 @@ The ＋ in the Library header opens the add sheet: the same Done / Add to queue 
 ## Cards
 
 - Carl proposes **3–5 cards per consumed source** in a chat once it's done, focused on concepts, mechanisms ("why does X cause Y"), and **rough numbers** ("~1 GW," not "1.07 GW").
+- **Every card stands on its own (decided 2026-12-28).** The question holds all the context, so it never says "the author", "the article" or anything else I'd have to look up. A contested opinion isn't a card at all: its undisputed part is, and the opinion is a take.
 - Cards are generated **regardless of what I already know**. Reviews take care of that.
 - **Educational content only (decided 2026-10-31).** Entertainment, like a sports interview or banter, gets a summary and no cards. Educational parts of any show still get cards, e.g. NFL play schemes or how NFL contracts work. Carl decides per source, and per section within long episodes.
 - **Calibration before launch**: from imported notes, pick ~10 examples, mark what I'd actually want to be quizzed on, and adjust card generation until it matches.

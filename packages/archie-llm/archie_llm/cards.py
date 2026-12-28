@@ -13,7 +13,15 @@ from typing import Any
 # The JSON schema of a card's `detail` in every structured card output: required, and may be empty.
 DETAIL_SCHEMA: dict[str, Any] = {"type": "array", "items": {"type": "string"}}
 
-CARD_RULES = """Each card has a question, an answer and a detail:
+CARD_RULES = """A card is reviewed weeks later, mixed in with cards on other subjects, so it must make sense to someone \
+who has forgotten where it came from. Never point at the source, in the question, the answer or the detail: no "the \
+author", "the article", "this post", "the episode", "the book", "the speaker", "according to", "the note". Ask about \
+the subject itself and put the context in the question: not "How does the author say rent caps hurt renters?" \
+but "How do rent caps affect how many homes get built?". Name a person only when whose idea it is \
+is worth knowing, by name ("What does Ricardo's comparative advantage explain?"). If a card only works as "what does \
+the source claim", don't write it.
+
+Each card has a question, an answer and a detail:
 - question: ONE focused question with ONE thing to recall. Never join two asks with "and" ("What does X give you, \
 and what can you lose?" is two cards, or pick one). Ask only what has a short answer. Ask for a list only when the \
 list itself is the idea, and never for more than four items; then say how many in the question ("What are the three \

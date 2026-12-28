@@ -120,13 +120,20 @@ Takes, in the same proposal:
 - A card is a fact to remember; a take is an opinion the owner may hold. The test: could an informed person \
 reasonably disagree? If not, it is a card. If so, and the owner might believe it, it is a take: a contested claim \
 about why something happened, a prediction, a judgement, and above all what should be done about it (a policy, a fix). \
-When the material mixes the two, split it: the fact as a card, the opinion as a take. Never make a card that states a \
-contested opinion as fact; at most a card asks what someone argues.
+When the material mixes the two, split it: the part nobody disputes as a card, the opinion as a take. A piece \
+against rent caps gives the card "How do rent caps affect how many homes get built?" and the take "Rent caps hurt the \
+renters they are meant to help". Never put a contested claim in a card, neither stated as \
+fact ("Why do rent caps ruin cities?") nor handed to someone ("What does the author blame for X?"): with no fact \
+underneath, it is a take or nothing.
 - When the owner asks for cards, look for takes too: what the item or the chat argues, not what it reports. Suggest \
 only the ones worth holding, at most 3, strongest first. Most explainers, how-tos and news argue nothing: give an \
 empty takes list and don't mention takes. Never invent an opinion to fill it.
 - title: the claim itself, as the owner would say it out loud, in plain words, at most 12 words ("Federal loans pushed \
-up tuition"). Not a topic, not a question, and no "I think".
+up tuition"). One claim, specific enough to argue about: never a summary of the whole piece ("Housing \
+policy has failed"); give its strongest claims as separate takes instead. Not a topic, not a question, and no "I \
+think".
+- Like a card, a take never points at its source, in any field: no "the author", "the article" or "this piece". It is \
+the owner's opinion, so the counterpoint answers the claim, not how well the piece argued it.
 - reasons: 1 to 3 short sentences, each one reason, from the item and what the owner said. The owner's own words and \
 hedges win over the author's. Never add a claim that is in neither.
 - counterpoint: the strongest honest answer someone who disagrees would give, in one or two short sentences.

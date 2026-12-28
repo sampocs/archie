@@ -41,6 +41,8 @@ type SourceRow = typeof schema.sources.$inferSelect;
 type DomainSection = { domain: DomainName; stories: NumberedStory[] };
 
 const PROGRESS_HEIGHT = 3;
+// The room an essay's row keeps for its "Add to queue".
+const QUEUE_WIDTH = 86;
 
 /** The brief, read straight through: stories by domain, also happening, essays worth reading, then Mark as done. */
 export default function BriefScreen() {
@@ -294,40 +296,43 @@ function WorthReading({
           const source = sourcesById.get(essay.source_id);
           const queued = source?.state === "queued";
           return (
-            <RowPressable
-              key={essay.source_id}
-              testID={`brief-essay-${essay.source_id}`}
-              onPress={() =>
-                router.push({
-                  pathname: "/source/[id]",
-                  params: { id: essay.source_id },
-                })
-              }
-              style={styles.essay}
-            >
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text variant="kicker" tone="ink3" numberOfLines={1}>
-                  {source?.sender ?? "Newsletter"}
-                </Text>
-                <Text
-                  variant="headline"
-                  style={{ fontSize: 14.5, lineHeight: 14.5 * 1.3 }}
-                  numberOfLines={2}
-                >
-                  {source?.title ?? "Untitled"}
-                </Text>
-                <Text
-                  variant="secondary"
-                  tone="ink2"
-                  style={{ fontSize: 12.5 }}
-                >
-                  {essay.pitch}
-                </Text>
-              </View>
+            <View key={essay.source_id}>
+              <RowPressable
+                testID={`brief-essay-${essay.source_id}`}
+                onPress={() =>
+                  router.push({
+                    pathname: "/source/[id]",
+                    params: { id: essay.source_id },
+                  })
+                }
+                style={styles.essay}
+              >
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text variant="kicker" tone="ink3" numberOfLines={1}>
+                    {source?.sender ?? "Newsletter"}
+                  </Text>
+                  <Text
+                    variant="headline"
+                    style={{ fontSize: 14.5, lineHeight: 14.5 * 1.3 }}
+                    numberOfLines={2}
+                  >
+                    {source?.title ?? "Untitled"}
+                  </Text>
+                  <Text
+                    variant="secondary"
+                    tone="ink2"
+                    style={{ fontSize: 12.5 }}
+                  >
+                    {essay.pitch}
+                  </Text>
+                </View>
+              </RowPressable>
+              {/* Beside the row, not in it: inside, the row takes its taps and hides it from VoiceOver. */}
               <Pressable
                 testID={`brief-essay-${essay.source_id}-queue`}
                 disabled={queued}
                 hitSlop={8}
+                style={styles.essayQueue}
                 onPress={() => queue(essay.source_id)}
               >
                 <Text
@@ -337,7 +342,7 @@ function WorthReading({
                   {queued ? "✓ Queued" : "Add to queue"}
                 </Text>
               </Pressable>
-            </RowPressable>
+            </View>
           );
         })}
       </GroupedList>
@@ -377,8 +382,17 @@ const styles = StyleSheet.create({
   essay: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
     paddingVertical: 12,
+    paddingRight: QUEUE_WIDTH + 10,
+  },
+  essayQueue: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: QUEUE_WIDTH,
+    alignItems: "flex-end",
+    justifyContent: "center",
   },
   alsoLine: { lineHeight: 13.5 * 1.5 },
   hint: {

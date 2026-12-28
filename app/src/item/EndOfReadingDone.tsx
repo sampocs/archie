@@ -6,8 +6,8 @@ import { useTheme } from "@/theme/useTheme";
 type EndOfReadingDoneProps = { testID: string; onPress: () => void };
 
 /**
- * "Mark as done" again after the last line of a queued item's summary or primer, so finishing what you read in the app
- * doesn't mean scrolling back up to the button at the top (which stays, for things consumed elsewhere).
+ * "Mark as done" after the last line of a queued primer, so finishing it doesn't mean scrolling back up to the button at
+ * the top.
  */
 export function EndOfReadingDone({ testID, onPress }: EndOfReadingDoneProps) {
   const theme = useTheme();

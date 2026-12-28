@@ -57,10 +57,24 @@ appId: com.sampocs.archie
     timeout: 180000
 - assertVisible:
     id: "source-gist"
-# A finished item keeps the primer button alone; opening the primer marks it read.
-- tapOn: "◆ Primer · .* min"
+# A finished item has Open original pinned at the bottom and no Mark as done.
+- assertVisible:
+    id: "item-open-original"
+- assertNotVisible:
+    id: "item-finish"
+# The primer opens from the ••• menu; opening it marks it read.
+- tapOn:
+    id: "item-more"
+- tapOn: "Primer · .* min"
 - assertVisible:
     id: "primer-body"
 - tapOn:
     id: "screen-back"
-- assertVisible: "✓ Primed"
+- tapOn:
+    id: "item-more"
+# Read now; tapping it still opens the primer (which also closes the menu).
+- tapOn: "Primer · read"
+- assertVisible:
+    id: "primer-body"
+- tapOn:
+    id: "screen-back"

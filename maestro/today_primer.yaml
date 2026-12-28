@@ -1,7 +1,7 @@
 appId: com.sampocs.archie
 ---
 # A queued primer, end to end: finish an article with "Queue the primer" ticked, its primer lands in Up next, open
-# it, Mark as done (each at the end of what was read). Needs the owner's keys: the worker calls Anthropic for this
+# it, Mark as done (the item from its pinned bar, the primer at its end). Needs the owner's keys: the worker calls Anthropic for this
 # article (a few cents). Run it only against `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
 - runFlow: login.yaml
 - openLink: archie://dev/login?whitelisted=1
@@ -44,20 +44,16 @@ appId: com.sampocs.archie
     visible: ".*How to Work Hard,? Article.*"
     timeout: 30000
 - tapOn: ".*How to Work Hard,? Article.*"
-# One wait only (Maestro shares the timeout across consecutive waits): the primer button shows its reading time once
-# the primer has synced.
+# One wait only (Maestro shares the timeout across consecutive waits): the header's "Processing…" goes away once
+# both the summary and the primer have synced.
 - extendedWaitUntil:
-    visible: "◆ Primer · .* min"
+    notVisible: "Processing…"
     timeout: 240000
-# Read to the end of the summary and mark it done there (finish_item.yaml covers the button at the top).
-- scrollUntilVisible:
-    element:
-      id: "item-finish-end"
-    direction: DOWN
-    # The summary and primer run long; the default 20s isn't always enough to scroll to the end.
-    timeout: 90000
+# Read to the end of the summary; Mark as done stays pinned at the bottom the whole way.
+- scroll
+- scroll
 - tapOn:
-    id: "item-finish-end"
+    id: "item-finish"
 - tapOn:
     id: "finish-skimmed"
 # Queue the primer starts unticked; tick it.

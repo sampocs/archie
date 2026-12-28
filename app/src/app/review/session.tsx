@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { CardPick } from "@/ask/cardPick";
 import { openChat } from "@/ask/openChat";
 import { useSession } from "@/auth/session";
-import { dropCard } from "@/db/actions";
 import { db } from "@/db/client";
 import { getReviewSettings } from "@/db/reviewSettings";
 import * as schema from "@/db/schema";
@@ -34,6 +33,7 @@ import { readReviewData, useReviewData } from "@/review/useReviewData";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu } from "@/ui/NativeMenu";
 import { Toast } from "@/ui/Toast";
@@ -145,6 +145,14 @@ export default function ReviewSessionScreen() {
     if (done) planReminders();
   }, [done, planReminders]);
 
+  // An undone drop steps back only once the card reads as live again: any sooner and the effect below would skip it.
+  const [returnTo, setReturnTo] = useState<{ cardId: string; index: number } | null>(null);
+  useEffect(() => {
+    if (!returnTo || !isLive(returnTo.cardId)) return;
+    setIndex(returnTo.index);
+    setReturnTo(null);
+  }, [returnTo, isLive]);
+
   // A card deleted elsewhere (a sync, the item page) before it was answered is skipped.
   useEffect(() => {
     if (currentId && !handled && !isLive(currentId)) setIndex(nextLiveIndex(ids, index, isLive));
@@ -171,8 +179,12 @@ export default function ReviewSessionScreen() {
   }
 
   function drop(cardId: string): void {
-    dropCard(db, cardId);
-    haptic("light");
+    // Undo takes the drop off the tally and, for a card not yet answered, comes back to it.
+    const undone = () => {
+      setEntries((previous) => previous.filter((entry) => entry.cardId !== cardId || entry.outcome !== "dropped"));
+      if (!handled) setReturnTo({ cardId, index });
+    };
+    deleteWithUndo("card", cardId, undone);
     setEntries((previous) => [...previous, { cardId, outcome: "dropped" }]);
     setIndex(nextLiveIndex(ids, index + 1, isLive));
   }

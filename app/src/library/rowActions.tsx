@@ -4,7 +4,6 @@ import { ReactNode, useState } from "react";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 
 import {
-  deleteSource,
   finishPrimer,
   queuePrimer,
   setPrimerOpened,
@@ -15,6 +14,7 @@ import {
 import { db } from "@/db/client";
 import { sourceCardsPath } from "@/item/sourceCards";
 import { startSourceCards } from "@/item/startSourceCards";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { FinishSheet } from "@/ui/FinishSheet";
 import { haptic } from "@/ui/haptics";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
@@ -123,10 +123,7 @@ export function swipeActions(entry: LibraryEntry, filter: LibraryFilter, rowActi
         label: "Delete",
         tone: "missed",
         testID: `swipe-delete-${source.id}`,
-        onPress: () => {
-          deleteSource(db, source.id);
-          haptic("success");
-        },
+        onPress: () => deleteWithUndo("source", source.id),
       },
     ];
   }

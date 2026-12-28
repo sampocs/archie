@@ -26,15 +26,3 @@ export function promptChatName(input: {
     input.currentTitle,
   );
 }
-
-/** Asks before deleting, saying that what was saved from the chat outlives it. */
-export function confirmDeleteChat(onConfirm: () => void): void {
-  Alert.alert(
-    "Delete this chat?",
-    "Cards and Library items you saved from it stay.",
-    [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: onConfirm },
-    ],
-  );
-}

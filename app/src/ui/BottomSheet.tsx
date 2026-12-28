@@ -7,6 +7,8 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { useTheme } from "@/theme/useTheme";
 
+import { ToastRoot } from "./ToastRoot";
+
 // A drag down the grabber past this distance, or a flick faster than this, closes the sheet; anything less springs back.
 const CLOSE_DISTANCE = 90;
 const CLOSE_VELOCITY = 800;
@@ -95,6 +97,8 @@ export function BottomSheet({ visible, onClose, onDismiss, children, testID }: B
             {children}
           </Animated.View>
         </KeyboardAvoidingView>
+        {/* A Modal covers the app's own toast, so a message raised from a sheet shows here too. */}
+        {visible ? <ToastRoot /> : null}
       </GestureHandlerRootView>
     </Modal>
   );

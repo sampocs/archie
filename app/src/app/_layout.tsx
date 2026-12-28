@@ -11,6 +11,7 @@ import { clearSession, useSession } from "@/auth/session";
 import { CollectionsMirror } from "@/collections/CollectionsMirror";
 import { SignOutContext } from "@/context/SignOutContext";
 import { db, seedSyncState, useDbMigrations } from "@/db/client";
+import { releaseHeld } from "@/db/outbox";
 import * as schema from "@/db/schema";
 import { RefreshToastRoot } from "@/notes/RefreshToastRoot";
 import { PageReaderRoot } from "@/reader/PageReaderRoot";
@@ -18,6 +19,7 @@ import { ReminderRoot } from "@/review/ReminderRoot";
 import { SharedWaitingCardsRoot } from "@/share/SharedWaitingCardsRoot";
 import { SyncRoot } from "@/sync/SyncRoot";
 import { fontAssets } from "@/theme/type";
+import { ToastRoot } from "@/ui/ToastRoot";
 
 // React Native warns this when a native-driven animation (navigation, sheets) updates with no JS listener; it is
 // harmless, and its dev toast sits over the tab bar and swallows taps.
@@ -29,7 +31,10 @@ export default function RootLayout() {
   const session = useSession();
 
   useEffect(() => {
-    if (migrations.success) seedSyncState();
+    if (!migrations.success) return;
+    seedSyncState();
+    // A delete whose Undo was still showing when the app closed goes ahead now.
+    releaseHeld(db);
   }, [migrations.success]);
 
   if (migrations.error) return <NativeText>Migration error: {migrations.error.message}</NativeText>;
@@ -49,6 +54,7 @@ export default function RootLayout() {
       {session.status === "signedIn" && <PageReaderRoot />}
       <AppStack />
       {session.status === "signedIn" && <RefreshToastRoot />}
+      {session.status === "signedIn" && <ToastRoot />}
     </GestureHandlerRootView>
   );
 }

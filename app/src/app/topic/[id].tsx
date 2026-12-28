@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { requestTopicPrimer, restoreTopic, setPrimerOpened } from "@/db/actions";
@@ -19,7 +19,7 @@ import { TopicMenu } from "@/topics/TopicMenu";
 import { MoreMenu } from "@/ui/NativeMenu";
 import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
-import { Toast } from "@/ui/Toast";
+import { showToast } from "@/ui/toasts";
 import { Kicker } from "@/ui/Kicker";
 import { Markdown } from "@/ui/Markdown";
 import { useNow } from "@/ui/useNow";
@@ -39,8 +39,6 @@ export default function TopicScreen() {
   const [primerOpen, setPrimerOpen] = useState(false);
   const primerVersions = useTargetVersions("topic_primer", id).entries.length;
   const [versionsOpen, setVersionsOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  const hideToast = useCallback(() => setToast(null), []);
 
   const topic = data.topics.find((candidate) => candidate.id === id);
   const primer = data.topicPrimers.find((candidate) => candidate.topicId === id);
@@ -158,10 +156,9 @@ export default function TopicScreen() {
         target={{ kind: "topic_primer", id }}
         visible={versionsOpen}
         onClose={() => setVersionsOpen(false)}
-        onRestored={(version) => setToast(`Restored version ${version}`)}
+        onRestored={(version) => showToast({ message: `Restored version ${version}` })}
       />
     </Screen>
-    {toast ? <Toast message={toast} onHide={hideToast} /> : null}
     </View>
   );
 }

@@ -541,6 +541,11 @@ describe("relativeTime and rowPreview", () => {
     expect(rowPreview(fromLibrary)).toBe(
       "Your library: Buybacks shrink the share count.",
     );
+    expect(
+      rowPreview([
+        { label: "background", text: "- A higher **term premium**, *not* [growth](https://example.com/a), 2 * 3", citations: [] },
+      ]),
+    ).toBe("A higher term premium, not growth, 2 * 3");
     expect(rowPreview([])).toBe("");
   });
 });

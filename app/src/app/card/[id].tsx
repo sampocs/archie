@@ -12,7 +12,6 @@ import { Composer } from "@/ask/Composer";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 import { useCardChat } from "@/ask/useCardChat";
 import { useChat } from "@/ask/useChats";
-import { dropCard } from "@/db/actions";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { VersionsSheet } from "@/edits/VersionsSheet";
@@ -31,7 +30,7 @@ import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { haptic } from "@/ui/haptics";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { Kicker } from "@/ui/Kicker";
 import { MoreMenu, type MenuItem } from "@/ui/NativeMenu";
 import { Toast } from "@/ui/Toast";
@@ -142,8 +141,7 @@ function CardPage({
   }, [returnOnEdit, router]);
 
   function remove(): void {
-    dropCard(db, cardId);
-    haptic("success");
+    deleteWithUndo("card", cardId);
     router.back();
   }
 

@@ -4,9 +4,9 @@ import {
   createCollection,
   editCollectionItemNote,
   moveCollectionItem,
-  removeCollectionItem,
 } from "@/db/actions";
 import { db } from "@/db/client";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { haptic } from "@/ui/haptics";
 import type { MenuItem } from "@/ui/NativeMenu";
 
@@ -67,10 +67,7 @@ export function postMenuItems(item: CollectionItemRow, collections: CollectionWi
       label: "Remove",
       icon: "trash",
       destructive: true,
-      onPress: () => {
-        removeCollectionItem(db, item.id);
-        haptic("success");
-      },
+      onPress: () => deleteWithUndo("post", item.id),
     },
   ];
 }

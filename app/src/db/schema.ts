@@ -139,7 +139,8 @@ export const outbox = sqliteTable("outbox", {
   // JSON-encoded action payload.
   payload: text("payload").notNull(),
   createdAt: text("created_at").notNull(),
-  status: text("status", { enum: ["pending", "rejected"] }).notNull(),
+  // "held": a delete waiting out its Undo; it isn't sent until released (db/heldDelete.ts).
+  status: text("status", { enum: ["pending", "held", "rejected"] }).notNull(),
   error: text("error"),
 });
 

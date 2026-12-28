@@ -2,6 +2,7 @@ import * as WebBrowser from "expo-web-browser";
 
 import { deleteSource, judgeSender } from "@/db/actions";
 import { db } from "@/db/client";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { haptic } from "@/ui/haptics";
 
 import { isGmailForwarding } from "./confirmations";
@@ -30,12 +31,12 @@ export async function confirmSignup(source: Pick<SourceRow, "id" | "confirmUrl" 
   }
 
   if (!isGmailForwarding(source)) judgeSender(db, source.id, "allowed");
-  dismissSignup(source.id);
+  deleteSource(db, source.id);
+  haptic("success");
   return true;
 }
 
 /** Deletes a confirmation email without opening its link. */
 export function dismissSignup(sourceId: string): void {
-  deleteSource(db, sourceId);
-  haptic("success");
+  deleteWithUndo("source", sourceId);
 }

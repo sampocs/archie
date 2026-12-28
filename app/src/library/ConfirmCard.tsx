@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { Fragment, useCallback, useState, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import type { SenderStatus } from "@/db/actions";
@@ -8,7 +8,7 @@ import { Card } from "@/theme/components/Card";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { relativeTime } from "@/ask/sections";
-import { Toast } from "@/ui/Toast";
+import { showToast } from "@/ui/toasts";
 import { useNow } from "@/ui/useNow";
 
 import { confirmFrom, confirmHeadline, confirmToast } from "./confirmations";
@@ -19,54 +19,48 @@ import { senderFrom, senderHeadline, senderSubject, senderToast } from "./sender
 
 const TILE_SIZE = 30;
 
-/** Every waiting signup confirmation as a card, plus the toast shown after one is confirmed (its card is gone by then). */
+/** Every waiting signup confirmation as a card. */
 export function ConfirmCards({ confirmations }: { confirmations: LibrarySource[] }) {
   return (
     <NoticeCards
       sources={confirmations}
-      renderCard={(source, showToast) => <ConfirmCard source={source} onConfirmed={showToast} />}
+      renderCard={(source) => <ConfirmCard source={source} />}
     />
   );
 }
 
-/** Every newsletter waiting on its sender's Allow or Block as a card, plus the toast shown after one is decided. */
+/** Every newsletter waiting on its sender's Allow or Block as a card. */
 export function SenderCards({ pendingSenders }: { pendingSenders: LibrarySource[] }) {
   return (
     <NoticeCards
       sources={pendingSenders}
-      renderCard={(source, showToast) => <SenderCard source={source} onJudged={showToast} />}
+      renderCard={(source) => <SenderCard source={source} />}
     />
   );
 }
 
-/** A stack of cards, one per source, with the toast a card raises once it has done its job (and is gone). */
+/** A stack of cards, one per source. */
 function NoticeCards(props: {
   sources: LibrarySource[];
-  renderCard: (source: LibrarySource, showToast: (message: string) => void) => ReactNode;
+  renderCard: (source: LibrarySource) => ReactNode;
 }) {
   const theme = useTheme();
-  const [toast, setToast] = useState<string | null>(null);
-  const hideToast = useCallback(() => setToast(null), []);
+  if (props.sources.length === 0) return null;
 
   return (
-    <>
-      {props.sources.length > 0 ? (
-        <View style={{ gap: theme.spacing.md }}>
-          {props.sources.map((source) => (
-            <Fragment key={source.id}>{props.renderCard(source, setToast)}</Fragment>
-          ))}
-        </View>
-      ) : null}
-      {toast ? <Toast message={toast} onHide={hideToast} /> : null}
-    </>
+    <View style={{ gap: theme.spacing.md }}>
+      {props.sources.map((source) => (
+        <Fragment key={source.id}>{props.renderCard(source)}</Fragment>
+      ))}
+    </View>
   );
 }
 
-function ConfirmCard({ source, onConfirmed }: { source: LibrarySource; onConfirmed: (toast: string) => void }) {
+function ConfirmCard({ source }: { source: LibrarySource }) {
   const now = useNow();
 
   async function confirm(): Promise<void> {
-    if (await confirmSignup(source)) onConfirmed(confirmToast(source));
+    if (await confirmSignup(source)) showToast({ message: confirmToast(source) });
   }
 
   return (
@@ -88,12 +82,12 @@ function ConfirmCard({ source, onConfirmed }: { source: LibrarySource; onConfirm
   );
 }
 
-function SenderCard({ source, onJudged }: { source: LibrarySource; onJudged: (toast: string) => void }) {
+function SenderCard({ source }: { source: LibrarySource }) {
   const now = useNow();
 
   function judge(status: SenderStatus): void {
     judgeNewsletterSender(source.id, status);
-    onJudged(senderToast(source, status));
+    showToast({ message: senderToast(source, status) });
   }
 
   return (

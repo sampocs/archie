@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Linking } from "react-native";
 
 import { openChat } from "@/ask/openChat";
-import { deleteSource, goDeeper, queuePrimer, setCardsOff, setRead, setSourceTopic } from "@/db/actions";
+import { goDeeper, queuePrimer, setCardsOff, setRead, setSourceTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import type * as schema from "@/db/schema";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu, type MenuItem } from "@/ui/NativeMenu";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
@@ -30,6 +31,8 @@ type ItemMenuProps = {
   summaryVersions: number;
   primerVersions: number;
   onOpenVersions: (kind: "summary" | "primer") => void;
+  // Called just before the item goes, while its page is still showing it.
+  onDelete: () => void;
 };
 type Panel = "topic" | "snooze" | "episodes" | null;
 
@@ -46,6 +49,7 @@ export function ItemMenu({
   summaryVersions,
   primerVersions,
   onOpenVersions,
+  onDelete,
 }: ItemMenuProps) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
@@ -146,8 +150,8 @@ export function ItemMenu({
       destructive: true,
       startsGroup: true,
       onPress: () => {
-        deleteSource(db, source.id);
-        haptic("success");
+        onDelete();
+        deleteWithUndo("source", source.id);
         router.back();
       },
     },

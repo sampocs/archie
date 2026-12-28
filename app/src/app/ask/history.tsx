@@ -3,17 +3,17 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ChatRow } from "@/ask/ChatRow";
-import { confirmDeleteChat, promptChatName } from "@/ask/chatPrompts";
+import { promptChatName } from "@/ask/chatPrompts";
 import { historyGroups, matchesChatQuery } from "@/ask/sections";
 import { useChats, type ChatListItem } from "@/ask/useChats";
-import { deleteConversation, renameConversation } from "@/db/actions";
+import { renameConversation } from "@/db/actions";
 import { db } from "@/db/client";
 import { SwipeRow } from "@/library/SwipeRow";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
 import { useTheme } from "@/theme/useTheme";
-import { haptic } from "@/ui/haptics";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { LongPressMenu, type MenuItem } from "@/ui/NativeMenu";
 import { useNow } from "@/ui/useNow";
 
@@ -77,10 +77,7 @@ function HistoryRow({ chat: { conversation, lastAnswer }, now }: { chat: ChatLis
           label: "Delete",
           tone: "missed",
           testID: `swipe-delete-chat-${conversation.id}`,
-          onPress: () => {
-            deleteConversation(db, conversation.id);
-            haptic("success");
-          },
+          onPress: () => deleteWithUndo("chat", conversation.id),
         },
       ]}
     >
@@ -91,7 +88,7 @@ function HistoryRow({ chat: { conversation, lastAnswer }, now }: { chat: ChatLis
   );
 }
 
-/** A History row's long-press menu: Rename, then Delete (after its confirmation) in red. */
+/** A History row's long-press menu: Rename, then Delete in red. */
 function chatMenuItems(conversation: { id: string; title: string }): MenuItem[] {
   return [
     {
@@ -111,11 +108,7 @@ function chatMenuItems(conversation: { id: string; title: string }): MenuItem[] 
       testID: "ask-menu-delete",
       icon: "trash",
       destructive: true,
-      onPress: () =>
-        confirmDeleteChat(() => {
-          deleteConversation(db, conversation.id);
-          haptic("success");
-        }),
+      onPress: () => deleteWithUndo("chat", conversation.id),
     },
   ];
 }

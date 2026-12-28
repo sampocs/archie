@@ -18,6 +18,7 @@ import {
   refetchAndShowOnSource,
   showOnSource,
   undoByTarget,
+  type EnqueueOptions,
   type Tx,
   type UndoRule,
 } from "./outbox";
@@ -384,10 +385,11 @@ export function readLater(db: AppDb, sourceId: string): void {
 
 const deleteSourceAction = defineAction("delete_source", showOnSource);
 
-export function deleteSource(db: AppDb, sourceId: string): void {
-  db.transaction((tx) => {
+/** Returns the outbox entry's id, as every delete that can be held for its Undo does (db/heldDelete.ts). */
+export function deleteSource(db: AppDb, sourceId: string, options?: EnqueueOptions): string {
+  return db.transaction((tx) => {
     updateSource(tx, sourceId, { deletedAt: new Date().toISOString() });
-    enqueue(tx, deleteSourceAction, { id: sourceId });
+    return enqueue(tx, deleteSourceAction, { id: sourceId }, options);
   });
 }
 
@@ -647,11 +649,11 @@ export function reviewCard(db: AppDb, input: ReviewInput): string {
 
 const dropCardAction = defineAction("drop_card", refetch);
 
-/** Drop (in review) and Remove (on the item page): the card goes, and the server saves a "not this" preference. */
-export function dropCard(db: AppDb, cardId: string): void {
-  db.transaction((tx) => {
+/** Remove card: the card goes, and the server saves a "not this" preference. */
+export function dropCard(db: AppDb, cardId: string, options?: EnqueueOptions): string {
+  return db.transaction((tx) => {
     tx.update(schema.cards).set({ deletedAt: new Date().toISOString() }).where(eq(schema.cards.id, cardId)).run();
-    enqueue(tx, dropCardAction, { id: cardId });
+    return enqueue(tx, dropCardAction, { id: cardId }, options);
   });
 }
 
@@ -851,10 +853,10 @@ export function moveCollectionItem(db: AppDb, itemId: string, collectionId: stri
   });
 }
 
-export function removeCollectionItem(db: AppDb, itemId: string): void {
-  db.transaction((tx) => {
+export function removeCollectionItem(db: AppDb, itemId: string, options?: EnqueueOptions): string {
+  return db.transaction((tx) => {
     updateCollectionItem(tx, itemId, { deletedAt: new Date().toISOString() });
-    enqueue(tx, updateCollectionItemAction, { id: itemId, deleted: true });
+    return enqueue(tx, updateCollectionItemAction, { id: itemId, deleted: true }, options);
   });
 }
 
@@ -1010,14 +1012,14 @@ export function renameConversation(db: AppDb, conversationId: string, title: str
 const deleteConversationAction = defineAction("delete_conversation", refetch);
 
 /** Deletes a saved chat (cards made from it stay in Review). */
-export function deleteConversation(db: AppDb, conversationId: string): void {
+export function deleteConversation(db: AppDb, conversationId: string, options?: EnqueueOptions): string {
   const now = new Date().toISOString();
-  db.transaction((tx) => {
+  return db.transaction((tx) => {
     tx.update(schema.conversations)
       .set({ deletedAt: now, updatedAt: now })
       .where(eq(schema.conversations.id, conversationId))
       .run();
-    enqueue(tx, deleteConversationAction, { id: conversationId });
+    return enqueue(tx, deleteConversationAction, { id: conversationId }, options);
   });
 }
 

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
 import { MAKE_CARDS_MESSAGE } from "@/ask/cardSets";
@@ -55,7 +55,7 @@ import { useOnline } from "@/ui/useOnline";
 import { primerMarkdown, wordCount } from "@/library/primer";
 import { BOOK_KIND, CHAT_KIND, kindLabel } from "@/ui/sourceLabels";
 import { parseSummary } from "@/ui/summaryContent";
-import { Toast } from "@/ui/Toast";
+import { showToast } from "@/ui/toasts";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 type SourceRow = typeof schema.sources.$inferSelect;
@@ -67,7 +67,10 @@ export default function SourceScreen() {
   const libraryData = useLibraryData();
   const askAvailable = useAskAvailable();
   const online = useOnline();
-  const { data: sources } = useLiveQuery(db.select().from(schema.sources).where(eq(schema.sources.id, id)), [id]);
+  const { data: sources, updatedAt: sourcesRead } = useLiveQuery(
+    db.select().from(schema.sources).where(eq(schema.sources.id, id)),
+    [id],
+  );
   const { data: artifacts } = useLiveQuery(
     db
       .select()
@@ -91,18 +94,16 @@ export default function SourceScreen() {
   const [finishOpen, setFinishOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [originalOpen, setOriginalOpen] = useState(false);
-  const [queuedToast, setQueuedToast] = useState(false);
+  // The item as it was when deleted from this page, which keeps showing it while it slides away.
+  const [leaving, setLeaving] = useState<SourceRow | null>(null);
   // The ref blocks a second tap within the same render; the state disables the button once it re-renders.
   const refreshStarted = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
-  const hideToast = useCallback(() => setQueuedToast(false), []);
   const summaryVersions = useTargetVersions("summary", id).entries.length;
   const primerVersions = useTargetVersions("primer", id).entries.length;
   const [versionsOf, setVersionsOf] = useState<"summary" | "primer" | null>(null);
-  const [restoredToast, setRestoredToast] = useState<string | null>(null);
-  const hideRestoredToast = useCallback(() => setRestoredToast(null), []);
 
-  const source = sources[0];
+  const source = leaving ?? sources[0];
   const mergedIntoId = source?.deletedAt ? source.mergedIntoId : null;
 
   // A duplicate share is tombstoned and points at the source that won; follow it instead of showing the dead row.
@@ -110,7 +111,19 @@ export default function SourceScreen() {
     if (mergedIntoId) router.replace(`/source/${mergedIntoId}`);
   }, [mergedIntoId, router]);
 
-  if (!source || source.deletedAt) return <Screen title="Source" />;
+  if (!source || source.deletedAt) {
+    // A merged item is on its way to the one that won; the first read hasn't said anything yet.
+    const gone = sourcesRead !== undefined && !mergedIntoId;
+    return (
+      <Screen title="" onBack={router.back}>
+        {gone ? (
+          <Text testID="item-gone" tone="ink2">
+            This item was removed.
+          </Text>
+        ) : null}
+      </Screen>
+    );
+  }
 
   const starred = source.favoritedAt !== null;
   const isConfirmation = source.confirmUrl !== null;
@@ -163,7 +176,15 @@ export default function SourceScreen() {
   function addToQueue(): void {
     readLater(db, source.id);
     haptic("success");
-    setQueuedToast(true);
+    // Undo sends the reverse action rather than cancelling the first, which may already have synced.
+    showToast({
+      message: "Added to your queue",
+      actionLabel: "Undo",
+      onAction: () => {
+        returnToInbox(db, source.id);
+        haptic("light");
+      },
+    });
   }
 
   return (
@@ -207,6 +228,7 @@ export default function SourceScreen() {
                 summaryVersions={summaryVersions}
                 primerVersions={primerVersions}
                 onOpenVersions={setVersionsOf}
+                onDelete={() => setLeaving(source)}
               />
             </View>
           )
@@ -318,7 +340,7 @@ export default function SourceScreen() {
               target={versionsOf ? { kind: versionsOf, id: source.id } : null}
               visible={versionsOf !== null}
               onClose={() => setVersionsOf(null)}
-              onRestored={(version) => setRestoredToast(`Restored version ${version}`)}
+              onRestored={(version) => showToast({ message: `Restored version ${version}` })}
             />
           </>
         )}
@@ -334,19 +356,6 @@ export default function SourceScreen() {
         ) : null}
         <FullEmailSheet sourceId={source.id} visible={emailOpen} onClose={() => setEmailOpen(false)} />
       </Screen>
-      {/* Undo sends the reverse action rather than cancelling the first, which may already have synced. */}
-      {restoredToast ? <Toast message={restoredToast} onHide={hideRestoredToast} /> : null}
-      {queuedToast ? (
-        <Toast
-          message="Added to your queue"
-          actionLabel="Undo"
-          onAction={() => {
-            returnToInbox(db, source.id);
-            haptic("light");
-          }}
-          onHide={hideToast}
-        />
-      ) : null}
     </View>
   );
 }

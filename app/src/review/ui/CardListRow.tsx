@@ -2,13 +2,11 @@ import { useRouter } from "expo-router";
 import { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
-import { dropCard } from "@/db/actions";
-import { db } from "@/db/client";
 import { SwipeRow } from "@/library/SwipeRow";
 import type { CardRow } from "@/review/types";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { haptic } from "@/ui/haptics";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 
 // A highlighted row's tint: the partly signal at 12% (hex alpha), over the row's surface.
 const HIGHLIGHT_ALPHA = "1F";
@@ -73,10 +71,7 @@ export function CardListRow({
           label: "Remove",
           tone: "missed",
           testID: `${testIDPrefix}-remove-${index}`,
-          onPress: () => {
-            dropCard(db, card.id);
-            haptic("success");
-          },
+          onPress: () => deleteWithUndo("card", card.id),
         },
       ]}
     >

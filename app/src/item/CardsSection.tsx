@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { VersionsSheet } from "@/edits/VersionsSheet";
@@ -11,7 +11,7 @@ import { CardListRow } from "@/review/ui/CardListRow";
 import { useReviewData } from "@/review/useReviewData";
 import { Text } from "@/theme/components/Text";
 import { GroupedList } from "@/ui/GroupedList";
-import { Toast } from "@/ui/Toast";
+import { showToast } from "@/ui/toasts";
 import { useNow } from "@/ui/useNow";
 
 export type CardsOf = { kind: "source"; id: string } | { kind: "take"; id: string };
@@ -25,8 +25,6 @@ export function CardsSection({ of, backLabel }: { of: CardsOf; backLabel?: strin
   const data = useReviewData();
   const now = useNow();
   const [versionsOf, setVersionsOf] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const hideToast = useCallback(() => setToast(null), []);
   const cards = orderCards(
     data.cards.filter((card) => (of.kind === "source" ? card.sourceId === of.id : card.takeId === of.id)),
   );
@@ -73,9 +71,8 @@ export function CardsSection({ of, backLabel }: { of: CardsOf; backLabel?: strin
       target={versionsOf ? { kind: "card", id: versionsOf } : null}
       visible={versionsOf !== null}
       onClose={() => setVersionsOf(null)}
-      onRestored={(version) => setToast(`Restored version ${version}`)}
+      onRestored={(version) => showToast({ message: `Restored version ${version}` })}
     />
-    {toast ? <Toast message={toast} onHide={hideToast} /> : null}
     </>
   );
 }

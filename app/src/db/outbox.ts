@@ -1,6 +1,6 @@
 import { randomUUID } from "expo-crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { AppDb } from "./client";
 import * as schema from "./schema";
@@ -31,16 +31,39 @@ export function defineAction(type: string, undo: UndoRule): OutboxAction {
   return { type };
 }
 
-/** Records an action to send, in the same transaction as its optimistic edit, and asks for a sync once that commits. */
-export function enqueue(tx: Tx, action: OutboxAction, payload: Record<string, unknown>): void {
+/** `held`: record the action without sending it, until `releaseHeld` (or the next launch) lets it go. */
+export type EnqueueOptions = { held?: boolean };
+
+/**
+ * Records an action to send, in the same transaction as its optimistic edit, and asks for a sync once that commits.
+ * Returns the entry's id.
+ */
+export function enqueue(
+  tx: Tx,
+  action: OutboxAction,
+  payload: Record<string, unknown>,
+  { held = false }: EnqueueOptions = {},
+): string {
+  const id = randomUUID();
   tx.insert(schema.outbox)
     .values({
-      id: randomUUID(),
+      id,
       type: action.type,
       payload: JSON.stringify(payload),
       createdAt: new Date().toISOString(),
-      status: "pending",
+      status: held ? "held" : "pending",
     })
+    .run();
+  if (!held) announceQueued();
+  return id;
+}
+
+/** Sends a held action. With no id, sends every held one: at launch, those the app closed on. */
+export function releaseHeld(db: AppDb, id?: string): void {
+  const held = eq(schema.outbox.status, "held");
+  db.update(schema.outbox)
+    .set({ status: "pending" })
+    .where(id === undefined ? held : and(held, eq(schema.outbox.id, id)))
     .run();
   announceQueued();
 }

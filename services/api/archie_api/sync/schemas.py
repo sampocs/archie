@@ -122,6 +122,8 @@ class SourceOut(pydantic.BaseModel):
     cards_off: bool
     favorited_at: datetime.datetime | None
     published_at: datetime.datetime | None
+    word_count: int | None
+    duration_seconds: int | None
     confirm_url: str | None
     note_markdown: str | None
     note_edited_at: datetime.datetime | None

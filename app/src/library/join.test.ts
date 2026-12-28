@@ -34,6 +34,8 @@ const source = (overrides: Partial<SourceRow>): SourceRow => ({
   cardsOff: 0,
   favoritedAt: null,
   publishedAt: null,
+  wordCount: null,
+  durationSeconds: null,
   confirmUrl: null,
   noteMarkdown: null,
   noteEditedAt: null,

@@ -504,6 +504,10 @@ class Source(Base):
     # When an article or episode came out (its page's or feed item's day); null when unknown and for newsletters,
     # which are sent and saved the same day (`created_at`).
     published_at: Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP)
+    # How long the current text is (`pipeline.write_artifact` keeps both in step with it), for the item page's times:
+    # its words, and an episode's or video's running time (else null). Both are null until the text is stored.
+    word_count: Mapped[int | None] = mapped_column(sqlalchemy.Integer)
+    duration_seconds: Mapped[int | None] = mapped_column(sqlalchemy.Integer)
     # Set on a newsletter that is a signup confirmation: the https link that confirms it. Such a source is ready at
     # once, never processed, and left out of briefs; the phone shows it as a confirm card.
     confirm_url: Mapped[str | None] = mapped_column(sqlalchemy.String(2048))

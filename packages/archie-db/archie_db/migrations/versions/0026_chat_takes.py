@@ -3,8 +3,8 @@
 A card set may propose takes next to its cards (`takes`, `kept_takes`). A take gains its counterpoint, the facts found
 for and against it (with where the look-up stands) and the sources it came from.
 
-Revision ID: 0025
-Revises: 0024
+Revision ID: 0026
+Revises: 0025
 Create Date: 2026-12-28
 """
 
@@ -14,8 +14,8 @@ import sqlalchemy
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0025"
-down_revision: str | None = "0024"
+revision = "0026"
+down_revision: str | None = "0025"
 branch_labels: str | None = None
 depends_on: str | None = None
 

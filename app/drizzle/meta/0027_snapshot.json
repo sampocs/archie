@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7a86cd34-9168-491f-b2b1-56b884d04ee8",
+  "id": "6568ae58-24e2-4675-8fda-be91d635968b",
   "prevId": "6f6bc328-e748-4bdf-a70d-02dc6b29825f",
   "tables": {
     "artifacts": {
@@ -297,14 +297,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "takes": {
-          "name": "takes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
-        },
         "status": {
           "name": "status",
           "type": "text",
@@ -321,13 +313,6 @@
         },
         "kept": {
           "name": "kept",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "kept_takes": {
-          "name": "kept_takes",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -1467,6 +1452,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "word_count": {
+          "name": "word_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "duration_seconds": {
+          "name": "duration_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "confirm_url": {
           "name": "confirm_url",
           "type": "text",
@@ -1689,36 +1688,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "counterpoint": {
-          "name": "counterpoint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "facts": {
-          "name": "facts",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
-        },
-        "facts_status": {
-          "name": "facts_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "source_ids": {
-          "name": "source_ids",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'[]'"
         },
         "created_at": {
           "name": "created_at",

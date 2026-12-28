@@ -663,3 +663,41 @@ def test_0021_deletes_quiz_cards_and_jobs_drops_their_columns_and_downgrade_rest
     with engine.begin() as connection:
         connection.execute(sqlalchemy.text("TRUNCATE users RESTART IDENTITY CASCADE"))
     engine.dispose()
+
+
+def test_0025_fills_each_sources_length_from_its_current_text(test_database_url: str) -> None:
+    """Words match the pipeline's own count, timed text gets its running time, and only filled rows are re-pulled."""
+    migrate.downgrade(test_database_url)
+    migrate.upgrade(test_database_url, "0024")
+    engine = session.engine_for(test_database_url)
+    with engine.begin() as connection:
+        for statement in (
+            "INSERT INTO users (apple_sub, ingest_token) VALUES ('sub', 'token')",
+            "INSERT INTO sources (id, user_id, url, normalized_url, kind, state, intent, change_seq) "
+            "SELECT gen_random_uuid(), users.id, name, name, 'link', 'inbox', 'queue', 0 "
+            "FROM users, unnest(ARRAY['plain', 'timed', 'episode', 'none']) AS name",
+            "INSERT INTO source_artifacts (id, user_id, source_id, kind, version, content, is_current, change_seq) "
+            "SELECT gen_random_uuid(), user_id, id, 'text', version, content::jsonb, version = 2, 0 "
+            "FROM sources JOIN (VALUES "
+            """('plain', 1, '{"text": "an older text"}'), """
+            """('plain', 2, '{"text": " one\\n\\ntwo "}'), """
+            """('episode', 2, '{"text": "a", "episode": {"duration_s": 90}, """
+            """"segments": [{"start": 80, "text": "a"}]}'), """
+            """('timed', 2, '{"text": "a b c", "segments": [{"start": 0, "text": "a b"}, """
+            """{"start": 61.7, "text": "c"}]}')"""
+            ") AS texts (name, version, content) ON texts.name = sources.url",
+        ):
+            connection.exec_driver_sql(statement)
+
+    migrate.upgrade(test_database_url)
+
+    with engine.begin() as connection:
+        rows = connection.exec_driver_sql("SELECT url, word_count, duration_seconds, change_seq > 0 FROM sources").all()
+        connection.exec_driver_sql("TRUNCATE users RESTART IDENTITY CASCADE")
+    engine.dispose()
+    assert {tuple(row) for row in rows} == {
+        ("plain", 2, None, True),
+        ("timed", 3, 62, True),
+        ("episode", 1, 90, True),
+        ("none", None, None, False),
+    }

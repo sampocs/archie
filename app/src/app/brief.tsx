@@ -351,18 +351,16 @@ function WorthReading({
 }
 
 const styles = StyleSheet.create({
-  title: { gap: 4, paddingHorizontal: 6 },
+  title: { gap: 4 },
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
-    paddingHorizontal: 6,
   },
   domainHeading: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 6,
   },
   domainSquare: { width: 10, height: 10, borderRadius: 3 },
   domainLabel: {

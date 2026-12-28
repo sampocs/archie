@@ -74,8 +74,11 @@ appId: com.sampocs.archie
     id: "item-finish"
 - tapOn:
     id: "finish-skimmed"
-# Ticked by default, with the offline line under it.
-- assertVisible: "✓, Make cards, Offline · they'll wait on Today until you're back"
+# Starts unticked; tick it.
+- assertNotVisible: "✓, Make cards"
+- tapOn:
+    id: "finish-make-cards"
+- assertVisible: "✓, Make cards"
 - tapOn:
     id: "finish-save"
 - extendedWaitUntil:
@@ -140,7 +143,10 @@ appId: com.sampocs.archie
 - tapOn:
     id: "intent-finished"
 - assertVisible: "How far did you get?"
-- assertVisible: "Pick them on Today once the summary is ready"
+- assertNotVisible: "✓, Make cards"
+- tapOn:
+    id: "capture-make-cards"
+- assertVisible: "✓, Make cards"
 - tapOn:
     id: "add-save"
 - tapOn:

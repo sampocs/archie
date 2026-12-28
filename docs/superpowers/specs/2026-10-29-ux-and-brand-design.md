@@ -166,7 +166,7 @@ The layout is a hybrid of the two explored options: a question on the page that 
 ### Share sheet and ＋
 - The iOS share sheet shows the Archie icon. Tapping it opens Archie's sheet, and the app behind scales back.
 - The item **matches on its own.** It shows a shimmer, then the artwork, title and domain fade in.
-- **Finished** reveals "How far did you get?" (Skimmed / All of it), "Anything confusing?" with a mic, and a Make cards switch.
+- **Finished** reveals "How far did you get?" (Skimmed / All of it), a Make cards checkbox (off by default), and "Anything confusing?" with a mic. Mark as done asks the same questions with the same controls.
 - **Queue it** reveals the **Prep me** toggle.
 - **Save** draws a check with a context-aware message, then the sheet auto-dismisses. The shortest path is two taps: Finished, then Save.
 - The ＋ tab uses the same sheet.

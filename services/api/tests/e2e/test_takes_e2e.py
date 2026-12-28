@@ -1,6 +1,6 @@
 """Takes through the real API: write, edit, clean up, restore, change kind and delete; pull takes and versions.
 
-A save that makes a version queues that version's next step (`take_cards`, or `clean_take` with Clean it up on); a save
+A save that makes a version queues that version's next step (`take_facts`, or `clean_take` with Clean it up on); a save
 with an unchanged body makes no version and queues nothing. A take is never a source.
 """
 
@@ -108,7 +108,7 @@ def _set_version(live_stack: LiveStack, *, version_id: str, body: str, clean_fai
 
 
 def _add_take_card(live_stack: LiveStack, *, take_id: str, version_id: str) -> str:
-    """A card as take_cards writes it."""
+    """A card a chat about the take added."""
     card_id = uuid.uuid4()
     with _db(live_stack) as db:
         take = db.get_one(models.Take, uuid.UUID(take_id))
@@ -129,7 +129,7 @@ def _add_take_card(live_stack: LiveStack, *, take_id: str, version_id: str) -> s
     return str(card_id)
 
 
-def test_writing_a_take_makes_version_one_and_queues_its_cards(live_stack: LiveStack, authed: httpx.Client) -> None:
+def test_writing_a_take_makes_version_one_and_queues_its_facts(live_stack: LiveStack, authed: httpx.Client) -> None:
     """The title is stored with whitespace collapsed; the body is version 1 as written; no source is made."""
     take_id, version_id = _save(authed, title="  The argument   for crypto ", body=f"  {BODY}\n")
 
@@ -151,7 +151,7 @@ def test_writing_a_take_makes_version_one_and_queues_its_cards(live_stack: LiveS
         False,
     )
     assert rows["sources"] == []
-    assert _queued(live_stack) == [(models.JobKind.TAKE_CARDS.value, version_id)]
+    assert _queued(live_stack) == [(models.JobKind.TAKE_FACTS.value, version_id)]
     assert _queued_embeds(live_stack) == [take_id]
 
 
@@ -168,7 +168,7 @@ def test_clean_it_up_leaves_the_body_empty_and_queues_the_cleanup(live_stack: Li
 def test_an_unchanged_body_makes_no_version_but_saves_the_title_and_kind(
     live_stack: LiveStack, authed: httpx.Client
 ) -> None:
-    """Fixing a title or the kind keeps the take's version (and so its date), and queues nothing."""
+    """Fixing a title or the kind keeps the take's version (and so its date); the new claim's facts are looked up."""
     take_id, first = _save(authed)
     before = _by_id(_rows(authed)["takes"], take_id)
 
@@ -179,7 +179,7 @@ def test_an_unchanged_body_makes_no_version_but_saves_the_title_and_kind(
     assert (take["title"], take["kind"], take["current_version"]) == ("Crypto, the case", "opinion", 1)
     assert take["change_seq"] > before["change_seq"]
     assert [row["id"] for row in rows["take_versions"]] == [first]
-    assert _queued(live_stack) == [(models.JobKind.TAKE_CARDS.value, first)]
+    assert _queued(live_stack) == [(models.JobKind.TAKE_FACTS.value, first)] * 2
 
 
 def test_an_edit_makes_the_next_version_and_clean_on_alone_asks_for_a_cleanup(
@@ -199,8 +199,8 @@ def test_an_edit_makes_the_next_version_and_clean_on_alone_asks_for_a_cleanup(
     ]
     assert _by_id(rows["takes"], take_id)["current_version"] == 3
     assert _queued(live_stack) == [
-        (models.JobKind.TAKE_CARDS.value, first),
-        (models.JobKind.TAKE_CARDS.value, second),
+        (models.JobKind.TAKE_FACTS.value, first),
+        (models.JobKind.TAKE_FACTS.value, second),
         (models.JobKind.CLEAN_TAKE.value, third),
     ]
     # Three saves, one waiting `embed`: the job reads the take when it runs.
@@ -222,7 +222,7 @@ def test_saving_while_the_cleanup_runs_compares_against_the_raw_text(
 def test_restoring_copies_an_earlier_version_without_cleaning_it_again(
     live_stack: LiveStack, authed: httpx.Client
 ) -> None:
-    """The copy keeps the cleaned body, the raw text and the cleaned flag, and gets fresh cards."""
+    """The copy keeps the cleaned body, the raw text and the cleaned flag, and gets its facts looked up."""
     take_id, first = _save(authed, body=RAMBLE, clean=True)
     _set_version(live_stack, version_id=first, body=CLEANED, clean_failed=False)
     _save(authed, take_id=take_id, body=EDITED)
@@ -235,7 +235,7 @@ def test_restoring_copies_an_earlier_version_without_cleaning_it_again(
     copy = _by_id(rows["take_versions"], restored)
     assert (copy["version"], copy["body"], copy["raw_body"], copy["cleaned"]) == (3, CLEANED, RAMBLE, True)
     assert _by_id(rows["takes"], take_id)["current_version"] == 3
-    assert _queued(live_stack)[-1] == (models.JobKind.TAKE_CARDS.value, restored)
+    assert _queued(live_stack)[-1] == (models.JobKind.TAKE_FACTS.value, restored)
 
 
 def test_restoring_a_version_whose_cleanup_never_finished_uses_its_raw_text(
@@ -250,11 +250,11 @@ def test_restoring_a_version_whose_cleanup_never_finished_uses_its_raw_text(
 
     copy = _by_id(_rows(authed)["take_versions"], restored)
     assert (copy["version"], copy["body"], copy["raw_body"], copy["cleaned"]) == (3, RAMBLE, RAMBLE, True)
-    assert _queued(live_stack)[-1] == (models.JobKind.TAKE_CARDS.value, restored)
+    assert _queued(live_stack)[-1] == (models.JobKind.TAKE_FACTS.value, restored)
 
 
 def test_renaming_and_changing_the_kind_make_no_version(live_stack: LiveStack, authed: httpx.Client) -> None:
-    """update_take saves the title (collapsed) and kind on the take alone, and queues nothing."""
+    """update_take saves the title (collapsed) and kind on the take alone; only the new claim queues a look-up."""
     take_id, version_id = _save(authed)
 
     results = _push(authed, _action("update_take", {"id": take_id, "title": " Crypto,  the case ", "kind": "opinion"}))
@@ -269,7 +269,10 @@ def test_renaming_and_changing_the_kind_make_no_version(live_stack: LiveStack, a
         None,
     )
     assert [row["id"] for row in rows["take_versions"]] == [version_id]
-    assert len(_queued(live_stack)) == 1
+    assert _queued(live_stack) == [(models.JobKind.TAKE_FACTS.value, version_id)] * 2
+
+    _push(authed, _action("update_take", {"id": take_id, "title": "Crypto, the case"}))
+    assert len(_queued(live_stack)) == 2
 
 
 def test_deleting_a_take_retires_its_cards_and_refuses_later_changes(
@@ -317,6 +320,25 @@ def test_try_again_re_queues_a_failed_cleanup(live_stack: LiveStack, authed: htt
     # Nothing failed any more, so the second Try again is applied but queues nothing.
     assert _reasons(again) == [None]
     assert _queued(live_stack) == [(models.JobKind.CLEAN_TAKE.value, version_id)] * 2
+
+
+def test_try_again_looks_the_facts_up_after_a_failure_only(live_stack: LiveStack, authed: httpx.Client) -> None:
+    """A take being checked is left alone; one whose look-up gave up is checked again, keeping what it had."""
+    take_id, version_id = _save(authed)
+    fact = {"side": "for", "fact": "It settles $10T a year.", "source": "Visa", "url": "https://example.com"}
+
+    _push(authed, _action("retry_take_facts", {"id": take_id}))
+    assert len(_queued(live_stack)) == 1
+
+    with _db(live_stack) as db:
+        take = db.get_one(models.Take, uuid.UUID(take_id))
+        take.facts, take.facts_status = [fact], models.TakeFactsStatus.FAILED.value
+        db.commit()
+    assert _reasons(_push(authed, _action("retry_take_facts", {"id": take_id}))) == [None]
+
+    row = _by_id(_rows(authed)["takes"], take_id)
+    assert (row["facts"], row["facts_status"]) == ([fact], "checking")
+    assert _queued(live_stack) == [(models.JobKind.TAKE_FACTS.value, version_id)] * 2
 
 
 def test_take_actions_refuse_other_users_and_bad_input(live_stack: LiveStack, authed: httpx.Client) -> None:

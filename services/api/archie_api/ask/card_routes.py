@@ -1,5 +1,6 @@
 """Save or discard a card set Ask proposed: Save turns it into the chat's Library item and its review cards, or, in a
-chat about a library item (any source but a chat item), into that item's review cards.
+chat about a library item (any source but a chat item), into that item's review cards, and writes the takes the owner
+ticked.
 
 Neither calls a model, so each runs in one transaction under the user's write lock. One chat has at most one live
 item (kind `chat`, tied by `chat_conversation_id`): the first Save creates it, later ones update it. The item's primer
@@ -9,7 +10,11 @@ keeps an identical live card (and its review progress), adds the new ones, and r
 reviewed; a reviewed card is never retired, so the owner's review progress survives a reworded or dropped card.
 An item's set follows the same card rules on the item itself: no chat item is made and nothing is written but cards.
 Only cards saved from that chat can be retired there: the worker's cards, ones saved from another chat and ones a
-card-changes proposal in that chat added stay.
+card-changes proposal in that chat added stay. A Save that keeps no cards leaves every card alone, and in a general
+chat makes no item.
+
+A kept take becomes a new one, or adds its reasons to the take the owner already holds: the one it was proposed for,
+unless the owner asked for a new one, or one with the same claim. Its facts are looked up afterwards by the worker.
 """
 
 from __future__ import annotations
@@ -23,7 +28,7 @@ from typing import Annotated, Any
 import fastapi
 import pydantic
 import sqlalchemy
-from archie_db import card_rows, changes, jobs, models, pipeline, versions
+from archie_db import card_rows, changes, jobs, models, pipeline, takes, versions
 from sqlalchemy import orm
 
 from archie_api import deps
@@ -43,16 +48,25 @@ router = fastapi.APIRouter(prefix="/ask", tags=["ask"])
 
 
 class SaveRequest(pydantic.BaseModel):
-    """The indices of the proposal's cards the owner kept: at least one, each once."""
+    """The indices of the proposal's cards and takes the owner kept: at least one in all, each once."""
 
-    kept: list[int] = pydantic.Field(min_length=1)
+    kept: list[int] = []
+    kept_takes: list[int] = []
+    # The takes proposed as additions to one the owner holds, which they want as new takes instead.
+    new_takes: list[int] = []
 
-    @pydantic.field_validator("kept")
+    @pydantic.field_validator("kept", "kept_takes", "new_takes")
     @classmethod
     def _unique(cls, kept: list[int]) -> list[int]:
         if len(set(kept)) != len(kept):
             raise ValueError("an index appears more than once")
         return kept
+
+    @pydantic.model_validator(mode="after")
+    def _not_empty(self) -> SaveRequest:
+        if not self.kept and not self.kept_takes:
+            raise ValueError("nothing was kept")
+        return self
 
 
 @dataclass(frozen=True)
@@ -71,17 +85,25 @@ def save(
     user: Annotated[models.User, fastapi.Depends(deps.current_user)],
 ) -> schemas.CardSetProposalOut:
     """Write the card set to the chat's item (created on the first Save), or to the library item the chat is about,
-    with the kept cards; 409 unless open, 404 when that item is gone."""
+    with the kept cards, and write the kept takes; 409 unless open, 404 when that item is gone."""
     changes.lock_user_writes(db, user.id)
     proposal = _open_proposal(db, user=user, proposal_id=proposal_id)
-    if any(index < 0 or index >= len(proposal.cards) for index in body.kept):
+    take_indices = [*body.kept_takes, *body.new_takes]
+    if not _in_range(body.kept, count=len(proposal.cards)) or not _in_range(take_indices, count=len(proposal.takes)):
         raise fastapi.HTTPException(status_code=422, detail="a kept index is out of range")
 
-    item = _about_source(db, proposal=proposal) or _written_chat_item(db, user=user, proposal=proposal)
-    _keep_cards(db, item=item, proposal=proposal, kept=body.kept)
+    item = _about_source(db, proposal=proposal)
+    if body.kept:
+        item = item or _written_chat_item(db, user=user, proposal=proposal)
+        # Saving cards is the owner asking for them, so it turns cards back on for an item they had turned off.
+        item.cards_off = False
+        changes.touch(item)
+        _keep_cards(db, item=item, proposal=proposal, kept=body.kept)
+    _keep_takes(db, item=item, proposal=proposal, kept=body.kept_takes, as_new=set(body.new_takes))
 
-    proposal.saved_source_id = item.id
+    proposal.saved_source_id = item.id if item is not None else None
     proposal.kept = sorted(body.kept)
+    proposal.kept_takes = sorted(body.kept_takes)
     _set_status(proposal, models.CardSetStatus.SAVED)
     return _committed(db, proposal)
 
@@ -133,18 +155,14 @@ def _open_proposal(db: orm.Session, *, user: models.User, proposal_id: uuid.UUID
 
 
 def _about_source(db: orm.Session, *, proposal: models.CardSetProposal) -> models.Source | None:
-    """The library item the chat is about, cards turned back on, or None for any other chat (a chat item's chat
-    included); a deleted item is a 404."""
+    """The library item the chat is about, or None for any other chat (a chat item's chat included); a deleted item is
+    a 404."""
     conversation = db.get_one(models.Conversation, proposal.conversation_id)
     source = db.get(models.Source, conversation.about_source_id) if conversation.about_source_id is not None else None
     if source is None or source.kind == models.SourceKind.CHAT:
         return None
     if source.deleted_at is not None:
         raise fastapi.HTTPException(status_code=404, detail=NO_SOURCE)
-
-    # Saving is the owner asking for these cards, as for a chat item.
-    source.cards_off = False
-    changes.touch(source)
     return source
 
 
@@ -163,10 +181,8 @@ def _chat_item(db: orm.Session, *, user: models.User, proposal: models.CardSetPr
         )
     ).one_or_none()
 
-    # Saving is the owner asking for these cards, so it turns cards back on for an item they had turned off.
     if existing is not None and existing.deleted_at is None:
         existing.title = proposal.title
-        existing.cards_off = False
         changes.touch(existing)
         return existing, True
 
@@ -305,6 +321,48 @@ def _update_detail(db: orm.Session, *, matched: models.Card, detail: str, chat_m
         instruction=None,
         derived_from=None,
     )
+
+
+def _in_range(indices: Sequence[int], *, count: int) -> bool:
+    return all(0 <= index < count for index in indices)
+
+
+def _keep_takes(
+    db: orm.Session,
+    *,
+    item: models.Source | None,
+    proposal: models.CardSetProposal,
+    kept: Sequence[int],
+    as_new: set[int],
+) -> None:
+    """Write each kept take, or add it to the one the owner holds; `item` is where the takes came from, if anywhere."""
+    proposed = card_set_tools.stored_takes(proposal)
+    source_id = item.id if item is not None else None
+    for index in sorted(kept):
+        take = proposed[index]
+        held = _held_take(db, user_id=proposal.user_id, take=take, is_new=index in as_new)
+        if held is not None:
+            takes.add_to(db, take=held, reasons=take.reasons, counterpoint=take.counterpoint, source_id=source_id)
+            continue
+
+        takes.create(
+            db,
+            user_id=proposal.user_id,
+            title=take.title,
+            reasons=take.reasons,
+            counterpoint=take.counterpoint,
+            source_id=source_id,
+        )
+
+
+def _held_take(db: orm.Session, *, user_id: int, take: card_set_tools.TakeIn, is_new: bool) -> models.Take | None:
+    """The owner's live take a proposed one goes into, or None for a new one. Two takes never share a claim, so the
+    same title counts even when the owner asked for a new one or the take it was meant for is gone."""
+    live = takes.live_takes(db, user_id=user_id)
+    same_claim = next((held for held in live if held.title.casefold() == take.title.casefold()), None)
+    if is_new or take.adds_to_take_id is None:
+        return same_claim
+    return next((held for held in live if held.id == take.adds_to_take_id), same_claim)
 
 
 def _set_status(proposal: models.CardSetProposal, status: models.CardSetStatus) -> None:

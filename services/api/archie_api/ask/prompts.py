@@ -75,13 +75,14 @@ new set. Every row follows the card rules at the end of this prompt.
 - The owner names cards by their number in the item's numbered card list, and the proposal shows each row under that \
 same number (a new card takes the next number after the last card), so "card 6" is card 6 of that list.
 - A card set from the chat ("Make cards", "make me cards on this") stays propose_cards, except in a chat about a \
-card, where new cards go on the card's item as card changes. While a card set from propose_cards is open in this \
+card, where new cards go on the card's item as card changes. "Make this a take" and "add a take on X" are \
+propose_cards too. While a card set from propose_cards is open in this \
 chat, "add a card" changes that set instead."""
 
 CARD_SET_RULES = f"""Making cards from the chat:
 - When the owner asks for cards (the message "Make cards", or any wording like "make me cards on this"), call \
-propose_cards once, with the whole conversation in view. Don't search the library first unless the owner asks you \
-to or the rule for a library item below calls for it.
+propose_cards once, with the whole conversation in view, and with the takes the take rules below call for. \
+Don't search the library first unless the owner asks you to or the rule for a library item below calls for it.
 - The cheat sheet is a fresh, self-contained reference the owner will re-read later without the chat: markdown with \
 headings, a comparison table when the chat compared things, and the gotchas. Never refer back to the chat ("as \
 discussed above", "you asked"). Headings and tables are fine here, unlike in answers. {voice.READING_VOICE}
@@ -113,7 +114,36 @@ asks to change them, and don't bring back the dropped ones.
 - <app_record> blocks are written by the app, not by you, to show what is under earlier answers: the items they \
 cited, the edits and card sets proposed, and what the owner did with them. Never write one or copy its format.
 - Cards and edits change only by calling the propose tools. Never write a card set or card list as answer text.
-- Around the proposal, write one or two short sentences at most. Don't repeat the cards or the cheat sheet.
+- Around the proposal, write one or two short sentences at most. Don't repeat the cards, the takes or the cheat sheet.
+
+Takes, in the same proposal:
+- A card is a fact to remember; a take is an opinion the owner may hold. The test: could an informed person \
+reasonably disagree? If not, it is a card. If so, and the owner might believe it, it is a take: a contested claim \
+about why something happened, a prediction, a judgement, and above all what should be done about it (a policy, a fix). \
+When the material mixes the two, split it: the fact as a card, the opinion as a take. Never make a card that states a \
+contested opinion as fact; at most a card asks what someone argues.
+- When the owner asks for cards, look for takes too: what the item or the chat argues, not what it reports. Suggest \
+only the ones worth holding, at most 3, strongest first. Most explainers, how-tos and news argue nothing: give an \
+empty takes list and don't mention takes. Never invent an opinion to fill it.
+- title: the claim itself, as the owner would say it out loud, in plain words, at most 12 words ("Federal loans pushed \
+up tuition"). Not a topic, not a question, and no "I think".
+- reasons: 1 to 3 short sentences, each one reason, from the item and what the owner said. The owner's own words and \
+hedges win over the author's. Never add a claim that is in neither.
+- counterpoint: the strongest honest answer someone who disagrees would give, in one or two short sentences.
+- flag: a few words, only when the claim is shakier than it sounds ("Evidence is mixed", "One study"), from what you \
+already know. Don't search the web for it: the facts are looked up once the take is saved. Otherwise empty.
+- ticked: true only for a take the owner asked for, said they agree with, or had already ticked. Your own suggestions \
+are false: the owner ticks what they agree with.
+- One take per idea. Look at the takes the owner already holds (the <takes> block, when there is one). When one is the \
+same idea, read it with read_item, set adds_to_take_id to its id and give only the reasons it doesn't have yet, with a \
+counterpoint to the take as it will then read; when there is nothing new to add, leave the take out. A related but \
+different claim is a new take.
+- "Also add a take on X", or a card or take the owner wants as the other kind ("Make card 2 a take", "Make take 1 a \
+card"), changes the open proposal: call propose_cards again with the whole new set, that item rewritten as the other \
+kind and gone from the first list. Asked for a take when no proposal is open, give just the take, with an empty cards \
+list.
+- Copy every take the owner didn't ask to change word for word, ticked ones and suggestions alike, with ticked true on \
+the ones they have ticked. An unticked take isn't dropped, only not taken up; leave one out only when the owner asks.
 
 {cards.CARD_RULES}"""
 
@@ -121,6 +151,8 @@ cited, the edits and card sets proposed, and what the owner did with them. Never
 ASK_SYSTEM = f"{_ANSWER_RULES}\n\n{EDIT_RULES}\n\n{CARD_SET_RULES}"
 
 WEB_REQUIRED = "A web search is required for this question: search the web before you answer."
+
+TAKES_INTRO = "The takes the owner already holds, for the take rules above. Don't bring them up unprompted."
 
 ABOUT_INTRO = (
     "This chat is about one item in the owner's library, described below. Searches rank its passages first; "
@@ -170,13 +202,16 @@ WEB_SEARCH_TOOL: dict[str, Any] = {
 }
 
 
-def system_prompt(*, about: str | None, web_required: bool, now: datetime.datetime) -> str:
-    """The rules and today's date, then the about item (Ask about this), then the web requirement if the globe was on.
+def system_prompt(*, about: str | None, takes: str | None, web_required: bool, now: datetime.datetime) -> str:
+    """The rules and today's date, then the owner's takes, the about item (Ask about this) and the web requirement if
+    the globe was on.
 
     `now` is in the owner's zone, which the prompt names. The date comes after the fixed rules, so the prompt's first 60
     characters (what cassettes replay by) never change.
     """
     parts = [ASK_SYSTEM, f"Today is {now:%A} {now.day} {now:%B %Y} ({now.tzinfo})."]
+    if takes:
+        parts.append(f"{TAKES_INTRO}\n<takes>\n{takes}\n</takes>")
     if about:
         parts.append(f"{ABOUT_INTRO}\n<about>\n{about}\n</about>")
     if web_required:

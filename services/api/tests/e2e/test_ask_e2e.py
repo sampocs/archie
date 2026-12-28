@@ -528,6 +528,7 @@ def _unfinished_answer_request(live_stack: LiveStack) -> tuple[sqlalchemy.Engine
             web_search=False,
             system=prompts.system_prompt(
                 about=context.about_text(db, conversation=conversation),
+                takes=None,
                 web_required=False,
                 now=datetime.datetime(2026, 11, 7, 12, tzinfo=datetime.UTC),
             ),

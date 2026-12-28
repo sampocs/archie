@@ -2,7 +2,7 @@
 
 The first question creates the chat (titled after the question, cut to 60 characters, until `name_chat` names it;
 `about` ties it to an item).
-A question sent while a card set is open with some cards unticked carries those Keep ticks (`card_set_choice`): they
+A question sent while a card set is open with its ticks changed carries those Keep ticks (`card_set_choice`): they
 are stored on the question and the model reads them as a line before it. A question asked from review's card sheet
 carries the cards it showed and the ones ticked to change (`card_pick`), stored and read the same way. The question
 is stored before the stream starts. Only whitelisted users may ask: answers spend the owner's keys.
@@ -42,10 +42,12 @@ class AboutIn(pydantic.BaseModel):
 
 
 class CardSetChoiceIn(pydantic.BaseModel):
-    """The Keep ticks of the chat's open card set as the question was sent: the 0-based indices of the kept cards."""
+    """The Keep ticks of the chat's open card set as the question was sent: the 0-based indices of the kept cards, and
+    of the kept takes (null from a phone that shows none)."""
 
     proposal_id: uuid.UUID
     kept: list[pydantic.StrictInt] = pydantic.Field(max_length=100)
+    kept_takes: list[pydantic.StrictInt] | None = pydantic.Field(default=None, max_length=100)
 
 
 class CardPickIn(pydantic.BaseModel):
@@ -106,6 +108,7 @@ def ask(
         web_search=body.web_search,
         system=prompts.system_prompt(
             about=context.about_text(db, conversation=conversation),
+            takes=context.takes_text(db, user_id=user.id),
             web_required=body.web_search,
             now=datetime.datetime.now(tz=day_zone),
         ),
@@ -155,9 +158,10 @@ class _Choice:
 def _card_set_choice(
     db: orm.Session, *, conversation: models.Conversation, choice: CardSetChoiceIn | None
 ) -> _Choice | None:
-    """The ticks, if they are for this chat's open set, name each card at most once and drop at least one.
+    """The ticks, if they are for this chat's open set, name each card and take at most once and differ from how the set
+    was proposed.
 
-    Anything else (a decided, replaced or another chat's set; a bad index; every card kept) is ignored, not refused:
+    Anything else (a decided, replaced or another chat's set; a bad index; ticks as proposed) is ignored, not refused:
     the ticks are a hint, and a stale one must not cost the owner their question.
     """
     if choice is None:
@@ -171,13 +175,28 @@ def _card_set_choice(
     ):
         return None
     card_count = len(card_set.cards)
-    kept = sorted(set(choice.kept))
-    valid = len(kept) == len(choice.kept) and all(0 <= index < card_count for index in kept)
-    if not valid or len(kept) == card_count:
+    take_count = len(card_set.takes)
+    kept_takes = sorted(choice.kept_takes) if choice.kept_takes is not None and card_set.takes else None
+    if not _are_indices(choice.kept, count=card_count) or not _are_indices(kept_takes or [], count=take_count):
+        return None
+    as_proposed = [index for index, take in enumerate(card_set.takes) if take["ticked"]]
+    if len(choice.kept) == card_count and kept_takes in (None, as_proposed):
         return None
 
-    stored = context.CardSetChoice(proposal_id=card_set.id, kept=tuple(kept), card_count=card_count)
-    return _Choice(stored=stored, line=context.choice_line(kept=kept, card_set=card_set))
+    stored = context.CardSetChoice(
+        proposal_id=card_set.id,
+        kept=tuple(sorted(choice.kept)),
+        card_count=card_count,
+        kept_takes=tuple(kept_takes) if kept_takes is not None else None,
+        take_count=take_count,
+    )
+    line = context.choice_line(kept=stored.kept, card_set=card_set, kept_takes=stored.kept_takes)
+    return _Choice(stored=stored, line=line)
+
+
+def _are_indices(indices: list[int], *, count: int) -> bool:
+    """Whether these are distinct 0-based indices into a list of `count`."""
+    return len(set(indices)) == len(indices) and all(0 <= index < count for index in indices)
 
 
 @dataclass(frozen=True)

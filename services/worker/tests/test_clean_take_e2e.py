@@ -132,7 +132,7 @@ def _kinds_and_statuses(engine: sqlalchemy.Engine) -> list[tuple[str, str]]:
 
 
 def test_a_rambling_dictation_becomes_a_short_take_in_its_own_words(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """The body is short markdown that keeps the owner's claims and numbers, and the take's cards are queued."""
+    """The body is short markdown that keeps the owner's claims and numbers, and the take's facts are queued."""
     user_id = _add_user(engine)
     ids = _add_take(engine, user_id=user_id, raw_body=RAMBLE)
     version_id = ids.version_ids[0]
@@ -154,7 +154,7 @@ def test_a_rambling_dictation_becomes_a_short_take_in_its_own_words(engine: sqla
 
     assert _kinds_and_statuses(engine) == [
         (models.JobKind.CLEAN_TAKE, models.JobStatus.DONE),
-        (models.JobKind.TAKE_CARDS, models.JobStatus.QUEUED),
+        (models.JobKind.TAKE_FACTS, models.JobStatus.QUEUED),
         (models.JobKind.EMBED, models.JobStatus.QUEUED),
     ]
     assert _jobs(engine)[1].payload == {jobs.TAKE_VERSION_ID_KEY: str(version_id)}
@@ -163,7 +163,7 @@ def test_a_rambling_dictation_becomes_a_short_take_in_its_own_words(engine: sqla
     assert (call.step, call.model, call.source_id) == (models.JobKind.CLEAN_TAKE, llm.SONNET, None)
 
 
-def test_a_version_replaced_meanwhile_is_still_cleaned_but_gets_no_cards(
+def test_a_version_replaced_meanwhile_is_still_cleaned_but_gets_no_facts(
     engine: sqlalchemy.Engine, replay: Replay
 ) -> None:
     """Version 1 is cleaned for the record while version 2 is current; the newer save queued its own steps."""
@@ -178,18 +178,18 @@ def test_a_version_replaced_meanwhile_is_still_cleaned_but_gets_no_cards(
     assert _kinds_and_statuses(engine) == [(models.JobKind.CLEAN_TAKE, models.JobStatus.DONE)]
 
 
-def test_without_a_key_the_raw_text_stands_in_and_the_cards_still_come(engine: sqlalchemy.Engine) -> None:
-    """A user without a key fails before any call; the failure hook shows the raw text and queues the cards."""
+def test_without_a_key_the_raw_text_stands_in_and_the_facts_still_come(engine: sqlalchemy.Engine) -> None:
+    """A user without a key fails before any call; the failure hook shows the raw text and queues the facts."""
     user_id = _add_user(engine, is_whitelisted=False)
     ids = _add_take(engine, user_id=user_id, raw_body=RAMBLE)
     version_id = ids.version_ids[0]
 
     loop.run_one(engine, handlers=handlers.HANDLERS)
 
-    clean_job, cards_job, embed_job = _jobs(engine)
+    clean_job, facts_job, embed_job = _jobs(engine)
     assert (clean_job.status, clean_job.last_error) == (models.JobStatus.FAILED, errors.FailureReason.NEEDS_API_KEY)
-    assert (cards_job.kind, cards_job.status) == (models.JobKind.TAKE_CARDS, models.JobStatus.QUEUED)
-    assert cards_job.payload == {jobs.TAKE_VERSION_ID_KEY: str(version_id)}
+    assert (facts_job.kind, facts_job.status) == (models.JobKind.TAKE_FACTS, models.JobStatus.QUEUED)
+    assert facts_job.payload == {jobs.TAKE_VERSION_ID_KEY: str(version_id)}
     assert embed_job.kind == models.JobKind.EMBED
 
     version = _version(engine, version_id)
@@ -198,8 +198,8 @@ def test_without_a_key_the_raw_text_stands_in_and_the_cards_still_come(engine: s
     assert _llm_calls(engine) == []
 
 
-def test_a_failed_cleanup_of_a_replaced_version_queues_no_cards(engine: sqlalchemy.Engine) -> None:
-    """The failure hook still shows the raw text, but a stale version gets no cards."""
+def test_a_failed_cleanup_of_a_replaced_version_queues_no_facts(engine: sqlalchemy.Engine) -> None:
+    """The failure hook still shows the raw text, but a stale version gets no facts."""
     user_id = _add_user(engine, is_whitelisted=False)
     ids = _add_take(engine, user_id=user_id, raw_body=RAMBLE, versions=2)
 
@@ -211,7 +211,7 @@ def test_a_failed_cleanup_of_a_replaced_version_queues_no_cards(engine: sqlalche
 
 
 def test_a_deleted_take_is_left_alone(engine: sqlalchemy.Engine) -> None:
-    """No call, the job is done, the body stays empty and no cards are queued."""
+    """No call, the job is done, the body stays empty and no facts are queued."""
     user_id = _add_user(engine)
     ids = _add_take(engine, user_id=user_id, raw_body=RAMBLE)
     with sqlalchemy.orm.Session(engine) as db:
@@ -245,7 +245,7 @@ def test_a_version_that_already_has_a_body_is_left_alone(engine: sqlalchemy.Engi
 def test_a_blank_completion_writes_nothing_and_retries(
     engine: sqlalchemy.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Whitespace-only model text must not become an empty body (which would read as cleaned) or queue cards."""
+    """Whitespace-only model text must not become an empty body (which would read as cleaned) or queue facts."""
     user_id = _add_user(engine)
     ids = _add_take(engine, user_id=user_id, raw_body=RAMBLE)
     version_id = ids.version_ids[0]
@@ -256,7 +256,7 @@ def test_a_blank_completion_writes_nothing_and_retries(
     version = _version(engine, version_id)
     assert version.body is None
     assert not version.clean_failed
-    # Re-queued for another attempt, not done, and no cards were queued for a take with no body.
+    # Re-queued for another attempt, not done, and no facts were queued for a take with no body.
     [clean_job] = _jobs(engine)
     assert (clean_job.kind, clean_job.status) == (models.JobKind.CLEAN_TAKE, models.JobStatus.QUEUED)
     assert clean_job.attempts == 1
@@ -265,7 +265,7 @@ def test_a_blank_completion_writes_nothing_and_retries(
 def test_a_body_written_during_the_model_call_is_not_overwritten(
     engine: sqlalchemy.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The handler re-checks under the user lock, so a write that lands mid-call wins and queues no cards."""
+    """The handler re-checks under the user lock, so a write that lands mid-call wins and queues no facts."""
     user_id = _add_user(engine)
     ids = _add_take(engine, user_id=user_id, raw_body=RAMBLE)
     version_id = ids.version_ids[0]
@@ -290,4 +290,4 @@ def test_a_body_written_during_the_model_call_is_not_overwritten(
     assert version.body == "Written meanwhile."
     # An overwrite by clean_take would have bumped the seq past the concurrent write's.
     assert version.change_seq == seq_after_write[0]
-    assert models.JobKind.TAKE_CARDS not in [job.kind for job in _jobs(engine)]
+    assert models.JobKind.TAKE_FACTS not in [job.kind for job in _jobs(engine)]

@@ -21,7 +21,7 @@ from archie_worker.handlers import (
     name_chat,
     note_cards,
     primer,
-    take_cards,
+    take_facts,
     topic_primer,
     transcribe,
     update_brief,
@@ -90,10 +90,10 @@ HANDLERS: dict[models.JobKind, HandlerSpec] = {
     models.JobKind.FETCH_COLLECTION_ITEM: HandlerSpec(
         run=fetch_collection_item.handle, on_final_failure=fetch_collection_item.mark_failed
     ),
-    # When it gives up the take shows its raw text with Try again, and still gets its cards.
+    # When it gives up the take shows its raw text with Try again, and still gets its facts.
     models.JobKind.CLEAN_TAKE: HandlerSpec(run=clean_take.handle, on_final_failure=clean_take.mark_failed),
-    # No failure hook: a take without cards still reads fine.
-    models.JobKind.TAKE_CARDS: HandlerSpec(run=take_cards.handle),
+    # When it gives up the take keeps what it had and its page offers Try again.
+    models.JobKind.TAKE_FACTS: HandlerSpec(run=take_facts.handle, on_final_failure=take_facts.mark_failed),
     # No failure hook: a note without cards still reads fine.
     models.JobKind.NOTE_CARDS: HandlerSpec(run=note_cards.handle),
     # No failure hook: an item without chunks is only missing from search until its next save or the backfill.

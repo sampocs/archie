@@ -1,4 +1,7 @@
-"""Ask's `propose_cards` tool: a cheat sheet and review cards from the chat, which the owner saves from the chat.
+"""Ask's `propose_cards` tool: a cheat sheet, review cards and takes from the chat, which the owner saves from the chat.
+
+Cards are facts to remember; takes are opinions the owner may hold. Both sit in one proposal the owner sees whole. A
+take may name one the owner already holds (`adds_to_take_id`), whose reasons it then adds to.
 
 In a chat about a library item (a note, article, episode, newsletter or book; not a chat item) the set is the item's
 own cards: it is titled after the item and has no cheat sheet, since the item already has its summary.
@@ -25,7 +28,7 @@ from archie_db import card_rows, changes, models
 from archie_llm import cards
 
 from archie_api.ask import edit_tools
-from archie_api.sync import schemas
+from archie_api.sync import schemas, take_actions
 
 PROPOSE_CARDS = "propose_cards"
 TOOL_NAMES = frozenset({PROPOSE_CARDS})
@@ -33,6 +36,12 @@ TOOL_NAMES = frozenset({PROPOSE_CARDS})
 MAX_TITLE_CHARACTERS = 120
 MAX_CHEAT_SHEET_CHARACTERS = 20_000
 MAX_CARDS = 10
+# The prompt asks for about three suggestions; the rest is room for ones the owner asks for.
+MAX_TAKES = 6
+MAX_TAKE_REASONS = 5
+MAX_REASON_CHARACTERS = 400
+MAX_COUNTERPOINT_CHARACTERS = 600
+MAX_FLAG_CHARACTERS = 40
 PROPOSED = "shown to the owner with Save and Discard; nothing is saved yet"
 # The validation context key that lets a set have no cheat sheet: it is for a library item, which has its summary.
 FOR_A_SOURCE = "for_a_source"
@@ -48,14 +57,18 @@ CARD_KINDS = (
 PROPOSE_CARDS_TOOL: dict[str, Any] = {
     "name": PROPOSE_CARDS,
     "description": (
-        "Propose review cards and a cheat sheet from this chat, when the owner asks for cards. The owner sees them "
-        "with Keep ticks and taps Save; nothing is saved before that. title: a short name for the cheat sheet "
+        "Propose review cards, takes and a cheat sheet from this chat, when the owner asks for cards or a take. The "
+        "owner sees them in one list with ticks and taps Save; nothing is saved before that. title: a short name for "
+        "the cheat sheet "
         f"(at most {MAX_TITLE_CHARACTERS} characters). cheat_sheet: markdown, at most "
-        f"{MAX_CHEAT_SHEET_CHARACTERS} characters, or empty in a chat about a library item. cards: 1 to {MAX_CARDS}, "
-        "each a question (at most "
+        f"{MAX_CHEAT_SHEET_CHARACTERS} characters, or empty in a chat about a library item or without cards. "
+        f"cards: up to {MAX_CARDS}, each a question (at most "
         f"{edit_tools.MAX_QUESTION_CHARACTERS} characters), its short answer (at most "
-        f"{edit_tools.MAX_ANSWER_CHARACTERS}) and its detail lines (may be empty). To change a proposal, call this "
-        "again with the whole new set."
+        f"{edit_tools.MAX_ANSWER_CHARACTERS}) and its detail lines (may be empty). takes: up to {MAX_TAKES}, may be "
+        f"empty; each a title (the claim, at most {take_actions.MAX_TAKE_TITLE_LENGTH} characters), up to "
+        f"{MAX_TAKE_REASONS} reasons, a counterpoint, a flag (at most {MAX_FLAG_CHARACTERS} characters, or empty), "
+        "ticked, and adds_to_take_id (the id of the owner's take it adds to, or empty). Give at least one card or "
+        "take. To change a proposal, call this again with the whole new set."
     ),
     "input_schema": {
         "type": "object",
@@ -76,8 +89,24 @@ PROPOSE_CARDS_TOOL: dict[str, Any] = {
                     "additionalProperties": False,
                 },
             },
+            "takes": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string"},
+                        "reasons": {"type": "array", "items": {"type": "string"}},
+                        "counterpoint": {"type": "string"},
+                        "flag": {"type": "string"},
+                        "ticked": {"type": "boolean"},
+                        "adds_to_take_id": {"type": "string"},
+                    },
+                    "required": ["title", "reasons", "counterpoint", "flag", "ticked", "adds_to_take_id"],
+                    "additionalProperties": False,
+                },
+            },
         },
-        "required": ["title", "cheat_sheet", "cards"],
+        "required": ["title", "cheat_sheet", "cards", "takes"],
         "additionalProperties": False,
     },
     "strict": True,
@@ -113,12 +142,52 @@ class CardIn(pydantic.BaseModel):
         return card_rows.detail_lines(lines)
 
 
+class TakeIn(pydantic.BaseModel):
+    """One proposed take: a claim the owner may hold, with the reasons for it."""
+
+    title: str = pydantic.Field(max_length=take_actions.MAX_TAKE_TITLE_LENGTH)
+    reasons: list[str] = pydantic.Field(default=[], max_length=MAX_TAKE_REASONS)
+    counterpoint: str = pydantic.Field(default="", max_length=MAX_COUNTERPOINT_CHARACTERS)
+    # A few words on how solid the claim is ("Evidence is mixed"); empty for most.
+    flag: str = pydantic.Field(default="", max_length=MAX_FLAG_CHARACTERS)
+    # Suggestions start unticked, so the owner never saves an opinion they didn't choose; one they asked for is ticked.
+    ticked: bool = False
+    adds_to_take_id: uuid.UUID | None = None
+
+    @pydantic.field_validator("title", "counterpoint", "flag")
+    @classmethod
+    def _one_line(cls, text: str) -> str:
+        return " ".join(text.split())
+
+    @pydantic.field_validator("title")
+    @classmethod
+    def _not_blank(cls, text: str) -> str:
+        if not text:
+            raise ValueError("must not be blank")
+        return text
+
+    @pydantic.field_validator("reasons")
+    @classmethod
+    def _clean_reasons(cls, reasons: list[str]) -> list[str]:
+        # A reason becomes one bullet of the take's body, so it is one line without a marker of its own.
+        cleaned = [" ".join(reason.split()).removeprefix("- ").strip() for reason in reasons]
+        if any(len(reason) > MAX_REASON_CHARACTERS for reason in cleaned):
+            raise ValueError(f"each reason must be at most {MAX_REASON_CHARACTERS} characters")
+        return [reason for reason in cleaned if reason]
+
+    @pydantic.field_validator("adds_to_take_id", mode="before")
+    @classmethod
+    def _none_when_empty(cls, take_id: object) -> object:
+        return None if take_id == "" else take_id
+
+
 class CardSetIn(pydantic.BaseModel):
     """A whole card set, as the tool (and the test seed route) takes it."""
 
     title: str = pydantic.Field(min_length=1, max_length=MAX_TITLE_CHARACTERS)
     cheat_sheet: str = pydantic.Field(max_length=MAX_CHEAT_SHEET_CHARACTERS)
-    cards: list[CardIn] = pydantic.Field(min_length=1, max_length=MAX_CARDS)
+    cards: list[CardIn] = pydantic.Field(max_length=MAX_CARDS)
+    takes: list[TakeIn] = pydantic.Field(default=[], max_length=MAX_TAKES)
 
     @pydantic.field_validator("title")
     @classmethod
@@ -129,11 +198,21 @@ class CardSetIn(pydantic.BaseModel):
 
     @pydantic.field_validator("cheat_sheet")
     @classmethod
-    def _cheat_sheet(cls, text: str, info: pydantic.ValidationInfo) -> str:
-        """Required, unless the set is for a library item (the `FOR_A_SOURCE` context)."""
-        if not text.strip() and not (info.context or {}).get(FOR_A_SOURCE):
-            raise ValueError("must not be blank")
+    def _stripped(cls, text: str) -> str:
         return text.strip()
+
+    @pydantic.model_validator(mode="after")
+    def _not_empty(self) -> CardSetIn:
+        if not self.cards and not self.takes:
+            raise ValueError("give at least one card or take")
+        return self
+
+    @pydantic.model_validator(mode="after")
+    def _has_cheat_sheet(self, info: pydantic.ValidationInfo) -> CardSetIn:
+        """Cards need one, unless they are for a library item (the `FOR_A_SOURCE` context)."""
+        if self.cards and not self.cheat_sheet and not (info.context or {}).get(FOR_A_SOURCE):
+            raise ValueError("cheat_sheet must not be blank when there are cards")
+        return self
 
 
 @dataclass(frozen=True)
@@ -142,6 +221,8 @@ class Proposal:
 
     id: uuid.UUID
     card_set: CardSetIn
+    # The titles of the owner's takes the proposed ones add to, by id.
+    held_titles: dict[uuid.UUID, str]
     # When the model proposed it; stored as the row's `created_at`, so rows saved together keep their order.
     created_at: datetime.datetime
 
@@ -154,9 +235,11 @@ class Proposal:
             title=self.card_set.title,
             cheat_sheet=self.card_set.cheat_sheet,
             cards=cards_of(self.card_set),
+            takes=takes_of(self.card_set, held_titles=self.held_titles),
             status=models.CardSetStatus.PROPOSED.value,
             saved_source_id=None,
             kept=None,
+            kept_takes=None,
             created_at=self.created_at,
             updated_at=self.created_at,
             change_seq=0,
@@ -172,8 +255,11 @@ class ToolOutcome:
     proposal: Proposal | None = None
 
 
-def run(*, tool_use_id: str, tool_input: object, source_title: str | None) -> ToolOutcome:
-    """Validate a `propose_cards` call; a bad input is an error result the model can act on.
+def run(
+    engine: sqlalchemy.Engine, *, user_id: int, tool_use_id: str, tool_input: object, source_title: str | None
+) -> ToolOutcome:
+    """Validate a `propose_cards` call; a bad input, or adding to a take the owner doesn't hold, is an error result the
+    model can act on.
 
     In a chat about a library item (`source_title` given) the set is titled after the item and any cheat sheet is
     dropped: Save puts only the cards on the item.
@@ -193,11 +279,39 @@ def run(*, tool_use_id: str, tool_input: object, source_title: str | None) -> To
     except pydantic.ValidationError as error:
         return _error_outcome(tool_use_id=tool_use_id, text=edit_tools.error_text(error))
 
-    proposal = Proposal(id=uuid.uuid4(), card_set=card_set, created_at=datetime.datetime.now(tz=datetime.UTC))
+    with sqlalchemy.orm.Session(engine) as db:
+        held_titles = held_take_titles(db, user_id=user_id, card_set=card_set)
+    unknown = [take.adds_to_take_id for take in card_set.takes if take.adds_to_take_id not in {None, *held_titles}]
+    if unknown:
+        return _error_outcome(
+            tool_use_id=tool_use_id,
+            text=f"takes: the owner has no take with id {unknown[0]}; use an id from their list of takes, or leave "
+            "adds_to_take_id empty for a new one",
+        )
+
+    proposal = Proposal(
+        id=uuid.uuid4(),
+        card_set=card_set,
+        held_titles=held_titles,
+        created_at=datetime.datetime.now(tz=datetime.UTC),
+    )
     payload = {"proposal_id": str(proposal.id), "status": PROPOSED}
     return ToolOutcome(
         result={"type": "tool_result", "tool_use_id": tool_use_id, "content": json.dumps(payload)}, proposal=proposal
     )
+
+
+def held_take_titles(db: sqlalchemy.orm.Session, *, user_id: int, card_set: CardSetIn) -> dict[uuid.UUID, str]:
+    """The titles, by id, of the owner's live takes the set's takes add to; an id that isn't one is missing."""
+    take_ids = [take.adds_to_take_id for take in card_set.takes if take.adds_to_take_id is not None]
+    if not take_ids:
+        return {}
+    held = db.scalars(
+        sqlalchemy.select(models.Take).where(
+            models.Take.id.in_(take_ids), models.Take.user_id == user_id, models.Take.deleted_at.is_(None)
+        )
+    )
+    return {take.id: take.title for take in held}
 
 
 def _error_outcome(*, tool_use_id: str, text: str) -> ToolOutcome:
@@ -232,6 +346,7 @@ def save_proposals(
             message_id=message_id,
             proposal_id=proposal.id,
             card_set=proposal.card_set,
+            held_titles=proposal.held_titles,
             created_at=proposal.created_at,
         )
 
@@ -244,6 +359,7 @@ def add_proposal(
     message_id: uuid.UUID,
     proposal_id: uuid.UUID,
     card_set: CardSetIn,
+    held_titles: dict[uuid.UUID, str],
     created_at: datetime.datetime,
 ) -> models.CardSetProposal:
     """Mark the chat's open card sets replaced and add this one, open; the caller holds the user's write lock."""
@@ -267,6 +383,7 @@ def add_proposal(
         title=card_set.title,
         cheat_sheet=card_set.cheat_sheet,
         cards=cards_of(card_set),
+        takes=takes_of(card_set, held_titles=held_titles),
         status=models.CardSetStatus.PROPOSED.value,
         created_at=created_at,
         updated_at=created_at,
@@ -282,6 +399,40 @@ def cards_of(card_set: CardSetIn) -> list[dict[str, Any]]:
     return [
         {"kind": card.kind.value, "question": card.question, "answer": card.answer, "detail": card.detail}
         for card in card_set.cards
+    ]
+
+
+def takes_of(card_set: CardSetIn, *, held_titles: dict[uuid.UUID, str]) -> list[dict[str, Any]]:
+    """The set's takes in their stored shape; one adding to a take the owner holds carries that take's id and title."""
+    return [
+        {
+            "title": take.title,
+            "reasons": take.reasons,
+            "counterpoint": take.counterpoint,
+            "flag": take.flag,
+            "ticked": take.ticked,
+            "adds_to": (
+                {"id": str(take.adds_to_take_id), "title": held_titles[take.adds_to_take_id]}
+                if take.adds_to_take_id in held_titles
+                else None
+            ),
+        }
+        for take in card_set.takes
+    ]
+
+
+def stored_takes(card_set: models.CardSetProposal) -> list[TakeIn]:
+    """A stored set's takes, read back as stored."""
+    return [
+        TakeIn.model_construct(
+            title=take["title"],
+            reasons=take["reasons"],
+            counterpoint=take["counterpoint"],
+            flag=take["flag"],
+            ticked=take["ticked"],
+            adds_to_take_id=uuid.UUID(take["adds_to"]["id"]) if take["adds_to"] is not None else None,
+        )
+        for take in card_set.takes
     ]
 
 

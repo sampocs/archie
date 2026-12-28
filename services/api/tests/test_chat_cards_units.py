@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 
+import sqlalchemy
 from archie_api.ask import card_routes, card_set_tools, context
 from archie_db import card_rows, models
 
@@ -13,13 +14,23 @@ CARD = {
     "answer": "A signed token with claims",
     "detail": ["The server checks the signature, not a session"],
 }
+TAKE = {
+    "title": "Federal loans pushed up tuition",
+    "reasons": ["Lenders took no risk"],
+    "counterpoint": "States also cut funding.",
+    "flag": "Evidence is mixed",
+    "ticked": False,
+    "adds_to_take_id": "",
+}
+# Never connected to: a set whose takes add to none of the owner's looks nothing up.
+ENGINE = sqlalchemy.create_engine("postgresql+psycopg://")
 # A card as stored before cards had detail.
 OLD_CARD = {"kind": "concept", "question": "What is a JWT?", "answer": "A signed token with claims"}
 
 
 def _propose(**changes: object) -> card_set_tools.ToolOutcome:
     tool_input = {"title": "JWTs", "cheat_sheet": "# JWTs\n\nSigned tokens.", "cards": [CARD], **changes}
-    return card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title=None)
+    return card_set_tools.run(ENGINE, user_id=1, tool_use_id="t1", tool_input=tool_input, source_title=None)
 
 
 def test_a_valid_card_set_is_a_proposal_and_a_bad_one_an_error_the_model_can_fix() -> None:
@@ -53,28 +64,29 @@ def test_a_chat_needs_a_cheat_sheet_but_an_items_set_is_titled_after_the_item_wi
     """A free-standing chat's blank cheat sheet is an error; in a chat about a library item the set takes the item's
     title (cut to the limit) and drops any cheat sheet the model wrote, so the empty one validates."""
     blank = _propose(cheat_sheet="  ")
-    assert blank.proposal is None and blank.result["content"].startswith("Invalid input: cheat_sheet:")
+    assert blank.proposal is None and "cheat_sheet must not be blank" in blank.result["content"]
 
     long_title = "Liquid staking " * 20
     tool_input = {"title": "Anything", "cheat_sheet": "# A sheet the note doesn't need", "cards": [CARD]}
-    for_note = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title=long_title)
+    for_note = card_set_tools.run(ENGINE, user_id=1, tool_use_id="t1", tool_input=tool_input, source_title=long_title)
     assert for_note.proposal is not None and "is_error" not in for_note.result
     card_set = for_note.proposal.card_set
     assert (card_set.title, card_set.cheat_sheet) == (long_title[: card_set_tools.MAX_TITLE_CHARACTERS].strip(), "")
 
-    no_cards = card_set_tools.run(tool_use_id="t1", tool_input={**tool_input, "cards": []}, source_title="Staking")
-    assert no_cards.proposal is None and no_cards.result["content"].startswith("Invalid input: cards:")
+    empty = {**tool_input, "cards": []}
+    no_cards = card_set_tools.run(ENGINE, user_id=1, tool_use_id="t1", tool_input=empty, source_title="Staking")
+    assert no_cards.proposal is None and "at least one card or take" in no_cards.result["content"]
 
 
 def test_an_items_set_may_not_have_foundation_cards_but_a_chats_may() -> None:
     """Foundation cards are background a primer covers; an item has its summary, so the model must correct them."""
     tool_input = {"title": "Staking", "cheat_sheet": "# Sheet", "cards": [{**CARD, "kind": "foundation"}]}
 
-    for_note = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title="Staking")
+    for_note = card_set_tools.run(ENGINE, user_id=1, tool_use_id="t1", tool_input=tool_input, source_title="Staking")
     assert for_note.proposal is None and for_note.result["is_error"]
     assert "foundation" in for_note.result["content"]
 
-    in_chat = card_set_tools.run(tool_use_id="t1", tool_input=tool_input, source_title=None)
+    in_chat = card_set_tools.run(ENGINE, user_id=1, tool_use_id="t1", tool_input=tool_input, source_title=None)
     assert in_chat.proposal is not None
 
 
@@ -143,7 +155,7 @@ def test_the_history_line_carries_a_set_and_leaves_out_a_replaced_ones_cheat_she
     """The model can rebuild any set with one change or bring back a replaced one's cards; only a set still in play
     shows its cheat sheet."""
     card_set = models.CardSetProposal(
-        title="JWTs", cheat_sheet="# JWTs", cards=[CARD], status=models.CardSetStatus.SAVED.value
+        title="JWTs", cheat_sheet="# JWTs", cards=[CARD], takes=[], status=models.CardSetStatus.SAVED.value
     )
 
     assert context.card_set_note(card_set) == (
@@ -162,7 +174,7 @@ def test_the_history_line_carries_a_set_and_leaves_out_a_replaced_ones_cheat_she
 def test_the_history_line_of_a_notes_set_has_no_cheat_sheet() -> None:
     """A note's set has an empty cheat sheet, so its line goes straight from the status to the cards; a card without
     detail ends at its answer."""
-    card_set = models.CardSetProposal(title="Staking", cheat_sheet="", cards=[OLD_CARD], status="proposed")
+    card_set = models.CardSetProposal(title="Staking", cheat_sheet="", cards=[OLD_CARD], takes=[], status="proposed")
 
     assert context.card_set_note(card_set) == (
         "[cards proposed: Staking — waiting for the owner to save it]\n"
@@ -174,7 +186,7 @@ def test_the_keep_ticks_line_names_the_kept_numbers_and_the_dropped_questions() 
     """One kept card is "card 1"; several dropped ones are listed with their questions in order, however the kept
     indices came; a question's stored ticks read back, and an answer's segments hold none."""
     cards = [{**CARD, "question": f"Q{number}?"} for number in range(1, 5)]
-    card_set = models.CardSetProposal(title="JWTs", cheat_sheet="", cards=cards, status="proposed")
+    card_set = models.CardSetProposal(title="JWTs", cheat_sheet="", cards=cards, takes=[], status="proposed")
 
     assert context.choice_line(kept=[0], card_set=card_set) == (
         "The owner kept card 1 of the proposed set and dropped 2 (“Q2?”), 3 (“Q3?”) and 4 (“Q4?”)."
@@ -187,3 +199,53 @@ def test_the_keep_ticks_line_names_the_kept_numbers_and_the_dropped_questions() 
     assert context.stored_choice(choice.to_segments()) == choice
     answer_segments = [{"label": "background", "text": "A JWT is signed.", "citations": []}]
     assert context.stored_choice(answer_segments) is None and context.stored_choice(None) is None
+
+
+def test_a_set_may_be_takes_alone_but_not_empty() -> None:
+    """Takes need no cheat sheet; a blank claim, too many takes and a set with nothing in it are errors to fix."""
+    alone = _propose(cards=[], cheat_sheet="", takes=[{**TAKE, "reasons": ["- Lenders took\nno risk", " "]}])
+    assert alone.proposal is not None
+    assert card_set_tools.takes_of(alone.proposal.card_set, held_titles={}) == [
+        {**{key: value for key, value in TAKE.items() if key != "adds_to_take_id"}, "adds_to": None}
+    ]
+
+    for outcome in (
+        _propose(cards=[], takes=[]),
+        _propose(takes=[{**TAKE, "title": " "}]),
+        _propose(takes=[TAKE] * (card_set_tools.MAX_TAKES + 1)),
+    ):
+        assert outcome.proposal is None and outcome.result["is_error"]
+
+
+def test_the_history_line_lists_takes_and_which_ones_were_saved() -> None:
+    """Each take has its number, how it stood, its reasons and counterpoint; a partly kept set names what was kept."""
+    held_id = str(uuid.uuid4())
+    stored = {key: value for key, value in TAKE.items() if key != "adds_to_take_id"}
+    adding = {**stored, "flag": "", "ticked": True, "adds_to": {"id": held_id, "title": "Loans raise prices"}}
+    card_set = models.CardSetProposal(
+        title="Loans", cheat_sheet="", cards=[OLD_CARD], takes=[{**stored, "adds_to": None}, adding],
+        status="saved", kept=[0], kept_takes=[1],
+    )  # fmt: skip
+
+    note = context.card_set_note(card_set)
+
+    assert note.startswith("[cards proposed: Loans — the owner saved it, keeping card 1 and take 2]")
+    assert note.endswith(
+        "Take 1 (a suggestion, flag: Evidence is mixed): Federal loans pushed up tuition\n"
+        "   - Lenders took no risk\n   Counterpoint: States also cut funding.\n"
+        f"Take 2 (ticked, adds to take id {held_id}): Federal loans pushed up tuition\n"
+        "   - Lenders took no risk\n   Counterpoint: States also cut funding."
+    )
+
+
+def test_the_ticks_line_says_which_takes_are_ticked_without_calling_the_rest_dropped() -> None:
+    """Every card kept and one of two takes ticked; a set of takes alone says nothing about cards."""
+    stored = {**TAKE, "adds_to": None}
+    takes = [stored, stored]
+    card_set = models.CardSetProposal(title="L", cheat_sheet="", cards=[CARD], takes=takes, status="proposed")
+
+    line = context.choice_line(kept=[0], card_set=card_set, kept_takes=[1])
+    assert line == "The owner kept every card of the proposed set. Of the proposed takes the owner has ticked take 2."
+    card_set.cards = []
+    line = context.choice_line(kept=[], card_set=card_set, kept_takes=[])
+    assert line == "Of the proposed takes the owner has ticked no takes."

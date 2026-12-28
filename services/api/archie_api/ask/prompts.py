@@ -134,11 +134,12 @@ hedges win over the author's. Never add a claim that is in neither.
 already know. Don't search the web for it: the facts are looked up once the take is saved. Otherwise empty.
 - ticked: true only for a take the owner asked for, said they agree with, or had already ticked. Your own suggestions \
 are false: the owner ticks what they agree with.
-- One take per idea. Look at the takes the owner already holds (the <takes> block, when there is one). When one is the \
-same idea, read it with read_item, set adds_to_take_id to its id and give only the reasons it doesn't have yet, with a \
-counterpoint to the take as it will then read. A further step in the argument, a consequence or a figure counts as a \
-new reason; when there is nothing new to add, leave the take out. A related but \
-different claim is a new take.
+- One take per idea. First compare what the item argues with the takes the owner already holds (the <takes> block, \
+when there is one, gives each with their reasons). When the item backs one of them with a reason, a consequence or \
+a figure that isn't among theirs, propose it like any other take: adds_to_take_id is that take's id, title is that \
+take's title, reasons are only the new ones, and the counterpoint answers the take as it will then read. Never say \
+a held take already covers something unless every reason the item gives is among theirs; only then leave it out. A \
+related but different claim is a new take, with adds_to_take_id empty.
 - "Also add a take on X", or a card or take the owner wants as the other kind ("Make card 2 a take", "Make take 1 a \
 card"), changes the open proposal: call propose_cards again with the whole new set, that item rewritten as the other \
 kind and gone from the first list. Asked for a take when no proposal is open, give just the take, with an empty cards \

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import textwrap
 import uuid
 import zoneinfo
 from collections.abc import Sequence
@@ -18,6 +19,7 @@ from archie_api.ask import card_change_tools, card_set_tools
 HISTORY_MESSAGES = 20
 ABOUT_PRIMER_CHARACTERS = 2000
 LISTED_TAKES = 60
+LISTED_TAKE_CHARACTERS = 300
 _EDIT_STATUS_NOTES: dict[models.EditStatus, str] = {
     models.EditStatus.PROPOSED: "waiting for the owner to apply it",
     models.EditStatus.APPLIED: "the owner applied it",
@@ -463,10 +465,17 @@ def about_text(db: orm.Session, *, conversation: models.Conversation) -> str | N
 
 
 def takes_text(db: orm.Session, *, user_id: int) -> str | None:
-    """The takes the owner holds, last changed first, so a proposed take can add to one instead of repeating it; None
-    when they have none."""
+    """The takes the owner holds with their reasons, last changed first, so a proposed take can add what one lacks
+    instead of repeating it; None when they have none."""
     held = takes.live_takes(db, user_id=user_id, limit=LISTED_TAKES)
-    return "\n".join(f"- {take.title} (take id {take.id})" for take in held) or None
+    bodies = takes.current_bodies(db, held=held)
+    return "\n".join(_held_take_line(take, body=bodies.get(take.id, "")) for take in held) or None
+
+
+def _held_take_line(take: models.Take, *, body: str) -> str:
+    """A take on one line; a long one is cut, since only enough to tell what's new is needed."""
+    reasons = textwrap.shorten(body, width=LISTED_TAKE_CHARACTERS, placeholder=" …")
+    return f"- {take.title} (take id {take.id}). Their reasons: {reasons}"
 
 
 def boost(db: orm.Session, *, conversation: models.Conversation) -> search.ItemRef | None:

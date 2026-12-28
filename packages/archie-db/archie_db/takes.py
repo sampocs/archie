@@ -122,6 +122,18 @@ def live_takes(db: sqlalchemy.orm.Session, *, user_id: int, limit: int | None = 
     ).all()
 
 
+def current_bodies(db: sqlalchemy.orm.Session, *, held: Sequence[models.Take]) -> dict[uuid.UUID, str]:
+    """What each take's page shows, by take id."""
+    versions = db.scalars(
+        sqlalchemy.select(models.TakeVersion)
+        .join(models.Take, models.Take.id == models.TakeVersion.take_id)
+        .where(
+            models.Take.id.in_([take.id for take in held]), models.TakeVersion.version == models.Take.current_version
+        )
+    )
+    return {version.take_id: shown_body(version) for version in versions}
+
+
 def bullets(reasons: Sequence[str]) -> str:
     """Reasons as the markdown list a take's body holds."""
     return "\n".join(f"- {reason}" for reason in reasons)

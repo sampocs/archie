@@ -690,6 +690,19 @@ describe("database SyncStore", () => {
     expect(sourceRow(db)?.publishedAt).toBeNull();
   });
 
+  it("stores a pulled source's length, and a missing one as null", async () => {
+    const { db, store } = makeDbStore();
+    await store.applyPage({
+      rows: { sources: [pulledSource({ word_count: 3703, duration_seconds: 1353 })], artifacts: [], cards: [] },
+      position: 1,
+      more: false,
+    });
+    expect(sourceRow(db)).toMatchObject({ wordCount: 3703, durationSeconds: 1353 });
+
+    await store.applyPage({ rows: { sources: [pulledSource({})], artifacts: [], cards: [] }, position: 2, more: false });
+    expect(sourceRow(db)).toMatchObject({ wordCount: null, durationSeconds: null });
+  });
+
   it("stores a pulled source's confirm_url, and a missing one as null", async () => {
     const { db, store } = makeDbStore();
     await store.applyPage({
@@ -1124,7 +1137,7 @@ describe("database SyncStore: M4 migration and rejections", () => {
   });
 
   // Each migration that adds server columns ends by resetting the saved position, so phones re-pull every row.
-  it.each(["0005_queued_primers", "0006_briefs", "0007_review", "0008_favorites", "0009_collections", "0010_takes", "0011_search_ask", "0012_published_at", "0013_chat_edits", "0014_confirm_url", "0015_newsletter_senders", "0016_notes", "0017_chat_cards", "0025_card_changes"])("the %s migration ends by resetting a saved position to 0", (tag) => {
+  it.each(["0005_queued_primers", "0006_briefs", "0007_review", "0008_favorites", "0009_collections", "0010_takes", "0011_search_ask", "0012_published_at", "0013_chat_edits", "0014_confirm_url", "0015_newsletter_senders", "0016_notes", "0017_chat_cards", "0025_card_changes", "0027_source_length"])("the %s migration ends by resetting a saved position to 0", (tag) => {
     const { db } = makeDbStore();
     db.update(schema.syncState).set({ position: 42 }).where(eq(schema.syncState.id, 1)).run();
     const entry = migrations.journal.entries.find((candidate) => candidate.tag === tag)!;

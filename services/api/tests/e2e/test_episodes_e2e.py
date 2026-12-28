@@ -150,6 +150,7 @@ def test_choosing_an_episode_retires_the_outputs_and_fetches_again(live_stack: L
     pulled = authed.get("/sync/pull", params={"since": 0}).json()["rows"]
     row = next(row for row in pulled["sources"] if row["id"] == str(source.id))
     assert (row["processing"], row["title"], row["image_url"]) == ("processing", None, None)
+    assert (row["word_count"], row["duration_seconds"]) == (None, None)
     # Filed and read again from the new episode.
     assert (row["domain"], row["topic_id"], row["primer_opened_at"]) == (None, None, None)
     assert "episode_guid" not in row
@@ -285,6 +286,8 @@ def _insert_podcast(
                 processing=processing.value,
                 title="Old title",
                 image_url="https://img.example/old.jpg",
+                word_count=24_792,
+                duration_seconds=10_185,
                 change_seq=changes.next_change_seq(),
             )
         )

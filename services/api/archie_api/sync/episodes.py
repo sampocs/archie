@@ -42,10 +42,12 @@ def choose_episode(db: orm.Session, *, user: models.User, payload: dict[str, obj
     _retire_outputs(db, source=source)
     db.execute(sqlalchemy.delete(models.TranscriptChunk).where(models.TranscriptChunk.source_id == source.id))
 
-    # Cleared so the new episode's title and artwork replace them (the pipeline only fills empty ones).
+    # Cleared so the page doesn't describe the old episode, and so the new one's title and artwork are filled in.
     source.episode_guid = parsed.guid
     source.title = None
     source.image_url = None
+    source.word_count = None
+    source.duration_seconds = None
 
     # Analyze queues `file_topic` only while `domain` is null, and the new primer hasn't been read.
     source.domain = None

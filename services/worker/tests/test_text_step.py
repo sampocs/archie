@@ -118,6 +118,7 @@ def test_store_text_fills_an_empty_image_and_keeps_an_existing_one(db: sqlalchem
     kept = _source(db, kind=models.SourceKind.ARTICLE)
     kept.image_url = "https://img.example/kept.jpg"
     kept.title = "Titled"
+    kept.word_count = 1
     db.flush()
     db.refresh(kept)
     kept_seq = kept.change_seq

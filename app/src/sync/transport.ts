@@ -163,6 +163,8 @@ export function createDbSyncStore(
             senderPending: source.sender_pending ?? false,
             chatConversationId: source.chat_conversation_id ?? null,
             author: source.author ?? null,
+            wordCount: source.word_count ?? null,
+            durationSeconds: source.duration_seconds ?? null,
           };
           tx.insert(schema.sources)
             .values({ id: source.id, ...values })

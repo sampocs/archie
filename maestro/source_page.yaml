@@ -57,6 +57,8 @@ appId: com.sampocs.archie
     timeout: 180000
 - assertVisible:
     id: "source-gist"
+# How long the original and its summary take, under the title.
+- assertVisible: "Article .* min · Summary .* min"
 # A finished item has Open original pinned at the bottom and no Mark as done.
 - assertVisible:
     id: "item-open-original"

@@ -31,6 +31,8 @@ export const sourceRow = (overrides: Partial<LibrarySource>): LibrarySource => (
   cardsOff: 0,
   favoritedAt: null,
   publishedAt: null,
+  wordCount: null,
+  durationSeconds: null,
   confirmUrl: null,
   noteMarkdown: null,
   noteEditedAt: null,

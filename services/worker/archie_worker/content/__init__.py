@@ -7,12 +7,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from archie_db import pipeline
+
 # Longest text kept from one source, however it was fetched.
 MAX_TEXT_LENGTH = 200_000
 
 # Keys of a `text` artifact's content.
-TEXT_KEY = "text"
-SEGMENTS_KEY = "segments"
+TEXT_KEY = pipeline.TEXT_KEY
+SEGMENTS_KEY = pipeline.SEGMENTS_KEY
 
 
 def noon_utc(day: datetime.date | None) -> datetime.datetime | None:

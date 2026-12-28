@@ -86,7 +86,7 @@ export function itemBadge(state: string): "Inbox" | "Queued" | "Reading" | "Done
   return "Inbox";
 }
 
-/** A book page's badge: "Reading · since Nov 10" from when it was added, or "Finished Nov 24" from `finishedAt`. */
+/** A book page's badge: "Reading · since Nov 10" from when it was added, or "Done Nov 24" from `finishedAt`. */
 export function bookBadge(book: { state: string; createdAt: string }, finishedAt: string): string {
-  return book.state === READING_STATE ? `Reading · since ${shortDate(book.createdAt)}` : `Finished ${shortDate(finishedAt)}`;
+  return book.state === READING_STATE ? `Reading · since ${shortDate(book.createdAt)}` : `Done ${shortDate(finishedAt)}`;
 }

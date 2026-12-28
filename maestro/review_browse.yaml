@@ -77,7 +77,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "tab-review"
 - assertVisible: "Practice these 2"
-# After a grade: Edit card opens the card's page (back returns to the graded card), Drop card removes it and moves on.
+# After a grade: Edit card opens the card's page (back returns to the graded card), Remove card removes it and moves on.
 - tapOn:
     id: "review-shuffle"
 - tapOn:

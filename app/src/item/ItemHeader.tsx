@@ -32,7 +32,7 @@ function Chip({ testID, label, onPress }: { testID: string; label: string; onPre
       onPress={onPress}
       style={{
         backgroundColor: theme.colors.press,
-        borderRadius: theme.radii.chip,
+        borderRadius: 999,
         paddingHorizontal: theme.spacing.md,
         paddingVertical: theme.spacing.xs,
       }}

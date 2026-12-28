@@ -47,7 +47,7 @@ appId: com.sampocs.archie
 - assertVisible: ".*Spy and the Traitor.*"
 - assertVisible: "Not it? Edit the title and search again."
 # Reading is the default.
-- assertVisible: "You'll get a spoiler-free primer now. Tap Finished it on the book when you're done."
+- assertVisible: "You'll get a spoiler-free primer now. Tap Mark as done on the book when you're done."
 - tapOn:
     id: "add-book"
 # Adding lands on Library; the book lives under Everything, narrowed to Reading.

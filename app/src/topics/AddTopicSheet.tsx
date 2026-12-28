@@ -56,7 +56,7 @@ export function AddTopicSheet({ topics, visible, onClose }: AddTopicSheetProps) 
               style={{
                 paddingHorizontal: theme.spacing.md,
                 paddingVertical: theme.spacing.sm,
-                borderRadius: theme.radii.chip,
+                borderRadius: 999,
                 backgroundColor: selected ? theme.colors.chrome : theme.colors.press,
               }}
             >

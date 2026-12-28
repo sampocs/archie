@@ -179,7 +179,7 @@ export default function ChatScreen() {
               <Composer
                 placeholder={composerPlaceholder}
                 disabled={!online}
-                disabledLabel="Ask needs a connection"
+                disabledLabel="Needs a connection"
                 sendDisabled={(pending !== null && !pending.live.failed) || unanswered === "waiting"}
                 onSend={(text) => send(text, false)}
               />

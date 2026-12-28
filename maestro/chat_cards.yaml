@@ -77,13 +77,13 @@ appId: com.sampocs.archie
 - tapOn:
     id: "card-set-cheat-sheet"
 - assertVisible:
-    id: "cheat-sheet-sheet"
+    id: "cheat-sheet"
 - assertVisible: "The difference"
 - assertNotVisible: "## The difference"
 - tapOn:
     id: "cheat-sheet-done"
 - assertNotVisible:
-    id: "cheat-sheet-sheet"
+    id: "cheat-sheet"
 # Page to card 2 and untick it: Save counts only the kept cards.
 - tapOn:
     id: "card-set-next"

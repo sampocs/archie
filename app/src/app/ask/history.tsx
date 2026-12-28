@@ -14,6 +14,7 @@ import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
 import { useTheme } from "@/theme/useTheme";
 import { deleteWithUndo } from "@/ui/deleteWithUndo";
+import { NO_BLEED, RowReach } from "@/ui/GroupedList";
 import { LongPressMenu, type MenuItem } from "@/ui/NativeMenu";
 import { useNow } from "@/ui/useNow";
 
@@ -30,7 +31,7 @@ export default function HistoryScreen() {
   );
 
   return (
-    <Screen title="History" nav={{ title: "History", backLabel: "Ask" }} onBack={router.back}>
+    <Screen title="History" onBack={router.back}>
       <TextField
         testID="history-search"
         placeholder="Search chats"
@@ -45,12 +46,12 @@ export default function HistoryScreen() {
         </Text>
       ) : groups.length === 0 ? (
         <Text testID="history-no-match" tone="ink2">
-          No chats match.
+          No matches for “{query.trim()}”
         </Text>
       ) : (
         groups.map((group) => (
           <View key={group.key} testID={`history-group-${group.key}`}>
-            <Text variant="kicker" tone="ink3" style={{ paddingBottom: theme.spacing.xs }}>
+            <Text variant="kicker" tone="ink2" style={{ paddingBottom: theme.spacing.xs }}>
               {group.label}
             </Text>
             {group.items.map((chat, index) => (
@@ -58,7 +59,10 @@ export default function HistoryScreen() {
                 {index > 0 ? (
                   <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.line }} />
                 ) : null}
-                <HistoryRow chat={chat} now={now} />
+                {/* The list has no card, so a row slides and tints out to the screen's edges. */}
+                <RowReach reach={{ ...NO_BLEED, left: theme.spacing.gutterCards, right: theme.spacing.gutterCards }}>
+                  <HistoryRow chat={chat} now={now} />
+                </RowReach>
               </View>
             ))}
           </View>

@@ -5,9 +5,8 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
 import { ArtworkTile, type ArtworkTileProps } from "./ArtworkTile";
-import { haptic } from "./haptics";
 import { Kicker } from "./Kicker";
-import { Tappable } from "./Tappable";
+import { RowPressable } from "./RowPressable";
 
 type ItemRowProps = {
   artwork: Omit<ArtworkTileProps, "size" | "testID">;
@@ -15,27 +14,20 @@ type ItemRowProps = {
   title: string;
   meta: string;
   end?: ReactNode;
-  onPress?: () => void;
-  onLongPress?: () => void;
+  onPress: () => void;
   testID?: string;
 };
 
 const ARTWORK_SIZE = 44;
 
 /** The shared row: artwork, kicker, two-line title, one-line meta and an optional trailing view. */
-export function ItemRow({ artwork, kicker, title, meta, end, onPress, onLongPress, testID }: ItemRowProps) {
+export function ItemRow({ artwork, kicker, title, meta, end, onPress, testID }: ItemRowProps) {
   const theme = useTheme();
 
-  function press(): void {
-    haptic("light");
-    onPress?.();
-  }
-
   return (
-    <Tappable
+    <RowPressable
       testID={testID}
-      onPress={press}
-      onLongPress={onLongPress}
+      onPress={onPress}
       style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
     >
       <ArtworkTile {...artwork} size={ARTWORK_SIZE} testID={testID ? `${testID}-art` : undefined} />
@@ -49,6 +41,6 @@ export function ItemRow({ artwork, kicker, title, meta, end, onPress, onLongPres
         </Text>
       </View>
       {end}
-    </Tappable>
+    </RowPressable>
   );
 }

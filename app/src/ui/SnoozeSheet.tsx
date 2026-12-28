@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { snooze, type SnoozeTarget } from "@/db/actions";
 import { db } from "@/db/client";
@@ -11,6 +11,7 @@ import { useTheme } from "@/theme/useTheme";
 
 import { BottomSheet } from "./BottomSheet";
 import { haptic } from "./haptics";
+import { RowPressable } from "./RowPressable";
 import { useNow } from "./useNow";
 
 type SnoozeSheetProps = { target: SnoozeTarget; id: string; visible: boolean; onClose: () => void };
@@ -18,7 +19,7 @@ type SnoozeSheetProps = { target: SnoozeTarget; id: string; visible: boolean; on
 function ChoiceRow({ testID, label, time, onPress }: { testID: string; label: string; time?: string; onPress: () => void }) {
   const theme = useTheme();
   return (
-    <Pressable
+    <RowPressable
       testID={testID}
       onPress={onPress}
       style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: theme.spacing.md }}
@@ -29,7 +30,7 @@ function ChoiceRow({ testID, label, time, onPress }: { testID: string; label: st
           {time}
         </Text>
       ) : null}
-    </Pressable>
+    </RowPressable>
   );
 }
 
@@ -48,8 +49,7 @@ export function SnoozeSheet({ target, id, visible, onClose }: SnoozeSheetProps) 
   }
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="snooze-sheet">
-      <Text variant="headline">Snooze until</Text>
+    <BottomSheet visible={visible} onClose={onClose} testID="snooze-sheet" title="Snooze until">
       {snoozeChoices(now).map((choice) => (
         <ChoiceRow
           key={choice.key}

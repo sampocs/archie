@@ -50,6 +50,16 @@ appId: com.sampocs.archie
 # The row's title becomes "Example Domain" once fetched and its meta has no host, so match the row by id.
 - assertVisible:
     id: "favorite-row-.*"
+# Holding the row opens the same menu a queued row has, with what fits it; a touch outside closes it.
+- longPressOn:
+    id: "favorite-row-.*"
+- assertVisible: "Remove from favorites"
+- assertVisible: "Mark as done…"
+- tapOn:
+    id: "queue-menu-backdrop"
+    point: "50%,10%"
+- assertNotVisible:
+    id: "queue-menu"
 # A swipe from the row element doesn't open it here (the gesture never reaches the swipeable), so swipe the first row by
 # screen position.
 - waitForAnimationToEnd

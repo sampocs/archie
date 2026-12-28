@@ -41,13 +41,13 @@ const MAX_DETAIL_LINES = 5;
 
 /**
  * A card's own page: the card as a record (question, answer, detail), its pills, where it came from, Practice and
- * Remove, and a chat about the card under it for changing it. The chat waits for the phone's chats to be read, so
+ * Remove card, and a chat about the card under it for changing it. The chat waits for the phone's chats to be read, so
  * reopening the card continues its latest chat instead of starting a new one.
  */
 export default function CardScreen() {
   const theme = useTheme();
   // `returnOnEdit`: opened from a review session's Edit card, so an edit saved in the chat goes straight back to it.
-  const { id, from, returnOnEdit } = useLocalSearchParams<{ id: string; from?: string; returnOnEdit?: string }>();
+  const { id, returnOnEdit } = useLocalSearchParams<{ id: string; returnOnEdit?: string }>();
   const chat = useCardChat(id);
   if (!chat.loaded) return <View style={{ flex: 1, backgroundColor: theme.colors.bg }} />;
   // A new chat id (the chat was deleted elsewhere, so the page mints a fresh one) starts the page's chat state over.
@@ -56,7 +56,6 @@ export default function CardScreen() {
       key={chat.conversationId}
       cardId={id}
       conversationId={chat.conversationId}
-      backLabel={from ?? "Back"}
       returnOnEdit={returnOnEdit === "1"}
     />
   );
@@ -65,12 +64,10 @@ export default function CardScreen() {
 function CardPage({
   cardId,
   conversationId,
-  backLabel,
   returnOnEdit,
 }: {
   cardId: string;
   conversationId: string;
-  backLabel: string;
   returnOnEdit: boolean;
 }) {
   const theme = useTheme();
@@ -147,7 +144,7 @@ function CardPage({
 
   if (cardsRead !== undefined && !card) {
     return (
-      <Screen title="Card" nav={{ title: "Card", backLabel }} onBack={router.back}>
+      <Screen title="" onBack={router.back}>
         <Text testID="card-page-gone" tone="ink2">
           This card was removed.
         </Text>
@@ -163,15 +160,14 @@ function CardPage({
     ...(edited
       ? [{ testID: "card-menu-versions", label: "Versions", icon: "clock.arrow.circlepath", onPress: () => setVersionsOpen(true) }]
       : []),
-    { testID: "card-menu-remove", startsGroup: edited, label: "Remove", icon: "trash", destructive: true, onPress: remove },
+    { testID: "card-menu-remove", startsGroup: edited, label: "Remove card", icon: "trash", destructive: true, onPress: remove },
   ];
 
   return (
     <View style={{ flex: 1 }}>
       <Screen
         composer
-        title="Card"
-        nav={{ title: "Card", backLabel }}
+        title=""
         onBack={router.back}
         {...bar.screen}
         headerRight={
@@ -197,7 +193,7 @@ function CardPage({
               <Composer
                 placeholder="Ask to change this card…"
                 disabled={!online}
-                disabledLabel="Ask needs a connection"
+                disabledLabel="Needs a connection"
                 sendDisabled={(thread.pending !== null && !thread.pending.live.failed) || thread.unanswered === "waiting"}
                 onSend={(text) => send(text, false)}
               />
@@ -285,7 +281,7 @@ function CardRecord({ card, data, now, collapsed }: CardRecordProps) {
 
 type CardFactsProps = { card: CardRow; data: ReviewData; now: Date; onPractice: () => void; onRemove: () => void };
 
-/** The pills, the "From <title> ›" row, and Practice / Remove. */
+/** The pills, the "From <title> ›" row, and Practice / Remove card. */
 function CardFacts({ card, data, now, onPractice, onRemove }: CardFactsProps) {
   const theme = useTheme();
   const router = useRouter();
@@ -322,7 +318,7 @@ function CardFacts({ card, data, now, onPractice, onRemove }: CardFactsProps) {
           />
         </View>
         <View style={{ flex: 1 }}>
-          <Button testID="card-page-remove" variant="secondary" label="Remove" onPress={onRemove} />
+          <Button testID="card-page-remove" variant="secondary" label="Remove card" numberOfLines={1} onPress={onRemove} />
         </View>
       </View>
     </View>

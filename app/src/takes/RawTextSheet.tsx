@@ -8,8 +8,7 @@ type RawTextSheetProps = { visible: boolean; rawBody: string; onClose: () => voi
 /** What the owner actually said, before Clean it up, read-only. */
 export function RawTextSheet({ visible, rawBody, onClose }: RawTextSheetProps) {
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="take-raw-sheet">
-      <Text variant="headline">What you said</Text>
+    <BottomSheet visible={visible} onClose={onClose} testID="take-raw-sheet" title="What you said">
       <ScrollView style={{ maxHeight: 360 }}>
         <Text testID="take-raw-text" selectable>
           {rawBody}

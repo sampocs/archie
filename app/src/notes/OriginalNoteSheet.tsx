@@ -20,8 +20,7 @@ export function OriginalNoteSheet({ markdown, editedAt, title, visible, onClose 
   const theme = useTheme();
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="original-note-sheet">
-      <Text variant="headline">{title ?? "Your original note"}</Text>
+    <BottomSheet visible={visible} onClose={onClose} testID="original-note-sheet" title={title ?? "Your original note"}>
       {editedAt ? (
         <Text variant="secondary" tone="ink2" style={{ marginBottom: theme.spacing.sm }}>
           {`From Bear · last edited ${longDate(editedAt)}`}

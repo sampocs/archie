@@ -3,7 +3,8 @@ appId: com.sampocs.archie
 # Free: no summary is needed, only a queued link to finish, and the chat that would make its cards is never opened.
 # Finishing offline with Make cards ticked leaves the cards waiting on Today instead of writing any.
 - runFlow: login.yaml
-# Signed in whitelisted, so Ask (and so the Make cards row) is available; example.net can't be read, so nothing is spent.
+# Signed in whitelisted, so Ask (and so the Make cards row) is available; the link is a page with
+# nothing on it, which neither the server nor the phone can read, so nothing is spent.
 - openLink: archie://dev/login?whitelisted=1
 - extendedWaitUntil:
     visible: "Open"
@@ -30,7 +31,7 @@ appId: com.sampocs.archie
     timeout: 5000
 - tapOn:
     id: "add-url"
-- inputText: "https://example.net/"
+- inputText: "https://www.gstatic.com/generate_204"
 # The reaction row can push Save under the keyboard; tapping the screen's hint text dismisses it.
 - tapOn: "Paste a link, or type a book's title."
 - tapOn:
@@ -38,8 +39,8 @@ appId: com.sampocs.archie
 - tapOn:
     id: "add-save"
 # Saving lands on Library; open the queued source.
-- tapOn: ".*example\\.net.*"
-# example.net can't be read, so the item fails within seconds and its error line pushes the buttons down; wait for
+- tapOn: ".*generate_204.*"
+# The page can't be read, so the item fails within seconds and its error line pushes the buttons down; wait for
 # that to settle so the tap doesn't land where the button used to be.
 - extendedWaitUntil:
     visible: "Retry"
@@ -65,7 +66,7 @@ appId: com.sampocs.archie
       notVisible:
         id: "item-finish"
     commands:
-      - tapOn: ".*example\\.net.*"
+      - tapOn: ".*generate_204.*"
       - extendedWaitUntil:
           visible:
             id: "item-finish"
@@ -104,8 +105,7 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     visible:
       id: "today-cards-waiting"
-      # The failed fetch can still leave the page's title ("Example Domain"), so match either name.
-      text: "Cards waiting for .*(example\\.net|Example Domain).*"
+      text: "Cards waiting for .*generate_204.*"
     timeout: 15000
 # The banner is something waiting, so the empty line stays away.
 - assertNotVisible:
@@ -118,14 +118,14 @@ appId: com.sampocs.archie
 - tapOn:
     id: "library-narrow"
 - tapOn: "Done · .*"
-- tapOn: ".*example\\.net.*"
+- tapOn: ".*generate_204.*"
 - assertVisible: "Skimmed"
 - tapOn:
     id: "item-more"
 - assertVisible: "Change topic"
 - assertNotVisible: "Edit cards"
 - assertNotVisible: "Remove cards"
-# Adding a link as Finished offers Make cards too: it joins the banner once the worker is done with it. The relaunch
+# Adding a link as Done offers Make cards too: it joins the banner once the worker is done with it. The relaunch
 # closes the menu.
 - launchApp
 - tapOn:
@@ -138,7 +138,7 @@ appId: com.sampocs.archie
     timeout: 10000
 - tapOn:
     id: "add-url"
-- inputText: "https://example.org/"
+- inputText: "https://www.google.com/generate_204"
 - tapOn: "Paste a link, or type a book's title."
 - tapOn:
     id: "intent-finished"

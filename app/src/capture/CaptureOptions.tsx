@@ -25,13 +25,13 @@ export function CaptureOptions({ value, onChange, collectionPicker, offersCards 
     <View style={{ gap: 12 }}>
       <Button
         testID="intent-finished"
-        label="Finished"
+        label="Done"
         variant={value.intent === "finished" ? "primary" : "secondary"}
         onPress={() => selectIntent("finished")}
       />
       <Button
         testID="intent-queue"
-        label="Queue it"
+        label="Add to queue"
         variant={value.intent === "queue" ? "primary" : "secondary"}
         onPress={() => selectIntent("queue")}
       />

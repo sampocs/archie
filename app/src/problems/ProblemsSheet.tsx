@@ -13,8 +13,7 @@ export function ProblemsSheet({ problems, now, visible, onClose }: ProblemsSheet
   const theme = useTheme();
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="problems-sheet">
-      <Text variant="headline">Needs a look</Text>
+    <BottomSheet visible={visible} onClose={onClose} testID="problems-sheet" title="Needs a look">
       {problems.map((problem) => (
         <View key={`${problem.kind}:${problem.key}`} style={{ gap: theme.spacing.xs }}>
           <Text>{problem.title}</Text>

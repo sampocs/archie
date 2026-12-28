@@ -204,7 +204,7 @@ export default function ReviewSessionScreen() {
 
   function openCardFromSet(cardId: string): void {
     leaveCardSet(() =>
-      router.push({ pathname: "/card/[id]", params: { id: cardId, from: "Cards", returnOnEdit: "1" } }),
+      router.push({ pathname: "/card/[id]", params: { id: cardId, returnOnEdit: "1" } }),
     );
   }
 
@@ -222,7 +222,7 @@ export default function ReviewSessionScreen() {
   }
 
   // If the card under review was removed (in the sheet, or elsewhere such as its page or a sync) and the sheet then
-  // closes, that counts as Drop card.
+  // closes, that counts as Remove card.
   function closeCardSet(): void {
     setCardSetOpen(false);
     if (!cardGone || !currentId) return;
@@ -267,7 +267,7 @@ export default function ReviewSessionScreen() {
                   accessibilityLabel="Card options"
                   items={[
                     {
-                      label: "Drop card",
+                      label: "Remove card",
                       testID: "review-drop",
                       icon: "trash",
                       destructive: true,
@@ -444,7 +444,7 @@ function CardStep({
             label="Edit card"
             disabled={!online}
             onPress={() =>
-              router.push({ pathname: "/card/[id]", params: { id: card.id, from: "Review", returnOnEdit: "1" } })
+              router.push({ pathname: "/card/[id]", params: { id: card.id, returnOnEdit: "1" } })
             }
           >
             {online ? null : (
@@ -453,7 +453,7 @@ function CardStep({
               </Text>
             )}
           </ResultChip>
-          {canDrop ? <ResultChip testID="review-drop-graded" label="Drop card" onPress={onDrop} /> : null}
+          {canDrop ? <ResultChip testID="review-drop-graded" label="Remove card" onPress={onDrop} /> : null}
           {/* Every card from this card's item, in a sheet over the session; it works offline. */}
           {cardSetSize > 1 ? (
             <ResultChip testID="review-card-set" label={`All ${cardSetSize} cards ›`} onPress={onCardSet} />

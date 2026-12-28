@@ -39,7 +39,7 @@ type EditProposalCardProps = {
 };
 
 /**
- * One edit Ask proposed: what changes, as a diff, with Apply / Discard, then Applied · Undo or how it ended; only the
+ * One edit Ask proposed: what changes, as a diff, with Discard / Apply, then Applied · Undo or how it ended; only the
  * chat's latest suggestion has actions, and an earlier one still open reads as replaced. A card
  * removal shows the card's question and answer instead of a diff, with a destructive Remove in Apply's place. Neither
  * writes the phone's rows: the server's answer is stored and the card row follows by sync.
@@ -137,21 +137,21 @@ export function EditProposalCard({
           <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
             <View style={{ flex: 1 }}>
               <Button
-                testID={`edit-apply-${id}`}
-                variant={isRemoval ? "secondary" : "primary"}
-                labelColor={isRemoval ? theme.signals.missed : undefined}
-                label={isRemoval ? "Remove" : "Apply"}
-                disabled={!ready || busy}
-                onPress={() => act("apply")}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Button
                 testID={`edit-discard-${id}`}
                 variant="secondary"
                 label="Discard"
                 disabled={!ready || busy}
                 onPress={() => act("discard")}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button
+                testID={`edit-apply-${id}`}
+                variant={isRemoval ? "secondary" : "primary"}
+                labelColor={isRemoval ? theme.signals.missed : undefined}
+                label={isRemoval ? "Remove card" : "Apply"}
+                disabled={!ready || busy}
+                onPress={() => act("apply")}
               />
             </View>
           </View>

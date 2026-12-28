@@ -32,7 +32,9 @@ import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 import type { DomainName } from "@/topics/domains";
+import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
+import { RowPressable } from "@/ui/RowPressable";
 import { useNow } from "@/ui/useNow";
 
 type SourceRow = typeof schema.sources.$inferSelect;
@@ -40,7 +42,7 @@ type DomainSection = { domain: DomainName; stories: NumberedStory[] };
 
 const PROGRESS_HEIGHT = 3;
 
-/** The brief, read straight through: stories by domain, also happening, essays worth reading, then Done. */
+/** The brief, read straight through: stories by domain, also happening, essays worth reading, then Mark as done. */
 export default function BriefScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -118,17 +120,8 @@ export default function BriefScreen() {
       subheader={progressBar}
       onScroll={trackProgress}
     >
-      <View testID="brief-screen" style={styles.titleRow}>
-        <Text
-          variant="headline"
-          style={{
-            fontSize: 20,
-            letterSpacing: -0.03 * 20,
-            fontFamily: fontFamily.bold,
-          }}
-        >
-          {briefTitle(now)}
-        </Text>
+      <View testID="brief-screen" style={styles.title}>
+        <Text variant="articleTitle">{briefTitle(now)}</Text>
         <Text variant="monoLabel" tone="ink3">
           {meta}
         </Text>
@@ -144,7 +137,7 @@ export default function BriefScreen() {
 
       {content.also.length > 0 ? (
         <Card testID="brief-also" style={{ gap: 6 }}>
-          <Text variant="monoLabel" tone="ink3">
+          <Text variant="kicker" tone="ink2">
             Also happening
           </Text>
           {content.also.map((line, index) => (
@@ -173,7 +166,7 @@ export default function BriefScreen() {
 
       {isOpenBrief(brief) ? (
         <View style={{ gap: theme.spacing.sm }}>
-          <Button testID="brief-done" label="Done ✓" onPress={done} />
+          <Button testID="brief-done" label="Mark as done" onPress={done} />
           <Text variant="secondary" tone="ink3" style={styles.hint}>
             Marks these stories and the essays you didn't queue as briefed. The
             next newsletter starts a new brief.
@@ -280,7 +273,6 @@ function WorthReading({
   content: BriefContent;
   sources: SourceRow[];
 }) {
-  const theme = useTheme();
   const router = useRouter();
   const sourcesById = new Map(sources.map((source) => [source.id, source]));
 
@@ -297,12 +289,12 @@ function WorthReading({
           {essayCountLabel(content.essays.length)}
         </Text>
       </View>
-      <Card style={{ paddingVertical: theme.spacing.xs }}>
-        {content.essays.map((essay, position) => {
+      <GroupedList>
+        {content.essays.map((essay) => {
           const source = sourcesById.get(essay.source_id);
           const queued = source?.state === "queued";
           return (
-            <Pressable
+            <RowPressable
               key={essay.source_id}
               testID={`brief-essay-${essay.source_id}`}
               onPress={() =>
@@ -311,13 +303,7 @@ function WorthReading({
                   params: { id: essay.source_id },
                 })
               }
-              style={[
-                styles.essay,
-                position > 0 && {
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderTopColor: theme.colors.line,
-                },
-              ]}
+              style={styles.essay}
             >
               <View style={{ flex: 1, gap: 3 }}>
                 <Text variant="kicker" tone="ink3" numberOfLines={1}>
@@ -348,18 +334,19 @@ function WorthReading({
                   variant="secondary"
                   style={{ fontFamily: fontFamily.semibold, fontSize: 13 }}
                 >
-                  {queued ? "✓ Queued" : "＋ Queue"}
+                  {queued ? "✓ Queued" : "Add to queue"}
                 </Text>
               </Pressable>
-            </Pressable>
+            </RowPressable>
           );
         })}
-      </Card>
+      </GroupedList>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  title: { gap: 4, paddingHorizontal: 6 },
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",

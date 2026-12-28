@@ -1,4 +1,4 @@
-import { menuItemAt, QueueMenuAction, queueMenuItems, queueMenuPlace } from "./queueMenu";
+import { menuItemAt, menuPlace, QueueMenuAction, queueMenuItems } from "./queueMenu";
 import { sourceRow } from "./testRows";
 import type { QueueEntry } from "./visibility";
 
@@ -22,15 +22,15 @@ describe("queueMenuItems", () => {
   });
 });
 
-describe("queueMenuPlace", () => {
+describe("menuPlace", () => {
   const screen = { width: 390, height: 844, insetTop: 59, insetBottom: 34 };
   const items = queueMenuItems(entry("source"), false);
 
   it("puts the menu under the row when it fits, and over it when it doesn't", () => {
     const row = { x: 16, y: 200, width: 358, height: 64 };
-    expect(queueMenuPlace(row, items, screen).top).toBe(272);
+    expect(menuPlace(row, items, screen).top).toBe(272);
     const lowRow = { ...row, y: 700 };
-    const place = queueMenuPlace(lowRow, items, screen);
+    const place = menuPlace(lowRow, items, screen);
     expect(place.top + place.height).toBeLessThanOrEqual(lowRow.y);
   });
 });

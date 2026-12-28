@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { newsletterAddressFrom } from "@/account/newsletterAddress";
 import { apiFetch } from "@/api/client";
@@ -11,7 +11,7 @@ import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { GroupedList } from "@/ui/GroupedList";
-import { haptic } from "@/ui/haptics";
+import { RowPressable } from "@/ui/RowPressable";
 
 /** The Settings tab: the newsletter address, review settings, topics, removed topics and sign-out. */
 export default function SettingsScreen() {
@@ -22,28 +22,25 @@ export default function SettingsScreen() {
   return (
     <Screen title="Settings">
       {newsletterAddress ? (
-        <GroupedList title="NEWSLETTERS">
+        <GroupedList title="Newsletter address">
           <SettingsRow
             testID="newsletter-address-copy"
             label={newsletterAddress}
             labelTestID="newsletter-address"
             trailing="Copy"
             onPress={() => {
-              haptic("selection");
               void Clipboard.setStringAsync(newsletterAddress);
             }}
           />
         </GroupedList>
       ) : null}
-      <GroupedList title="REVIEW">
+      <GroupedList>
         <SettingsRow
           testID="review-settings-link"
           label="Review"
           trailing="›"
           onPress={() => router.push("/settings/review")}
         />
-      </GroupedList>
-      <GroupedList title="TOPICS">
         <SettingsRow
           testID="topics-link"
           label="Topics"
@@ -56,8 +53,6 @@ export default function SettingsScreen() {
           trailing="›"
           onPress={() => router.push("/settings/removed-topics")}
         />
-      </GroupedList>
-      <GroupedList title="NEWSLETTERS">
         <SettingsRow
           testID="blocked-senders-link"
           label="Blocked senders"
@@ -65,7 +60,7 @@ export default function SettingsScreen() {
           onPress={() => router.push("/settings/newsletters")}
         />
       </GroupedList>
-      <GroupedList title="ACCOUNT">
+      <GroupedList title="Account">
         <SettingsRow testID="sign-out" label="Sign out" onPress={signOut} />
       </GroupedList>
     </Screen>
@@ -84,18 +79,17 @@ function SettingsRow({ testID, label, labelTestID, trailing, onPress }: Settings
   const theme = useTheme();
 
   return (
-    <Pressable
+    <RowPressable
       testID={testID}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
         gap: theme.spacing.md,
         paddingVertical: theme.spacing.md,
-        opacity: pressed ? 0.6 : 1,
-      })}
+      }}
     >
       <View style={{ flexShrink: 1 }}>
         <Text testID={labelTestID} numberOfLines={1} selectable={labelTestID !== undefined}>
@@ -103,7 +97,7 @@ function SettingsRow({ testID, label, labelTestID, trailing, onPress }: Settings
         </Text>
       </View>
       {trailing ? <Text tone="ink3">{trailing}</Text> : null}
-    </Pressable>
+    </RowPressable>
   );
 }
 

@@ -1,12 +1,17 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { requestTopicPrimer, restoreTopic, setPrimerOpened } from "@/db/actions";
+import { requestTopicPrimer, restoreTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import { useTargetVersions } from "@/edits/useTargetVersions";
 import { VersionsSheet } from "@/edits/VersionsSheet";
+import { PrimerResource } from "@/item/PrimerButton";
+import { HoldRow } from "@/library/HoldRow";
 import { isLiveTopic } from "@/library/join";
+import { primerMarkdown, wordCount } from "@/library/primer";
+import { useRowActions } from "@/library/rowActions";
+import { sourceMenuItems } from "@/library/rowMenus";
 import { useLibraryData } from "@/library/useLibraryData";
 import { statusTag } from "@/library/visibility";
 import { Button } from "@/theme/components/Button";
@@ -14,20 +19,18 @@ import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { asDomain } from "@/topics/domains";
 import { TopicMenu } from "@/topics/TopicMenu";
 import { MoreMenu } from "@/ui/NativeMenu";
 import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
 import { showToast } from "@/ui/toasts";
 import { Kicker } from "@/ui/Kicker";
-import { Markdown } from "@/ui/Markdown";
 import { useNow } from "@/ui/useNow";
 import { noteMeta, refresherQueue } from "@/notes/refresher";
 import { kindLabel } from "@/ui/sourceLabels";
 import { SourceRow } from "@/ui/SourceRow";
 
-// After this long without a primer, the "writing" state gives way to "Write a primer" again.
+// After this long without a primer, the "writing" state gives way to "Create primer" again.
 const PRIMER_WAIT_MS = 10 * 60 * 1000;
 
 export default function TopicScreen() {
@@ -36,8 +39,8 @@ export default function TopicScreen() {
   const theme = useTheme();
   const data = useLibraryData();
   const now = useNow();
-  const [primerOpen, setPrimerOpen] = useState(false);
   const primerVersions = useTargetVersions("topic_primer", id).entries.length;
+  const { rowActions, sheets } = useRowActions(data.sources);
   const [versionsOpen, setVersionsOpen] = useState(false);
 
   const topic = data.topics.find((candidate) => candidate.id === id);
@@ -48,13 +51,6 @@ export default function TopicScreen() {
   useEffect(() => {
     if (mergedIntoId) router.replace({ pathname: "/topic/[id]", params: { id: mergedIntoId } });
   }, [mergedIntoId, router]);
-
-  // Opening the primer marks it opened (once), which clears its unread dot in Settings → Topics.
-  const unopenedPrimerId = primerOpen && primer && !primer.openedAt ? primer.id : null;
-  useEffect(() => {
-    if (!unopenedPrimerId) return;
-    setPrimerOpened(db, "topic_primer", unopenedPrimerId, true);
-  }, [unopenedPrimerId]);
 
   if (!topic || mergedIntoId) return <Screen title="Topic" onBack={router.back} />;
 
@@ -103,55 +99,36 @@ export default function TopicScreen() {
             }}
           />
         </Card>
-      ) : primer ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <Pressable
-            testID="topic-primer-toggle"
-            onPress={() => {
-              haptic("selection");
-              setPrimerOpen((open) => !open);
-            }}
-          >
-            <Text variant="headline" domain={asDomain(topic.domain)}>
-              {primerOpen ? "▾ Primer" : "▸ Primer"}
-            </Text>
-          </Pressable>
-          {primerOpen ? <Markdown text={(JSON.parse(primer.content) as { markdown: string }).markdown} /> : null}
-        </View>
-      ) : writing ? (
-        <Card>
-          <Text testID="topic-primer-writing" tone="ink2">
-            Writing a primer… ready in a minute or two.
-          </Text>
-        </Card>
       ) : (
-        <Pressable
-          testID="topic-write-primer"
-          onPress={() => {
-            requestTopicPrimer(db, topic.id);
-            haptic("success");
-          }}
-        >
-          <Card style={{ gap: theme.spacing.xs }}>
-            <Text variant="headline">Write a primer on this topic</Text>
-            <Text tone="ink2">The general background, about 6 minutes to read.</Text>
-          </Card>
-        </Pressable>
+        <PrimerResource
+          testID="topic-primer"
+          kind={primer ? "open" : writing ? "writing" : "create"}
+          words={primer ? wordCount(primerMarkdown(primer.content)) : null}
+          opened={Boolean(primer?.openedAt)}
+          onOpen={() => router.push({ pathname: "/topic-primer/[id]", params: { id: topic.id } })}
+          onCreate={() => requestTopicPrimer(db, topic.id)}
+        />
       )}
 
       {sources.length > 0 ? (
         <GroupedList title="Items">
           {sources.map((source) => (
-            <SourceRow
-              key={source.id}
-              source={source}
-              testID={`topic-item-${source.id}`}
-              meta={source.kind === "note" ? noteMeta(source, noteQueue, now) : `${kindLabel(source.kind)} · ${statusTag(source)}`}
-            />
+            <HoldRow key={source.id} items={sourceMenuItems(source, rowActions)}>
+              <SourceRow
+                source={source}
+                testID={`topic-item-${source.id}`}
+                meta={
+                  source.kind === "note"
+                    ? noteMeta(source, noteQueue, now)
+                    : `${kindLabel(source.kind)} · ${statusTag(source)}`
+                }
+              />
+            </HoldRow>
           ))}
         </GroupedList>
       ) : null}
 
+      {sheets}
       <VersionsSheet
         target={{ kind: "topic_primer", id }}
         visible={versionsOpen}

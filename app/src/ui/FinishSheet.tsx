@@ -17,7 +17,7 @@ import { haptic } from "./haptics";
 // source's "Remove cards", which a ticked Make cards undoes. `cardsPath` is where Make cards goes (null hides the
 // row: no Ask on this account). `onMakeCards` runs once the sheet has finished closing after a Save with the row
 // ticked, so the chat it opens isn't pushed under a closing sheet. `onFinished` runs then too, after any other Save: the
-// item's page leaves there, while a list stays put. `book` turns the sheet into a book's "Finished it":
+// item's page leaves there, while a list stays put. `book` turns the sheet into a book's Mark as done:
 // thoughts only.
 type FinishSheetProps = {
   sourceId: string;

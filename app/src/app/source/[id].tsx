@@ -280,7 +280,7 @@ export default function SourceScreen() {
             ) : (
               <>
                 <Text testID="note-write-up-pending" tone="ink2">
-                  Archie's write-up is on its way
+                  The write-up is on its way
                 </Text>
                 <Markdown text={source.noteMarkdown ?? ""} />
               </>
@@ -314,7 +314,7 @@ export default function SourceScreen() {
           <>
             {/* A book shows its thoughts itself, above its background and notes. */}
             {isNote || isChat || isBook ? null : <NoteSection reaction={source.reaction} note={source.note} />}
-            <CardsSection of={{ kind: "source", id: source.id }} backLabel={source.title ?? undefined} />
+            <CardsSection of={{ kind: "source", id: source.id }} />
           </>
         )}
         {isNotice ? null : (
@@ -360,7 +360,7 @@ export default function SourceScreen() {
   );
 }
 
-/** A note's footer: Done and Make cards side by side, with the offline note above them when cards will wait. */
+/** A note's footer: Mark as done and Make cards side by side, with the offline note above them when cards will wait. */
 function NoteFooter(props: { model: NoteDoneFooter; disabled: boolean; onDone: () => void; onMakeCards: () => void }) {
   const theme = useTheme();
 
@@ -373,7 +373,7 @@ function NoteFooter(props: { model: NoteDoneFooter; disabled: boolean; onDone: (
       ) : null}
       <View style={{ flexDirection: "row", gap: theme.spacing.md }}>
         <View style={{ flex: 1 }}>
-          <Button testID="note-done" variant="secondary" label="Done" numberOfLines={1} disabled={props.disabled} onPress={props.onDone} />
+          <Button testID="note-done" variant="secondary" label="Mark as done" numberOfLines={1} disabled={props.disabled} onPress={props.onDone} />
         </View>
         <View style={{ flex: 1 }}>
           <Button

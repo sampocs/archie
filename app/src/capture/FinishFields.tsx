@@ -2,6 +2,7 @@ import { Pressable, View } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { CheckBox } from "@/ui/CheckBox";
 import { haptic } from "@/ui/haptics";
 
 import type { Reaction } from "./types";
@@ -59,7 +60,6 @@ type CheckRowProps = { testID: string; title: string; detail?: string; checked: 
 /** A checkbox with its title, and a quieter line under it when there is more to say. */
 export function CheckRow({ testID, title, detail, checked, onToggle }: CheckRowProps) {
   const theme = useTheme();
-  const box = 22;
 
   return (
     <Pressable
@@ -72,20 +72,7 @@ export function CheckRow({ testID, title, detail, checked, onToggle }: CheckRowP
       }}
       style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}
     >
-      <View
-        style={{
-          width: box,
-          height: box,
-          borderRadius: 6,
-          alignItems: "center",
-          justifyContent: "center",
-          borderWidth: 1.5,
-          borderColor: checked ? theme.colors.chrome : theme.colors.line,
-          backgroundColor: checked ? theme.colors.chrome : "transparent",
-        }}
-      >
-        {checked ? <Text tone="onChrome">✓</Text> : null}
-      </View>
+      <CheckBox checked={checked} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="headline">{title}</Text>
         {detail ? (

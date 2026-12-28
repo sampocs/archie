@@ -19,10 +19,12 @@ import { useNow } from "@/ui/useNow";
 import { ConfirmCards, SenderCards } from "./ConfirmCard";
 import { starredSources } from "./favorites";
 import { FavoritesList } from "./FavoritesList";
+import { HoldRow } from "./HoldRow";
 import type { LibraryData, LibrarySource, TopicPrimerRow, TopicRow } from "./join";
 import { NarrowMenu } from "./NarrowMenu";
 import { QueueList } from "./QueueList";
 import { swipeActions, useRowActions, type RowActions } from "./rowActions";
+import { entryMenuItems } from "./rowMenus";
 import { matchesQuery, searchText } from "./search";
 import {
   byWeek,
@@ -120,7 +122,7 @@ function LibraryListBody(props: LibraryListProps) {
           onNarrowingChange={props.onNarrowingChange}
         />
       ) : null}
-      {chip === "favorites" ? <FavoritesList data={data} loaded={loaded} limit={limit} /> : null}
+      {chip === "favorites" ? <FavoritesList data={data} loaded={loaded} limit={limit} rowActions={rowActions} /> : null}
       {sheets}
     </View>
   );
@@ -265,7 +267,7 @@ function SearchResults(props: { data: LibraryData; query: string; rowActions: Ro
   return (
     <View style={{ gap: 8 }}>
       {offlineLine}
-      {serverRows.length > 0 ? <SearchResultsView data={props.data} results={serverRows} /> : null}
+      {serverRows.length > 0 ? <SearchResultsView data={props.data} results={serverRows} rowActions={props.rowActions} /> : null}
       {extras.length > 0 ? (
         <GroupedList>
           {extras.map((source) => (
@@ -281,13 +283,15 @@ function EntryRow(props: { entry: LibraryEntry; filter: LibraryFilter; rowAction
   const { entry } = props;
   return (
     <SwipeRow actions={swipeActions(entry, props.filter, props.rowActions)}>
-      {entry.kind === "source" ? (
-        <LibraryItem source={entry.source} trailing={props.trailing} filter={props.filter} />
-      ) : entry.kind === "queuedPrimer" ? (
-        <QueuedPrimerRow source={entry.source} testID={`queued-primer-${entry.source.id}`} end={props.trailing} />
-      ) : (
-        <TopicPrimerItem primer={entry.primer} topic={entry.topic} trailing={props.trailing} />
-      )}
+      <HoldRow items={entryMenuItems(entry, props.filter, props.rowActions)}>
+        {entry.kind === "source" ? (
+          <LibraryItem source={entry.source} trailing={props.trailing} filter={props.filter} />
+        ) : entry.kind === "queuedPrimer" ? (
+          <QueuedPrimerRow source={entry.source} testID={`queued-primer-${entry.source.id}`} end={props.trailing} />
+        ) : (
+          <TopicPrimerItem primer={entry.primer} topic={entry.topic} trailing={props.trailing} />
+        )}
+      </HoldRow>
     </SwipeRow>
   );
 }
@@ -347,7 +351,7 @@ function TopicPrimerItem(props: { primer: TopicPrimerRow; topic: TopicRow; trail
       title={topic.name}
       meta="Primer"
       end={props.trailing ?? <StatusTagView tag="Primer" />}
-      onPress={() => router.push({ pathname: "/topic/[id]", params: { id: topic.id } })}
+      onPress={() => router.push({ pathname: "/topic-primer/[id]", params: { id: topic.id } })}
     />
   );
 }

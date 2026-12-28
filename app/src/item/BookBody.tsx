@@ -1,6 +1,5 @@
 import { and, eq, min } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
-import { useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import { db } from "@/db/client";
@@ -26,12 +25,11 @@ type BookBodyProps = {
 };
 
 /**
- * A book's page below its title. Reading: the badge, the spoiler-free primer and Finished it; its cards come once it's
- * finished. Finished: the badge, the refresher, the owner's thoughts, the primer as background, and the imported notes.
+ * A book's page below its title. Reading: the badge, the spoiler-free primer and Mark as done; its cards come once it's
+ * finished. Finished: the badge, the refresher, the owner's thoughts, the primer, and the imported notes.
  */
 export function BookBody({ source, summary, primerWords, onFinish, onOpenNotes }: BookBodyProps) {
   const theme = useTheme();
-  const router = useRouter();
   const finishedAt = useFinishedAt(source);
 
   if (source.state === READING_STATE) {
@@ -39,7 +37,7 @@ export function BookBody({ source, summary, primerWords, onFinish, onOpenNotes }
       <>
         <ItemBadgeLine source={source} label={bookBadge(source, finishedAt)} />
         <PrimerButton source={source} primerWords={primerWords} />
-        <Button testID="book-finish" label="Finished it" onPress={onFinish} />
+        <Button testID="book-finish" label="Mark as done" onPress={onFinish} />
         <View style={{ gap: theme.spacing.sm }}>
           <SectionTitle>Cards</SectionTitle>
           <Text testID="book-cards-later" tone="ink2">
@@ -53,6 +51,7 @@ export function BookBody({ source, summary, primerWords, onFinish, onOpenNotes }
   return (
     <>
       <ItemBadgeLine source={source} label={bookBadge(source, finishedAt)} />
+      <PrimerButton source={source} primerWords={primerWords} />
       {summary ? <SummarySections summary={summary} source={source} /> : null}
       {source.note ? (
         <View style={{ gap: theme.spacing.sm }}>
@@ -61,15 +60,6 @@ export function BookBody({ source, summary, primerWords, onFinish, onOpenNotes }
             {source.note}
           </Text>
         </View>
-      ) : null}
-      {primerWords !== null ? (
-        <Pressable
-          testID="book-background"
-          onPress={() => router.push({ pathname: "/primer/[id]", params: { id: source.id } })}
-          hitSlop={8}
-        >
-          <Text variant="headline">Background you might need ›</Text>
-        </Pressable>
       ) : null}
       {source.noteMarkdown ? (
         <Pressable testID="book-notes" onPress={onOpenNotes} hitSlop={8}>

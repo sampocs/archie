@@ -65,14 +65,14 @@ appId: com.sampocs.archie
           id: "review-menu"
           optional: true
       - tapOn:
-          text: "Drop card"
+          text: "Remove card"
           optional: true
 - assertVisible:
     id: "review-done"
-# The tally line counts the dropped cards.
+# The tally line counts the removed cards.
 - assertVisible:
     id: "done-tally-line"
-    text: ".*dropped.*"
+    text: ".*removed.*"
 - tapOn:
     id: "done-back-today"
 - assertNotVisible:

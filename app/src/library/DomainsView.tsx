@@ -78,7 +78,7 @@ function TopicChip({ chip }: { chip: DomainChip }) {
       style={{
         paddingHorizontal: theme.spacing.md,
         paddingVertical: theme.spacing.sm,
-        borderRadius: theme.radii.chip,
+        borderRadius: 999,
         backgroundColor: chip.own ? "transparent" : theme.colors.press,
         borderWidth: chip.own ? 1 : 0,
         borderColor: theme.colors.line,

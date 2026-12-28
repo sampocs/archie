@@ -127,14 +127,13 @@ export default function TakeEditorScreen() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="headline">Clean it up</Text>
             <Text variant="secondary" tone="ink3">
-              Archie turns this into a short take with main points. Your words and claims only.
+              Turns this into a short take with main points. Your words and claims only.
             </Text>
           </View>
           <Switch
             testID="editor-clean"
             value={clean}
             onValueChange={setClean}
-            trackColor={{ true: theme.signals.gotIt }}
           />
         </Pressable>
         <Text testID="editor-hint" variant="secondary" tone="ink3">

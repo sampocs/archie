@@ -1,13 +1,13 @@
 import { useRouter } from "expo-router";
 
 import { openChat } from "@/ask/openChat";
-import { changeTakeKind, deleteTake } from "@/db/actions";
+import { changeTakeKind } from "@/db/actions";
 import { db } from "@/db/client";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu } from "@/ui/NativeMenu";
 
-import { confirmDeleteTake } from "./prompts";
 import { TAKE_KIND_LABELS, type TakeKind, type TakeWithVersions } from "./takes";
+import { askToDeleteTake } from "./takeMenuItems";
 
 type TakeMenusProps = { take: TakeWithVersions };
 
@@ -46,14 +46,7 @@ export function TakeMenus({ take }: TakeMenusProps) {
           testID: "take-menu-delete",
           icon: "trash",
           destructive: true,
-          onPress: () =>
-            confirmDeleteTake({
-              title: take.title,
-              onConfirm: () => {
-                deleteTake(db, take.id);
-                haptic("success");
-              },
-            }),
+          onPress: () => askToDeleteTake(take),
         },
       ]}
     />

@@ -103,7 +103,7 @@ export default function ReviewScreen() {
             clearButtonMode="while-editing"
           />
           {query.trim() !== "" ? (
-            <CardSearchResults cards={searchResults} data={data} now={now} />
+            <CardSearchResults query={query} cards={searchResults} data={data} now={now} />
           ) : (
             <>
               <BrowseModeControl mode={mode} onChange={setMode} />

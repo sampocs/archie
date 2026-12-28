@@ -583,7 +583,7 @@ export function chooseEpisode(db: AppDb, sourceId: string, guid: string): void {
 const finishBriefAction = defineAction("finish_brief", refetch);
 
 /**
- * "Done ✓" on the brief: it closes, and the newsletters it covers that are still in the inbox become briefed (queued
+ * "Mark as done" on the brief: it closes, and the newsletters it covers that are still in the inbox become briefed (queued
  * or finished ones are left alone, as the server does). It sends the newsletters this brief showed, so one that landed
  * while the owner was reading stays unbriefed and goes into the next brief.
  */

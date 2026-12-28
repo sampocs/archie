@@ -19,7 +19,8 @@ type SwipeRowProps = {
   tint?: string;
 };
 
-const ACTION_WIDTH = 72;
+// Wide enough for "Remove card" and "Mark as done" on two lines.
+const ACTION_WIDTH = 80;
 
 /** Swipe left to reveal up to three actions; the row closes after any of them. No actions, no swipe. */
 export function SwipeRow({ actions, children, testID, tint }: SwipeRowProps) {
@@ -62,10 +63,11 @@ export function SwipeRow({ actions, children, testID, tint }: SwipeRowProps) {
               width: ACTION_WIDTH,
               alignItems: "center",
               justifyContent: "center",
+              paddingHorizontal: theme.spacing.sm,
               backgroundColor: background[action.tone],
             }}
           >
-            <Text variant="secondary" tone="onChrome">
+            <Text variant="secondary" tone="onChrome" style={{ textAlign: "center" }}>
               {action.label}
             </Text>
           </Pressable>

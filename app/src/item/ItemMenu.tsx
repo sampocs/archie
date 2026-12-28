@@ -37,7 +37,7 @@ type ItemMenuProps = {
 type Panel = "topic" | "snooze" | "episodes" | null;
 
 /**
- * The ••• button and its native menu, grouped by how often each is used: [Ask about this] [Remind me later…, Mark as
+ * The ••• button and its native menu, grouped by how often each is used: [Ask about this] [Snooze…, Mark as
  * read/unread] [Queue the primer, Make cards, Edit cards, Remove cards, Change topic, Summary versions, Primer
  * versions, Wrong episode?] [Delete]; and the sheets its picker entries open once the menu has closed.
  */
@@ -72,7 +72,7 @@ export function ItemMenu({
       : []),
     ...(!queue.snooze
       ? []
-      : [{ testID: "menu-snooze", label: "Remind me later…", icon: "clock", startsGroup: true, onPress: () => setPanel("snooze") }]),
+      : [{ testID: "menu-snooze", label: "Snooze…", icon: "clock", startsGroup: true, onPress: () => setPanel("snooze") }]),
     ...(source.kind === "newsletter" && inInbox
       ? [
           {

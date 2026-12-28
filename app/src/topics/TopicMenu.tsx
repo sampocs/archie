@@ -9,7 +9,7 @@ import { haptic } from "@/ui/haptics";
 import type { MenuItem } from "@/ui/NativeMenu";
 import { TopicChooserSheet } from "@/ui/TopicChooserSheet";
 
-import { RenameTopicSheet } from "./RenameTopicSheet";
+import { promptTopicName } from "./promptTopicName";
 
 type TopicMenuProps = {
   topic: TopicRow;
@@ -27,21 +27,14 @@ type TopicMenuProps = {
 
 /**
  * Rename / Merge into… / Remove for a topic, from a chip's long press or the topic page's ••• button; renders the
- * trigger `children` builds from the menu's items, plus the Rename and Merge sheets those items open.
+ * trigger `children` builds from the menu's items, plus the sheet Merge into… opens.
  */
 export function TopicMenu({ topic, topics, children, onRemoved, followMerge, askPrimer, onPrimerVersions }: TopicMenuProps) {
   const router = useRouter();
-  const [renaming, setRenaming] = useState(false);
   const [merging, setMerging] = useState(false);
-  // The Library renders one TopicMenu per chip, so each sheet (a Modal, plus a live query for the chooser) mounts only
-  // once it's used; it stays mounted afterwards so the close animation plays.
-  const [renameMounted, setRenameMounted] = useState(false);
+  // The Library renders one TopicMenu per chip, so the chooser (a Modal with a live query) mounts only once
+  // it's used; it stays mounted afterwards so the close animation plays.
   const [mergeMounted, setMergeMounted] = useState(false);
-
-  function openRename(): void {
-    setRenameMounted(true);
-    setRenaming(true);
-  }
 
   function openMerge(): void {
     setMergeMounted(true);
@@ -74,7 +67,7 @@ export function TopicMenu({ topic, topics, children, onRemoved, followMerge, ask
     ...(onPrimerVersions
       ? [{ label: "Primer versions", testID: "topic-menu-primer-versions", icon: "clock.arrow.circlepath", onPress: onPrimerVersions }]
       : []),
-    { label: "Rename", testID: "topic-menu-rename", icon: "pencil", onPress: openRename },
+    { label: "Rename", testID: "topic-menu-rename", icon: "pencil", onPress: () => promptTopicName(topic, topics) },
     { label: "Merge into…", testID: "topic-menu-merge", icon: "arrow.triangle.merge", onPress: openMerge },
     { label: "Remove", testID: "topic-menu-remove", icon: "trash", destructive: true, onPress: remove },
   ];
@@ -82,9 +75,6 @@ export function TopicMenu({ topic, topics, children, onRemoved, followMerge, ask
   return (
     <>
       {children(items)}
-      {renameMounted ? (
-        <RenameTopicSheet topic={topic} topics={topics} visible={renaming} onClose={() => setRenaming(false)} />
-      ) : null}
       {mergeMounted ? (
         <TopicChooserSheet
           visible={merging}

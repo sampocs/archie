@@ -1,6 +1,6 @@
 import * as Network from "expo-network";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { UnauthorizedError } from "@/api/client";
 import { clearSession, useSession } from "@/auth/session";
@@ -9,6 +9,7 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { haptic } from "@/ui/haptics";
+import { RowPressable } from "@/ui/RowPressable";
 import { useNow } from "@/ui/useNow";
 
 import { isConflict, restoreVersion } from "./api";
@@ -76,8 +77,7 @@ export function VersionsSheet({ target, visible, onClose, onRestored }: Versions
   }
 
   return (
-    <BottomSheet testID="versions-sheet" visible={visible} onClose={onClose}>
-      <Text variant="headline">{sheetTitle(target.kind)}</Text>
+    <BottomSheet testID="versions-sheet" title={sheetTitle(target.kind)} visible={visible} onClose={onClose}>
       <ScrollView style={{ maxHeight: MAX_SHEET_HEIGHT }} contentContainerStyle={{ gap: theme.spacing.md }}>
         {entry ? (
           <View testID="version-preview" style={{ gap: theme.spacing.md }}>
@@ -88,7 +88,7 @@ export function VersionsSheet({ target, visible, onClose, onRestored }: Versions
           </View>
         ) : (
           entries.map((candidate) => (
-            <Pressable
+            <RowPressable
               key={candidate.version}
               testID={`version-row-${candidate.version}`}
               onPress={() => setShown(candidate.version)}
@@ -105,7 +105,7 @@ export function VersionsSheet({ target, visible, onClose, onRestored }: Versions
               <Text variant="secondary" tone="ink3">
                 {versionRowDetail(candidate)}
               </Text>
-            </Pressable>
+            </RowPressable>
           ))
         )}
       </ScrollView>

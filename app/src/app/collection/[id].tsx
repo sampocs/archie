@@ -69,17 +69,17 @@ export default function CollectionScreen() {
       onBack={router.back}
       headerRight={
         <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.lg }}>
-          <MoreMenu testID="collection-more" items={menuItems} />
           <AddButton
             testID="collection-add"
             onPress={() => router.push({ pathname: "/add", params: { collection: collection.id } })}
           />
+          <MoreMenu testID="collection-more" items={menuItems} />
         </View>
       }
     >
       <View testID="collection-page" style={{ gap: theme.spacing.md }}>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: theme.spacing.md }}>
-          <Text variant="largeTitle" style={{ flex: 1 }}>
+          <Text variant="articleTitle" style={{ flex: 1 }}>
             {collection.name}
           </Text>
           <Text testID="collection-count" tone="ink3" accessibilityLabel={savedCountLabel(collection.items.length)}>

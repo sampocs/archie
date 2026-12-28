@@ -25,6 +25,9 @@ export type RowBleed = { left: number; right: number; roundTop: boolean; roundBo
 export const NO_BLEED: RowBleed = { left: 0, right: 0, roundTop: false, roundBottom: false };
 export const RowBleedContext = createContext<RowBleed>(NO_BLEED);
 
+/** The same reach for a row's press tint. Unlike the bleed, it still holds inside a swipe row, which clips to it. */
+export const RowInsetContext = createContext<RowBleed>(NO_BLEED);
+
 /** A section label row above a card of children separated by hairlines. */
 export function GroupedList({ title, prominentTitle, right, children, testID }: GroupedListProps) {
   const theme = useTheme();
@@ -40,7 +43,7 @@ export function GroupedList({ title, prominentTitle, right, children, testID }: 
               {title}
             </Text>
           ) : (
-            <Text variant="monoLabel" tone="ink3">
+            <Text variant="kicker" tone="ink2">
               {title}
             </Text>
           )}
@@ -53,14 +56,21 @@ export function GroupedList({ title, prominentTitle, right, children, testID }: 
             {index > 0 ? (
               <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.line }} />
             ) : null}
-            <RowBleedContext.Provider
-              value={{ left: inset, right: inset, roundTop: index === 0, roundBottom: index === items.length - 1 }}
-            >
+            <RowReach reach={{ left: inset, right: inset, roundTop: index === 0, roundBottom: index === items.length - 1 }}>
               {child}
-            </RowBleedContext.Provider>
+            </RowReach>
           </View>
         ))}
       </Card>
     </View>
+  );
+}
+
+/** Tells the rows inside how far their swipe actions and press tint may reach past their own edges. */
+export function RowReach({ reach, children }: { reach: RowBleed; children: ReactNode }) {
+  return (
+    <RowBleedContext.Provider value={reach}>
+      <RowInsetContext.Provider value={reach}>{children}</RowInsetContext.Provider>
+    </RowBleedContext.Provider>
   );
 }

@@ -163,15 +163,15 @@ function NoticeCard(props: {
 
 type PillButton = { testID: string; label: string; onPress: () => void };
 
-/** A primary and a secondary pill. `indent` lines them up under a card's text, or leave it out to fill the row. */
+/** A secondary pill, then the primary one on the right. `indent` lines them up under a card's text, or leave it out to fill the row. */
 function ActionPills(props: { primary: PillButton; secondary: PillButton; indent?: number }) {
   const theme = useTheme();
   const wide = props.indent === undefined;
 
   return (
     <View style={{ flexDirection: "row", gap: theme.spacing.sm, paddingLeft: props.indent ?? 0 }}>
-      <Pill {...props.primary} primary wide={wide} />
       <Pill {...props.secondary} wide={wide} />
+      <Pill {...props.primary} primary wide={wide} />
     </View>
   );
 }

@@ -10,7 +10,7 @@ import { pickParam } from "@/ask/cardPick";
 import { CardChangesBar } from "@/ask/CardChangesBar";
 import { backLabelOf } from "@/ask/chatChrome";
 import { ChatThread, useChatThread } from "@/ask/ChatThread";
-import { confirmDeleteChat, promptChatName } from "@/ask/chatPrompts";
+import { promptChatName } from "@/ask/chatPrompts";
 import { Composer } from "@/ask/Composer";
 import { ItemSheet } from "@/ask/ItemSheet";
 import { SourceCardsBlock } from "@/ask/SourceCardsBlock";
@@ -18,13 +18,13 @@ import type { AboutKind } from "@/ask/types";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 import { ChangesBarContext, useChangesBar } from "@/ask/useChangesBar";
 import { useChat } from "@/ask/useChats";
-import { deleteConversation, renameConversation } from "@/db/actions";
+import { renameConversation } from "@/db/actions";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { haptic } from "@/ui/haptics";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { MoreMenu } from "@/ui/NativeMenu";
 import { Toast } from "@/ui/Toast";
 
@@ -126,12 +126,10 @@ export default function ChatScreen() {
                   label: "Delete chat",
                   icon: "trash",
                   destructive: true,
-                  onPress: () =>
-                    confirmDeleteChat(() => {
-                      deleteConversation(db, params.id);
-                      haptic("success");
-                      router.back();
-                    }),
+                  onPress: () => {
+                    deleteWithUndo("chat", params.id);
+                    router.back();
+                  },
                 },
               ]}
             />
@@ -181,7 +179,7 @@ export default function ChatScreen() {
               <Composer
                 placeholder={composerPlaceholder}
                 disabled={!online}
-                disabledLabel="Ask needs a connection"
+                disabledLabel="Needs a connection"
                 sendDisabled={(pending !== null && !pending.live.failed) || unanswered === "waiting"}
                 onSend={(text) => send(text, false)}
               />

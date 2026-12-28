@@ -42,6 +42,7 @@ export default function RemovedTopicsScreen() {
                 testID={`restore-${slugify(topic.name)}`}
                 label="Restore"
                 variant="secondary"
+                size="small"
                 onPress={() => {
                   restoreTopic(db, topic.id);
                   haptic("success");

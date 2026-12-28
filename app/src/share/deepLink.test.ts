@@ -18,7 +18,7 @@ describe("sharedSourceFromParams", () => {
   it("restores a url and note that contain ?, &, = and ~ exactly as the share sheet had them", () => {
     const url = "https://a.com/x~y?q=1&r=a=b#frag";
     const note = "100% a & b = c ~ d";
-    const link = shareDeepLink({ url, choice: { ...EMPTY_CHOICE, intent: "finished", reaction: "full", note } });
+    const link = shareDeepLink({ url, choice: { ...EMPTY_CHOICE, intent: "finished", reaction: "full", note, makeCards: true } });
 
     expect(sharedSourceFromParams(routeParams(link))).toEqual({
       url,
@@ -34,9 +34,9 @@ describe("sharedSourceFromParams", () => {
     const makeCardsOf = (choice: Partial<CaptureChoice>) =>
       sharedSourceFromParams(routeParams(shareDeepLink({ url: "https://a.com", choice: { ...EMPTY_CHOICE, ...choice } })))?.makeCards;
 
-    expect(makeCardsOf({ intent: "finished" })).toBe(true);
+    expect(makeCardsOf({ intent: "finished", makeCards: true })).toBe(true);
     expect(makeCardsOf({ intent: "finished", makeCards: false })).toBe(false);
-    expect(makeCardsOf({ intent: "queue" })).toBe(false);
+    expect(makeCardsOf({ intent: "queue", makeCards: true })).toBe(false);
   });
 
   it("keeps queue_primer for a queued share and drops reaction and note", () => {

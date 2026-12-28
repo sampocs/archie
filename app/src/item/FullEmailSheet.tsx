@@ -36,9 +36,9 @@ export function FullEmailSheet({ sourceId, visible, onClose }: FullEmailSheetPro
   }, [visible, sourceId, sessionKey]);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="full-email-sheet">
+    <BottomSheet visible={visible} onClose={onClose} testID="full-email-sheet" title="Full email">
       {state.status === "loading" ? <ActivityIndicator /> : null}
-      {state.status === "offline" ? <Text testID="full-email-offline">Needs a connection.</Text> : null}
+      {state.status === "offline" ? <Text testID="full-email-offline">Needs a connection</Text> : null}
       {state.status === "ready" ? (
         <ScrollView style={{ maxHeight: 520 }}>
           <Markdown text={emailParagraphs(state.text)} />

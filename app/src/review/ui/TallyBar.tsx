@@ -11,7 +11,7 @@ const SEGMENT_GAP = 2;
 
 /**
  * How a session went in one line: a thin bar split by correct, partly and missed, and under it
- * "7 correct · 2 partly · 3 missed" (with " · 1 dropped" when any were), leaving out the zero parts.
+ * "7 correct · 2 partly · 3 missed" (with " · 1 removed" when any were), leaving out the zero parts.
  */
 export function TallyBar({ tally }: { tally: Tally }) {
   const theme = useTheme();
@@ -49,7 +49,7 @@ export function TallyBar({ tally }: { tally: Tally }) {
         ))}
         {tally.dropped > 0 ? (
           <Text variant="secondary" tone="ink3">
-            {`${parts.length > 0 ? " · " : ""}${tally.dropped} dropped`}
+            {`${parts.length > 0 ? " · " : ""}${tally.dropped} removed`}
           </Text>
         ) : null}
       </Text>

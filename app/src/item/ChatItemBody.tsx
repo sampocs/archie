@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import { apiFetch } from "@/api/client";
 import { useSession } from "@/auth/session";
@@ -10,8 +10,8 @@ import { primerMarkdown } from "@/library/primer";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { haptic } from "@/ui/haptics";
 import { Markdown } from "@/ui/Markdown";
+import { SegmentedControl } from "@/ui/SegmentedControl";
 
 import { transcriptMarkdown } from "./chatTranscript";
 
@@ -20,11 +20,11 @@ type ArtifactRow = typeof schema.artifacts.$inferSelect;
 type Version = "archie" | "original";
 type OriginalState = { status: "loading" } | { status: "offline" } | { status: "ready"; markdown: string };
 
-const VERSION_LABELS: Record<Version, string> = { archie: "Archie's version", original: "See original" };
+const VERSION_LABELS: Record<Version, string> = { archie: "Write-up", original: "See original" };
 const VERSIONS: readonly Version[] = ["archie", "original"];
 
 /**
- * A chat item's page body: Archie's version (the cheat sheet, its primer) first, or the original (the chat's
+ * A chat item's page body: the write-up (the cheat sheet, its primer) first, or the original (the chat's
  * transcript, read-only) with Continue in Ask while that chat still exists.
  */
 export function ChatItemBody({ source, primer }: { source: SourceRow; primer: ArtifactRow | undefined }) {
@@ -33,36 +33,18 @@ export function ChatItemBody({ source, primer }: { source: SourceRow; primer: Ar
 
   return (
     <View style={{ gap: theme.spacing.lg }}>
-      <View style={{ flexDirection: "row", backgroundColor: theme.colors.press, borderRadius: 10, padding: 2 }}>
-        {VERSIONS.map((option) => (
-          <Pressable
-            key={option}
-            testID={`chat-item-${option}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: option === version }}
-            onPress={() => {
-              if (option === version) return;
-              haptic("selection");
-              setVersion(option);
-            }}
-            style={[
-              { flex: 1, alignItems: "center", paddingVertical: theme.spacing.sm, borderRadius: 8 },
-              option === version ? { backgroundColor: theme.colors.surface } : null,
-              option === version && theme.scheme === "light" ? styles.shadow : null,
-            ]}
-          >
-            <Text variant="secondary" tone={option === version ? "ink" : "ink3"}>
-              {VERSION_LABELS[option]}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <SegmentedControl
+        options={VERSIONS.map((key) => ({ key, label: VERSION_LABELS[key] }))}
+        value={version}
+        onChange={setVersion}
+        testIDPrefix="chat-item"
+      />
       {version === "archie" ? (
         primer ? (
           <Markdown text={primerMarkdown(primer.content)} />
         ) : (
           <Text testID="chat-item-pending" tone="ink2">
-            Archie's version is on its way
+            The write-up is on its way
           </Text>
         )
       ) : (
@@ -109,7 +91,7 @@ function Original({ source }: { source: SourceRow }) {
       {markdown !== null ? <Markdown text={markdown} /> : null}
       {state.status === "offline" && markdown === null ? (
         <Text testID="chat-item-original-offline" tone="ink2">
-          Needs a connection.
+          Needs a connection
         </Text>
       ) : null}
       {chatLives && conversationId ? (
@@ -123,7 +105,3 @@ function Original({ source }: { source: SourceRow }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  shadow: { shadowColor: "#0E0E0C", shadowOpacity: 0.1, shadowRadius: 2, shadowOffset: { width: 0, height: 1 } },
-});

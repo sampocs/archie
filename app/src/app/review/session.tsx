@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { CardPick } from "@/ask/cardPick";
 import { openChat } from "@/ask/openChat";
 import { useSession } from "@/auth/session";
-import { dropCard } from "@/db/actions";
 import { db } from "@/db/client";
 import { getReviewSettings } from "@/db/reviewSettings";
 import * as schema from "@/db/schema";
@@ -34,6 +33,7 @@ import { readReviewData, useReviewData } from "@/review/useReviewData";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu } from "@/ui/NativeMenu";
 import { Toast } from "@/ui/Toast";
@@ -145,6 +145,14 @@ export default function ReviewSessionScreen() {
     if (done) planReminders();
   }, [done, planReminders]);
 
+  // An undone drop steps back only once the card reads as live again: any sooner and the effect below would skip it.
+  const [returnTo, setReturnTo] = useState<{ cardId: string; index: number } | null>(null);
+  useEffect(() => {
+    if (!returnTo || !isLive(returnTo.cardId)) return;
+    setIndex(returnTo.index);
+    setReturnTo(null);
+  }, [returnTo, isLive]);
+
   // A card deleted elsewhere (a sync, the item page) before it was answered is skipped.
   useEffect(() => {
     if (currentId && !handled && !isLive(currentId)) setIndex(nextLiveIndex(ids, index, isLive));
@@ -171,8 +179,12 @@ export default function ReviewSessionScreen() {
   }
 
   function drop(cardId: string): void {
-    dropCard(db, cardId);
-    haptic("light");
+    // Undo takes the drop off the tally and, for a card not yet answered, comes back to it.
+    const undone = () => {
+      setEntries((previous) => previous.filter((entry) => entry.cardId !== cardId || entry.outcome !== "dropped"));
+      if (!handled) setReturnTo({ cardId, index });
+    };
+    deleteWithUndo("card", cardId, undone);
     setEntries((previous) => [...previous, { cardId, outcome: "dropped" }]);
     setIndex(nextLiveIndex(ids, index + 1, isLive));
   }
@@ -192,7 +204,7 @@ export default function ReviewSessionScreen() {
 
   function openCardFromSet(cardId: string): void {
     leaveCardSet(() =>
-      router.push({ pathname: "/card/[id]", params: { id: cardId, from: "Cards", returnOnEdit: "1" } }),
+      router.push({ pathname: "/card/[id]", params: { id: cardId, returnOnEdit: "1" } }),
     );
   }
 
@@ -210,7 +222,7 @@ export default function ReviewSessionScreen() {
   }
 
   // If the card under review was removed (in the sheet, or elsewhere such as its page or a sync) and the sheet then
-  // closes, that counts as Drop card.
+  // closes, that counts as Remove card.
   function closeCardSet(): void {
     setCardSetOpen(false);
     if (!cardGone || !currentId) return;
@@ -255,7 +267,7 @@ export default function ReviewSessionScreen() {
                   accessibilityLabel="Card options"
                   items={[
                     {
-                      label: "Drop card",
+                      label: "Remove card",
                       testID: "review-drop",
                       icon: "trash",
                       destructive: true,
@@ -432,7 +444,7 @@ function CardStep({
             label="Edit card"
             disabled={!online}
             onPress={() =>
-              router.push({ pathname: "/card/[id]", params: { id: card.id, from: "Review", returnOnEdit: "1" } })
+              router.push({ pathname: "/card/[id]", params: { id: card.id, returnOnEdit: "1" } })
             }
           >
             {online ? null : (
@@ -441,7 +453,7 @@ function CardStep({
               </Text>
             )}
           </ResultChip>
-          {canDrop ? <ResultChip testID="review-drop-graded" label="Drop card" onPress={onDrop} /> : null}
+          {canDrop ? <ResultChip testID="review-drop-graded" label="Remove card" onPress={onDrop} /> : null}
           {/* Every card from this card's item, in a sheet over the session; it works offline. */}
           {cardSetSize > 1 ? (
             <ResultChip testID="review-card-set" label={`All ${cardSetSize} cards ›`} onPress={onCardSet} />

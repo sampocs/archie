@@ -385,10 +385,20 @@ export function relativeTime(iso: string, now: Date): string {
 export function rowPreview(segments: AnswerSegment[]): string {
   const [first] = groupSections(segments);
   if (!first) return "";
-  const line = first.text.split("\n")[0];
+  const line = plainText(first.text.split("\n")[0]);
   return first.label === "background"
     ? line
     : `${ANSWER_LABEL_TEXT[first.label]}: ${line}`;
+}
+
+/** A line of an answer without its markdown: marks for bold, italics, code, links, headings and lists go. */
+function plainText(line: string): string {
+  return line
+    .replace(/^(#{1,6}|[-*+]|\d+\.)\s+/, "")
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\*(?!\s)(.+?)(?<!\s)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1");
 }
 
 /** A History group: chats from today, the 6 days before it, or anything older. */

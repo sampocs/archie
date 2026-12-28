@@ -59,7 +59,7 @@ export default function TopicPicker() {
       {starter.status === "loading" ? <Text tone="ink3">Loading topics…</Text> : null}
       {starter.status === "failed" ? (
         <View style={{ gap: 12 }}>
-          <Text tone="ink3">Needs a connection.</Text>
+          <Text tone="ink3">Needs a connection</Text>
           <Button testID="picker-retry" label="Try again" variant="secondary" onPress={() => setAttempt(attempt + 1)} />
         </View>
       ) : null}
@@ -105,7 +105,6 @@ function DomainCard({ entry, picked, onChange }: DomainCardProps) {
             key={name}
             testID={`pick-${slug}-${slugify(name)}`}
             label={name}
-            domain={domain}
             selected={isPicked(picked, domain, name)}
             onPress={() => {
               haptic("selection");
@@ -118,7 +117,6 @@ function DomainCard({ entry, picked, onChange }: DomainCardProps) {
             key={pick.name}
             testID={`pick-${slug}-${slugify(pick.name)}`}
             label={pick.name}
-            domain={domain}
             selected
             onPress={() => onChange(togglePick(picked, pick))}
           />
@@ -148,11 +146,10 @@ function DomainCard({ entry, picked, onChange }: DomainCardProps) {
   );
 }
 
-type ChipProps = { testID: string; label: string; domain: DomainName; selected: boolean; onPress: () => void };
+type ChipProps = { testID: string; label: string; selected: boolean; onPress: () => void };
 
-function Chip({ testID, label, domain, selected, onPress }: ChipProps) {
+function Chip({ testID, label, selected, onPress }: ChipProps) {
   const theme = useTheme();
-  const tint = theme.domains[domain];
 
   return (
     <Pressable
@@ -160,8 +157,8 @@ function Chip({ testID, label, domain, selected, onPress }: ChipProps) {
       onPress={onPress}
       accessibilityState={{ selected }}
       style={{
-        backgroundColor: selected ? tint : theme.colors.press,
-        borderRadius: theme.radii.chip,
+        backgroundColor: selected ? theme.colors.chrome : theme.colors.press,
+        borderRadius: 999,
         paddingHorizontal: theme.spacing.md,
         paddingVertical: theme.spacing.sm,
       }}

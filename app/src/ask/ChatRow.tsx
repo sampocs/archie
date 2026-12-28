@@ -1,8 +1,9 @@
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+import { RowPressable } from "@/ui/RowPressable";
 
 import { relativeTime, rowPreview } from "./sections";
 import { parseSegments, type ConversationRow, type MessageRow } from "./types";
@@ -20,7 +21,7 @@ export function ChatRow({ conversation, lastAnswer, now }: ChatRowProps) {
   const preview = rowPreview(parseSegments(lastAnswer?.segments ?? null));
 
   return (
-    <Pressable
+    <RowPressable
       testID={`ask-row-${conversation.id}`}
       onPress={() =>
         router.push({ pathname: "/ask/[id]", params: { id: conversation.id } })
@@ -51,6 +52,6 @@ export function ChatRow({ conversation, lastAnswer, now }: ChatRowProps) {
           {preview}
         </Text>
       ) : null}
-    </Pressable>
+    </RowPressable>
   );
 }

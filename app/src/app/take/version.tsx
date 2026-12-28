@@ -37,7 +37,7 @@ export default function TakeVersionScreen() {
         <Text testID="version-kicker" variant="kicker" tone="ink3">
           {versionKicker(shown, now)}
         </Text>
-        <Text variant="largeTitle">{take.title}</Text>
+        <Text variant="articleTitle">{take.title}</Text>
         <TakeBody markdown={shownBody(shown)} />
         {shown.id !== take.current?.id ? (
           // Saved as a new version, as it was; the take's cards are rewritten from it.

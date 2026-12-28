@@ -77,7 +77,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "tab-review"
 - assertVisible: "Practice these 2"
-# After a grade: Edit card opens the card's page (back returns to the graded card), Drop card removes it and moves on.
+# After a grade: Edit card opens the card's page (back returns to the graded card), Remove card removes it and moves on.
 - tapOn:
     id: "review-shuffle"
 - tapOn:
@@ -102,7 +102,7 @@ appId: com.sampocs.archie
     id: "card-set-row-0"
 - assertVisible:
     id: "card-set-row-1"
-- assertVisible: ".*, This card"
+- assertVisible: ".* This card"
 # Every card starts ticked for a change asked below the list; a tick toggles on its own, and Untick all clears them.
 - assertVisible: "Untick all"
 - tapOn:

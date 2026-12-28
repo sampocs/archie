@@ -3,17 +3,18 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { ChatRow } from "@/ask/ChatRow";
-import { confirmDeleteChat, promptChatName } from "@/ask/chatPrompts";
+import { promptChatName } from "@/ask/chatPrompts";
 import { historyGroups, matchesChatQuery } from "@/ask/sections";
 import { useChats, type ChatListItem } from "@/ask/useChats";
-import { deleteConversation, renameConversation } from "@/db/actions";
+import { renameConversation } from "@/db/actions";
 import { db } from "@/db/client";
 import { SwipeRow } from "@/library/SwipeRow";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { TextField } from "@/theme/components/TextField";
 import { useTheme } from "@/theme/useTheme";
-import { haptic } from "@/ui/haptics";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
+import { NO_BLEED, RowReach } from "@/ui/GroupedList";
 import { LongPressMenu, type MenuItem } from "@/ui/NativeMenu";
 import { useNow } from "@/ui/useNow";
 
@@ -30,7 +31,7 @@ export default function HistoryScreen() {
   );
 
   return (
-    <Screen title="History" nav={{ title: "History", backLabel: "Ask" }} onBack={router.back}>
+    <Screen title="History" onBack={router.back}>
       <TextField
         testID="history-search"
         placeholder="Search chats"
@@ -45,12 +46,12 @@ export default function HistoryScreen() {
         </Text>
       ) : groups.length === 0 ? (
         <Text testID="history-no-match" tone="ink2">
-          No chats match.
+          No matches for “{query.trim()}”
         </Text>
       ) : (
         groups.map((group) => (
           <View key={group.key} testID={`history-group-${group.key}`}>
-            <Text variant="kicker" tone="ink3" style={{ paddingBottom: theme.spacing.xs }}>
+            <Text variant="kicker" tone="ink2" style={{ paddingBottom: theme.spacing.xs }}>
               {group.label}
             </Text>
             {group.items.map((chat, index) => (
@@ -58,7 +59,10 @@ export default function HistoryScreen() {
                 {index > 0 ? (
                   <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.line }} />
                 ) : null}
-                <HistoryRow chat={chat} now={now} />
+                {/* The list has no card, so a row slides and tints out to the screen's edges. */}
+                <RowReach reach={{ ...NO_BLEED, left: theme.spacing.gutterCards, right: theme.spacing.gutterCards }}>
+                  <HistoryRow chat={chat} now={now} />
+                </RowReach>
               </View>
             ))}
           </View>
@@ -69,18 +73,18 @@ export default function HistoryScreen() {
 }
 
 function HistoryRow({ chat: { conversation, lastAnswer }, now }: { chat: ChatListItem; now: Date }) {
+  const theme = useTheme();
+
   return (
     <SwipeRow
+      background={theme.colors.bg}
       actions={[
         {
           key: "delete",
           label: "Delete",
           tone: "missed",
           testID: `swipe-delete-chat-${conversation.id}`,
-          onPress: () => {
-            deleteConversation(db, conversation.id);
-            haptic("success");
-          },
+          onPress: () => deleteWithUndo("chat", conversation.id),
         },
       ]}
     >
@@ -91,7 +95,7 @@ function HistoryRow({ chat: { conversation, lastAnswer }, now }: { chat: ChatLis
   );
 }
 
-/** A History row's long-press menu: Rename, then Delete (after its confirmation) in red. */
+/** A History row's long-press menu: Rename, then Delete in red. */
 function chatMenuItems(conversation: { id: string; title: string }): MenuItem[] {
   return [
     {
@@ -111,11 +115,7 @@ function chatMenuItems(conversation: { id: string; title: string }): MenuItem[] 
       testID: "ask-menu-delete",
       icon: "trash",
       destructive: true,
-      onPress: () =>
-        confirmDeleteChat(() => {
-          deleteConversation(db, conversation.id);
-          haptic("success");
-        }),
+      onPress: () => deleteWithUndo("chat", conversation.id),
     },
   ];
 }

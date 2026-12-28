@@ -6,15 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LibraryDataProvider } from "@/library/LibraryDataProvider";
 import { useSyncStatus } from "@/sync/useSync";
-import { TabBarInsetContext } from "@/theme/tabBarInset";
+import { TAB_BAR_HEIGHT, TabBarInsetContext } from "@/theme/tabBarInset";
 import { Text } from "@/theme/components/Text";
 
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
-
-const TAB_BAR_HEIGHT = 49;
 
 // Today is home, so it sits first as iOS apps put home, with Review beside it; the app opens on it (see app/index.tsx).
 // The selected tab shows the filled icon and a heavier label, as iOS does; sizes stay put so nothing shifts.

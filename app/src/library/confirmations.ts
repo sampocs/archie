@@ -39,12 +39,12 @@ export function confirmPrompt(source: ConfirmationSource): string {
 
 export function confirmExplanation(source: ConfirmationSource): string {
   if (isGmailForwarding(source)) {
-    return "Confirm opens Google's link. Once you're done, Archie deletes this email, and forwarded mail starts arriving as normal newsletters.";
+    return "Confirm opens Google's link in Safari. When you come back, this email is deleted and forwarded mail starts arriving as normal newsletters.";
   }
 
   const sender = senderName(source);
   const issues = sender ? `${sender}'s issues` : "its issues";
-  return `Confirm opens the newsletter's link. Once you're done, Archie deletes this email, and ${issues} start arriving as normal newsletters.`;
+  return `Confirm opens the newsletter's link in Safari. When you come back, this email is deleted and ${issues} start arriving as normal newsletters.`;
 }
 
 function senderName(source: ConfirmationSource): string | null {

@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
+import { CheckBox } from "@/ui/CheckBox";
 
 import { pageLabel, stepPage, type CardSetMode } from "./cardSets";
 
@@ -55,7 +56,6 @@ export function Tick({
   label: string;
   kept: boolean;
 }) {
-  const theme = useTheme();
   return (
     <View
       testID={testID}
@@ -63,24 +63,8 @@ export function Tick({
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked: kept }}
-      style={{
-        width: 14,
-        height: 14,
-        borderRadius: 4,
-        borderWidth: 1.5,
-        borderColor: kept ? theme.signals.gotIt : theme.colors.ink3,
-        backgroundColor: kept ? theme.signals.gotIt : "transparent",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
     >
-      {kept ? (
-        <Text
-          style={{ color: theme.colors.onDomain, fontSize: 9, lineHeight: 11 }}
-        >
-          ✓
-        </Text>
-      ) : null}
+      <CheckBox checked={kept} size="small" />
     </View>
   );
 }
@@ -109,7 +93,7 @@ export function KeepMark({
         variant="secondary"
         style={{
           fontFamily: fontFamily.semibold,
-          color: kept ? theme.signals.gotIt : theme.colors.ink3,
+          color: kept ? theme.colors.ink : theme.colors.ink3,
         }}
       >
         Keep
@@ -246,7 +230,7 @@ type DecideButtonsProps = {
   onDiscard: () => void;
 };
 
-/** The footer's right side: the chrome action (Save 3, Apply 2) and × to discard, or "Needs a connection" offline. */
+/** The footer's right side: × to discard, then the chrome action (Save 3, Apply 2), or "Needs a connection" offline. */
 export function DecideButtons({
   online,
   idPrefix,
@@ -275,26 +259,6 @@ export function DecideButtons({
       }}
     >
       <Pressable
-        testID={`${idPrefix}-${action}`}
-        disabled={off}
-        onPress={onAction}
-        style={{
-          backgroundColor: theme.colors.chrome,
-          borderRadius: theme.radii.chip,
-          paddingHorizontal: theme.spacing.md,
-          paddingVertical: 6,
-          opacity: off ? 0.4 : 1,
-        }}
-      >
-        <Text
-          variant="secondary"
-          tone="onChrome"
-          style={{ fontFamily: fontFamily.semibold }}
-        >
-          {label}
-        </Text>
-      </Pressable>
-      <Pressable
         testID={`${idPrefix}-discard`}
         accessibilityLabel="Discard"
         hitSlop={10}
@@ -304,6 +268,27 @@ export function DecideButtons({
       >
         <Text tone="ink3" style={{ fontSize: 18 }}>
           ×
+        </Text>
+      </Pressable>
+      <Pressable
+        testID={`${idPrefix}-${action}`}
+        disabled={off}
+        onPress={onAction}
+        style={{
+          backgroundColor: theme.colors.chrome,
+          borderRadius: theme.radii.chip,
+          paddingHorizontal: theme.spacing.md,
+          paddingVertical: 6,
+          marginLeft: theme.spacing.xs,
+          opacity: off ? 0.4 : 1,
+        }}
+      >
+        <Text
+          variant="secondary"
+          tone="onChrome"
+          style={{ fontFamily: fontFamily.semibold }}
+        >
+          {label}
         </Text>
       </Pressable>
     </View>

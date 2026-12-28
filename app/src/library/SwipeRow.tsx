@@ -17,12 +17,15 @@ type SwipeRowProps = {
   testID?: string;
   // A translucent color laid over the row's whole width (its bleed included), e.g. to mark the current card.
   tint?: string;
+  // What the row sits on, when that isn't a card.
+  background?: string;
 };
 
-const ACTION_WIDTH = 72;
+// Wide enough for "Remove card" and "Mark as done" on two lines.
+const ACTION_WIDTH = 80;
 
 /** Swipe left to reveal up to three actions; the row closes after any of them. No actions, no swipe. */
-export function SwipeRow({ actions, children, testID, tint }: SwipeRowProps) {
+export function SwipeRow({ actions, children, testID, tint, background: rowBackground }: SwipeRowProps) {
   const theme = useTheme();
   const bleed = useContext(RowBleedContext);
 
@@ -62,10 +65,11 @@ export function SwipeRow({ actions, children, testID, tint }: SwipeRowProps) {
               width: ACTION_WIDTH,
               alignItems: "center",
               justifyContent: "center",
+              paddingHorizontal: theme.spacing.sm,
               backgroundColor: background[action.tone],
             }}
           >
-            <Text variant="secondary" tone="onChrome">
+            <Text variant="secondary" tone="onChrome" style={{ textAlign: "center" }}>
               {action.label}
             </Text>
           </Pressable>
@@ -94,7 +98,7 @@ export function SwipeRow({ actions, children, testID, tint }: SwipeRowProps) {
         borderBottomRightRadius: bleed.roundBottom ? theme.radii.card : 0,
       }}
       childrenContainerStyle={{
-        backgroundColor: theme.colors.surface,
+        backgroundColor: rowBackground ?? theme.colors.surface,
         paddingLeft: bleed.left,
         paddingRight: bleed.right,
       }}

@@ -36,7 +36,7 @@ appId: com.sampocs.archie
 # Both footer buttons show. Make cards is asserted, not tapped, while online: it would open a chat that asks a model.
 - assertVisible:
     id: "note-done"
-    text: "Done"
+    text: "Mark as done"
 - assertVisible:
     id: "note-make-cards"
     text: "Make cards"

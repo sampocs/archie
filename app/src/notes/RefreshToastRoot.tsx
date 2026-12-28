@@ -1,9 +1,10 @@
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, min } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
+import { useEffect } from "react";
 
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
-import { Toast } from "@/ui/Toast";
+import { showToast } from "@/ui/toasts";
 
 import { clearPendingRefreshToast, usePendingRefreshToast } from "./pendingToast";
 import { cardsAddedMessage } from "./refresher";
@@ -13,18 +14,22 @@ export function RefreshToastRoot() {
   const pending = usePendingRefreshToast();
   const { data } = useLiveQuery(
     db
-      .select({ count: count() })
+      .select({ sourceId: min(schema.cards.sourceId), count: count() })
       .from(schema.cards)
       .where(and(eq(schema.cards.sourceId, pending?.sourceId ?? ""), isNull(schema.cards.deletedAt))),
     [pending?.sourceId],
   );
-  const cardCount = pending?.cardCount ?? data[0]?.count ?? 0;
+  // The query still holds the last note's cards for a moment after the note changes.
+  const synced = data[0]?.sourceId === pending?.sourceId ? (data[0]?.count ?? 0) : 0;
+  const cardCount = pending?.cardCount ?? synced;
 
-  if (!pending) return null;
-  if (pending.message) return <Toast message={pending.message} onHide={clearPendingRefreshToast} />;
+  useEffect(() => {
+    if (!pending) return;
+    // Unless they were saved in a chat, the cards are made by the server after Done syncs, so nothing shows until they land.
+    if (!pending.message && cardCount === 0) return;
+    showToast({ message: pending.message ?? cardsAddedMessage(cardCount, pending.title) });
+    clearPendingRefreshToast();
+  }, [pending, cardCount]);
 
-  // Unless they were saved in a chat, the cards are made by the server after Done syncs, so nothing shows until they land.
-  if (cardCount === 0) return null;
-
-  return <Toast message={cardsAddedMessage(cardCount, pending.title)} onHide={clearPendingRefreshToast} />;
+  return null;
 }

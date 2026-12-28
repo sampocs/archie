@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import {
   type BrowseMode,
@@ -23,48 +23,24 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { slugify } from "@/topics/topicName";
 import { GroupedList } from "@/ui/GroupedList";
-import { haptic } from "@/ui/haptics";
 import { ItemRow } from "@/ui/ItemRow";
 import { Kicker } from "@/ui/Kicker";
-import { monogramFor } from "@/ui/monogram";
+import { monogramFor, TAKE_MONOGRAM } from "@/ui/monogram";
+import { RowPressable } from "@/ui/RowPressable";
+import { SegmentedControl } from "@/ui/SegmentedControl";
 import { CHAT_KIND, colorDomain, kindLabel } from "@/ui/sourceLabels";
 
 const MODE_LABELS: Record<BrowseMode, string> = { topics: "Topics", items: "Items", missed: "Missed" };
-const TAKE_MONOGRAM = "❝";
 
-/** The Topics | Items | Missed switch, styled like the Library mode switch. */
+/** The Topics | Items | Missed switch. */
 export function BrowseModeControl({ mode, onChange }: { mode: BrowseMode; onChange: (mode: BrowseMode) => void }) {
-  const theme = useTheme();
-
   return (
-    <View
-      style={{ flexDirection: "row", backgroundColor: theme.colors.press, borderRadius: theme.radii.chip, padding: 3 }}
-    >
-      {BROWSE_MODES.map((option) => (
-        <Pressable
-          key={option}
-          testID={`review-browse-${option}`}
-          accessibilityRole="button"
-          accessibilityState={{ selected: mode === option }}
-          onPress={() => {
-            if (option === mode) return;
-            haptic("selection");
-            onChange(option);
-          }}
-          style={{
-            flex: 1,
-            alignItems: "center",
-            paddingVertical: theme.spacing.sm,
-            borderRadius: theme.radii.chip - 3,
-            backgroundColor: mode === option ? theme.colors.surface : "transparent",
-          }}
-        >
-          <Text variant="secondary" tone={mode === option ? "ink" : "ink2"}>
-            {MODE_LABELS[option]}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
+    <SegmentedControl
+      options={BROWSE_MODES.map((key) => ({ key, label: MODE_LABELS[key] }))}
+      value={mode}
+      onChange={onChange}
+      testIDPrefix="review-browse"
+    />
   );
 }
 
@@ -77,7 +53,7 @@ export function TopicsList({ rows }: { rows: TopicBrowseRow[] }) {
   return (
     <GroupedList testID="review-topics">
       {rows.map(({ topic, count, due }) => (
-        <Pressable
+        <RowPressable
           key={topic.id}
           testID={`review-topic-${slugify(topic.name)}`}
           accessibilityRole="button"
@@ -98,8 +74,8 @@ export function TopicsList({ rows }: { rows: TopicBrowseRow[] }) {
               {cardsWord(count)}
             </Text>
           </View>
-          <RowEnd due={due} />
-        </Pressable>
+          <DueTag due={due} />
+        </RowPressable>
       ))}
     </GroupedList>
   );
@@ -113,7 +89,7 @@ export function ItemsList({ rows }: { rows: ItemBrowseRow[] }) {
   return (
     <GroupedList testID="review-items">
       {rows.map((row) => {
-        const end = <RowEnd due={row.due} />;
+        const end = <DueTag due={row.due} />;
         if (row.kind === "take") {
           const kind = asTakeKind(row.take.kind);
           return (
@@ -176,7 +152,6 @@ export function MissedList({ entries, data, now }: { entries: MissedCard[]; data
             detail={`${cardOriginLabel(entry.card, data)} · ${cardDueLabel(entry.card, data, now)}`}
             index={index}
             testIDPrefix="review-missed"
-            backLabel="Review"
             end={<CountTag label={missedTag(entry)} signal="missed" testID={`review-missed-tag-${index}`} />}
           />
         ))}
@@ -186,8 +161,8 @@ export function MissedList({ entries, data, now }: { entries: MissedCard[]; data
 }
 
 /** Search results as card rows, each saying where it came from. */
-export function CardSearchResults({ cards, data, now }: { cards: CardRow[]; data: ReviewData; now: Date }) {
-  if (cards.length === 0) return <Empty testID="review-search-empty" line="No cards match." />;
+export function CardSearchResults({ query, cards, data, now }: { query: string; cards: CardRow[]; data: ReviewData; now: Date }) {
+  if (cards.length === 0) return <Empty testID="review-search-empty" line={`No matches for “${query.trim()}”`} />;
 
   return (
     <GroupedList testID="review-search-results">
@@ -198,21 +173,14 @@ export function CardSearchResults({ cards, data, now }: { cards: CardRow[]; data
           detail={`${cardOriginLabel(card, data)} · ${cardDueLabel(card, data, now)}`}
           index={index}
           testIDPrefix="review-search"
-          backLabel="Review"
         />
       ))}
     </GroupedList>
   );
 }
 
-function RowEnd({ due }: { due: number }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
-      {due > 0 ? <CountTag label={`${due} due`} signal="gotIt" /> : null}
-      <Text tone="ink3">›</Text>
-    </View>
-  );
+function DueTag({ due }: { due: number }) {
+  return due > 0 ? <CountTag label={`${due} due`} signal="gotIt" /> : null;
 }
 
 function Empty({ line, testID }: { line: string; testID: string }) {

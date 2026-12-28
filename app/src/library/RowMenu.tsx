@@ -7,11 +7,11 @@ import { FullWindowOverlay } from "react-native-screens";
 
 import { useTheme } from "@/theme/useTheme";
 
-import { GROUP_GAP, type MenuPlace, type QueueMenuItem } from "./queueMenu";
+import { GROUP_GAP, type MenuPlace, type MenuLook } from "./queueMenu";
 
-type QueueRowMenuProps = {
-  items: QueueMenuItem[];
-  // Where the menu sits, in window coordinates (`queueMenuPlace`).
+type RowMenuProps<Item extends MenuLook> = {
+  items: Item[];
+  // Where the menu sits, in window coordinates (`menuPlace`).
   place: MenuPlace;
   // The item the held finger is over, shown pressed; letting go there picks it.
   highlighted: number | null;
@@ -19,7 +19,7 @@ type QueueRowMenuProps = {
   // so it is plain which row the menu belongs to after the finger lets go.
   preview: ReactNode;
   frame: LayoutRectangle;
-  onPick: (item: QueueMenuItem) => void;
+  onPick: (item: Item) => void;
   onClose: () => void;
 };
 
@@ -44,11 +44,20 @@ const ICON_BOX = 24;
 const TEXT_LEFT = 65;
 
 /**
- * The menu a held queue row opens. It is drawn in an overlay window rather than a modal: presenting a modal would
- * cancel the touch still holding the row, and that touch must stay alive so moving it can turn the hold into a drag.
+ * The menu a held row opens, in the queue and in every other list. It is drawn in an overlay window rather than a
+ * modal: presenting a modal would cancel the touch still holding the row, and that touch must stay alive so moving it
+ * can turn the hold into a drag.
  * A touch anywhere outside the menu closes it.
  */
-export function QueueRowMenu({ items, place, highlighted, preview, frame, onPick, onClose }: QueueRowMenuProps) {
+export function RowMenu<Item extends MenuLook>({
+  items,
+  place,
+  highlighted,
+  preview,
+  frame,
+  onPick,
+  onClose,
+}: RowMenuProps<Item>) {
   const theme = useTheme();
 
   return (

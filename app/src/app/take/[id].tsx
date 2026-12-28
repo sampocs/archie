@@ -75,7 +75,7 @@ export default function TakeScreen() {
     >
       <View testID="take-page" style={{ gap: theme.spacing.md }}>
         <Kicker testID="take-kicker" domain={TAKE_KIND_DOMAIN[kind]} label={TAKE_KIND_LABELS[kind]} />
-        <Text testID="take-title" variant="largeTitle">
+        <Text testID="take-title" variant="articleTitle">
           {take.title}
         </Text>
         <Text testID="take-meta" variant="monoLabel" tone="ink3">
@@ -120,7 +120,7 @@ export default function TakeScreen() {
         ) : null}
 
         <TakeBody testID="take-body" markdown={shownBody(current)} />
-        <CardsSection of={{ kind: "take", id: take.id }} backLabel={take.title} />
+        <CardsSection of={{ kind: "take", id: take.id }} />
 
         {take.versions.length > 1 ? (
           <EarlierVersions
@@ -158,7 +158,7 @@ function EarlierVersions({ take, open, now, onToggle, onOpenVersion }: EarlierVe
         style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: theme.spacing.md }}
       >
         <Text variant="headline">Earlier versions</Text>
-        <Text tone="ink3">{take.versions.length - 1} ›</Text>
+        <Text tone="ink3">{`${take.versions.length - 1} ${open ? "▾" : "▸"}`}</Text>
       </Pressable>
       {open
         ? earlierVersions(take).map((version) => (

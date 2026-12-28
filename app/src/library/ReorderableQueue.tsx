@@ -1,4 +1,4 @@
-import { ComponentRef, ReactNode, useEffect, useMemo, useRef } from "react";
+import { ComponentRef, ReactNode, useContext, useEffect, useMemo, useRef } from "react";
 import { StyleSheet, View, type LayoutRectangle } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
@@ -7,6 +7,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { setQueuePosition } from "@/db/actions";
 import { db } from "@/db/client";
 import { useTheme } from "@/theme/useTheme";
+import { RowInsetContext } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
 
 import { dropIndex, positionAfterMove } from "./queue";
@@ -69,6 +70,8 @@ export function ReorderableQueue({
   renderRow,
 }: ReorderableQueueProps) {
   const theme = useTheme();
+  // The whole queue is one child of its card, so only its ends sit at the card's rounded corners.
+  const inset = useContext(RowInsetContext);
   const from = useSharedValue(NOT_DRAGGING);
   const to = useSharedValue(NOT_DRAGGING);
   const translationY = useSharedValue(0);
@@ -176,7 +179,11 @@ export function ReorderableQueue({
           onLayout={(height) => onLayoutRow(entry.key, height)}
           divider={index > 0 ? theme.colors.line : null}
         >
-          {renderRow(entry, index)}
+          <RowInsetContext.Provider
+            value={{ ...inset, roundTop: inset.roundTop && index === 0, roundBottom: inset.roundBottom && index === shown.length - 1 }}
+          >
+            {renderRow(entry, index)}
+          </RowInsetContext.Provider>
         </QueueRow>
       ))}
     </View>

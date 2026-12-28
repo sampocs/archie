@@ -4,7 +4,6 @@ import { ReactNode, useState } from "react";
 import { useAskAvailable } from "@/ask/useAskAvailable";
 
 import {
-  deleteSource,
   finishPrimer,
   queuePrimer,
   setPrimerOpened,
@@ -15,6 +14,7 @@ import {
 import { db } from "@/db/client";
 import { sourceCardsPath } from "@/item/sourceCards";
 import { startSourceCards } from "@/item/startSourceCards";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { FinishSheet } from "@/ui/FinishSheet";
 import { haptic } from "@/ui/haptics";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
@@ -94,7 +94,7 @@ export function swipeActions(entry: LibraryEntry, filter: LibraryFilter, rowActi
       snoozeAction,
       {
         key: "finish",
-        label: "Finished",
+        label: "Mark as done",
         tone: "gotIt",
         testID: `swipe-finish-${source.id}`,
         onPress: () => rowActions.openFinish(source.id),
@@ -106,7 +106,7 @@ export function swipeActions(entry: LibraryEntry, filter: LibraryFilter, rowActi
       snoozeAction,
       {
         key: "read",
-        label: source.readAt ? "Mark unread" : "Mark read",
+        label: source.readAt ? "Mark as unread" : "Mark as read",
         tone: "chrome",
         testID: `swipe-read-${source.id}`,
         onPress: () => {
@@ -123,10 +123,7 @@ export function swipeActions(entry: LibraryEntry, filter: LibraryFilter, rowActi
         label: "Delete",
         tone: "missed",
         testID: `swipe-delete-${source.id}`,
-        onPress: () => {
-          deleteSource(db, source.id);
-          haptic("success");
-        },
+        onPress: () => deleteWithUndo("source", source.id),
       },
     ];
   }
@@ -144,7 +141,7 @@ function primerActions(target: PrimerTarget, id: string, openedAt: string | null
     },
     {
       key: "read",
-      label: openedAt ? "Mark unread" : "Mark read",
+      label: openedAt ? "Mark as unread" : "Mark as read",
       tone: "chrome",
       testID: `swipe-read-${id}`,
       onPress: () => {
@@ -177,7 +174,7 @@ function queuedPrimerActions(sourceId: string, rowActions: RowActions): SwipeAct
     },
     {
       key: "done",
-      label: "Done",
+      label: "Mark as done",
       tone: "gotIt",
       testID: `swipe-done-primer-${sourceId}`,
       onPress: () => {

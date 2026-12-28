@@ -1,14 +1,13 @@
 import { useRouter } from "expo-router";
 import { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { dropCard } from "@/db/actions";
-import { db } from "@/db/client";
 import { SwipeRow } from "@/library/SwipeRow";
 import type { CardRow } from "@/review/types";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { haptic } from "@/ui/haptics";
+import { RowPressable } from "@/ui/RowPressable";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 
 // A highlighted row's tint: the partly signal at 12% (hex alpha), over the row's surface.
 const HIGHLIGHT_ALPHA = "1F";
@@ -25,8 +24,6 @@ type CardListRowProps = {
   end?: ReactNode;
   // Before the question, e.g. a tick with its own tap target.
   start?: ReactNode;
-  // The card page's back label (where the row lives, e.g. "Review"); "Back" when absent.
-  backLabel?: string;
   // Called on a tap instead of opening the card's page, for a list that navigates itself (a sheet closes first).
   onPress?: () => void;
   // Marks the row with a tint, e.g. the card being reviewed in the session's card set.
@@ -45,7 +42,6 @@ export function CardListRow({
   onVersions,
   end,
   start,
-  backLabel,
   onPress,
   highlighted = false,
 }: CardListRowProps) {
@@ -70,22 +66,20 @@ export function CardListRow({
           : []),
         {
           key: "remove",
-          label: "Remove",
+          label: "Remove card",
           tone: "missed",
           testID: `${testIDPrefix}-remove-${index}`,
-          onPress: () => {
-            dropCard(db, card.id);
-            haptic("success");
-          },
+          onPress: () => deleteWithUndo("card", card.id),
         },
       ]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md }}>
         {/* Outside the row's Pressable, which VoiceOver and Maestro see as one element that hides what is inside it. */}
         {start}
-        <Pressable
+        <RowPressable
+          startsInside={start !== undefined}
           testID={`${testIDPrefix}-row-${index}`}
-          onPress={onPress ?? (() => router.push({ pathname: "/card/[id]", params: { id: card.id, from: backLabel } }))}
+          onPress={onPress ?? (() => router.push({ pathname: "/card/[id]", params: { id: card.id } }))}
           style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
         >
           <View style={{ flex: 1, gap: theme.spacing.xs }}>
@@ -95,7 +89,7 @@ export function CardListRow({
             </Text>
           </View>
           {end}
-        </Pressable>
+        </RowPressable>
       </View>
     </SwipeRow>
   );

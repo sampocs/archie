@@ -6,7 +6,6 @@ import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { SummarySections } from "@/item/SummarySections";
-import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { asDomain } from "@/topics/domains";
@@ -67,7 +66,7 @@ export function ItemSheet({ sourceId, visible, onClose }: ItemSheetProps) {
       : { label: undefined, suffix: kindLabel(source.kind) };
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="item-sheet">
+    <BottomSheet visible={visible} onClose={onClose} testID="item-sheet" title={isNote ? "Note" : kindLabel(source.kind)}>
       <Kicker
         domain={colorDomain(source)}
         label={kicker.label}
@@ -107,11 +106,10 @@ export function ItemSheet({ sourceId, visible, onClose }: ItemSheetProps) {
               ) : null}
             </>
           ) : (
-            <Text tone="ink2">Archie's write-up is on its way</Text>
+            <Text tone="ink2">The write-up is on its way</Text>
           )}
         </View>
       </ScrollView>
-      <Button testID="item-sheet-done" label="Done" onPress={onClose} />
     </BottomSheet>
   );
 }

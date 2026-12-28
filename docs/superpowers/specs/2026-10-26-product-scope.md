@@ -27,10 +27,10 @@ The core problem is **integration, not consumption**. Carl turns what I already 
 ## Getting content in
 
 1. **Share sheet** from any app (Podcasts, Spotify, YouTube, Safari, Substack, X):
-   - **Finished**: optional "how far did you get?" (Skimmed / All of it) plus an optional typed or voice note on what was confusing, and **Make cards** (on by default): once the summary is written, Today's Cards waiting banner opens the chat that proposes them.
-   - **Queue it**: optional "Queue the primer too" (e.g. a spoiler-free primer for a book).
-   - **Books** are added by title (the ＋ sheet) or by sharing a Goodreads book link, as **Reading** or **Finished**; see `2026-11-10-books-design.md`. A book is one item for its whole life and has no transcript: Archie looks the book up and writes from what the model knows.
-2. **Notes import**: years of existing notes become library items and go through the same processing. A note in the Today refresher ends with **Done** (no cards) or **Make cards** (an Ask chat shapes them); offline, the cards wait on Today's banner until I'm back. See `2026-11-21-offline-make-cards-design.md`.
+   - **Done**: optional "how far did you get?" (Skimmed / All of it) plus an optional typed or voice note on what was confusing, and **Make cards** (off by default): once the summary is written, Today's Cards waiting banner opens the chat that proposes them.
+   - **Add to queue**: optional "Queue the primer too" (e.g. a spoiler-free primer for a book).
+   - **Books** are added by title (the ＋ sheet) or by sharing a Goodreads book link, as **Reading** or **Done**; see `2026-11-10-books-design.md`. A book is one item for its whole life and has no transcript: Archie looks the book up and writes from what the model knows.
+2. **Notes import**: years of existing notes become library items and go through the same processing. A note in the Today refresher ends with **Mark as done** (no cards) or **Make cards** (an Ask chat shapes them); offline, the cards wait on Today's banner until I'm back. See `2026-11-21-offline-make-cards-design.md`.
 3. **Claude chats**: a chat had in Claude, shared as a link (Share in Claude → Archie, or pasted into Add), is imported into Ask as an ordinary chat, so Make cards, Update cards and follow-up questions work on it as on a chat started in Archie. See `2026-12-18-claude-chat-import-design.md`.
 4. **Newsletter ingest** (for Pulse): newsletters arrive automatically, e.g. through a forwarding address. Archie loads each allowed newsletter's images once (discarding them), so the sender sees the subscription as read and keeps sending.
 
@@ -62,7 +62,15 @@ Every source the user consumes goes through:
 
 ## Screens
 
-Tab bar: **Today · Review · Library · Ask · Settings**, every tab the same size, with Today first; the app opens on Today. Settings holds the newsletter address, the review reminder, topics, removed topics and sign-out.
+Tab bar: **Today · Review · Library · Ask · Settings**, every tab the same size, with Today first; the app opens on Today. Settings holds the newsletter address, one list (Review, Topics, Removed topics, Blocked senders) and sign-out.
+
+### The same everywhere (decided 2026-12-28)
+- **Deleting one thing** (an item, a card, a chat, a saved post) goes at once with Undo. Deleting something that holds others (a collection, a take) asks first.
+- **Holding a row opens its menu** in every list; swipes are shortcuts.
+- **Web pages open in Safari.** Podcasts, videos and posts open in their own apps. Confirming a newsletter signup opens Safari too, and the email is deleted when I come back.
+- **One word per action:** Mark as done (and Done for the state), Snooze, Add to queue, Remove card, Mark as read, Create primer. "Archie" is not used as a label for what it wrote.
+- **The main button is on the right** of a pair. A sheet that saves nothing has a small Done at the top right.
+- **Rows tint when pressed.** The › arrow is only for rows in Settings.
 
 ### Today
 - **Pulse brief** (see below): a preview card that opens the brief
@@ -72,28 +80,28 @@ Tab bar: **Today · Review · Library · Ask · Settings**, every tab the same s
 ### Library
 - Two sides, switched by two large titles at the top: **Library** (things to learn from) and **Collections** (just-for-fun posts saved to find again).
 - **Library side**: a search bar over four filters, **Queued · Everything · Favorites · Takes**, which all fit across the screen, opening on Queued. Everything lists all of it (queued, in progress, consumed, inbox and primers); a dropdown at its top right narrows it to one status (Reading, Done, Inbox, Primers) or one domain.
-- **Favorites**: a ★ on any library item (item page navbar, a gold ★ on its row), newest star first, swipe to unstar.
-- **Books**: Reading is one of the statuses in Everything's dropdown. Adding a book queues a spoiler-free primer in Up next. "Finished it" (with optional thoughts) moves the book to Done, goes back to the page before it, and writes a web-researched refresher plus cards from the thoughts. Some cards can start later (a card's availability date keeps it out of reviews until then). A one-off bootstrap import turned my three old book-notes docs into Finished books with hand-tuned cards. See `2026-11-10-books-design.md`.
-- **Item page**: gist, key ideas, numbers (timestamped), my reaction or notes, a primer section collapsed as "Background you might need," related items, the cards it produced, and an "Ask Carl about this" bar. An item with a web page (an article, video, podcast, a newsletter's web version) has "Open original ›" under its summary and in its ••• menu; notes, chat items and books with no web page have none.
+- **Favorites**: a ★ on any library item (item page navbar, a gold ★ on its row), newest star first, swipe or hold to unstar.
+- **Books**: Reading is one of the statuses in Everything's dropdown. Adding a book queues a spoiler-free primer in Up next. "Mark as done" (with optional thoughts) moves the book to Done, goes back to the page before it, and writes a web-researched refresher plus cards from the thoughts. Some cards can start later (a card's availability date keeps it out of reviews until then). A one-off bootstrap import turned my three old book-notes docs into Finished books with hand-tuned cards. See `2026-11-10-books-design.md`.
+- **Item page**: gist, key ideas, numbers (timestamped), my reaction or notes, a button that opens its primer on a page of its own (the same for a book and a topic), related items, the cards it produced, and an "Ask Carl about this" bar. An item with a web page (an article, video, podcast, a newsletter's web version) has "Open original ›" under its summary and in its ••• menu; notes, chat items and books with no web page have none.
 - **Topics page**: Settings → Topics lists domains → topics with how many items each has; tap a topic to open it, hold it for its menu, or add one.
 - **Collections side**: just-for-fun scrapbooks saved from the add sheet's or share sheet's "Save to a collection" (a dropdown preselected to the last one used, ＋ New collection…), shown as one compact list, alphabetical, each with a small thumbnail made of its newest pictures (up to four, always filling the square; its first letter when it has none) and its count (long-press to rename or delete). A search above the list covers every saved post: caption, author, note, link and collection name. A collection page has its name and count on top, with ＋ to save a link into it, over a feed of posts in compact rows, so several fit on screen (small thumbnail, who posted it, where it's from, date saved, shortened caption, note) that open the original; posts never appear in the Library side, its search, Topics, Today, Pulse, Ask or the pipeline. **Takes**: opinions and talking points written in the take editor (from the add sheet's "Write a take ›" or the Takes empty state), dictated with the keyboard mic, with an optional **Clean it up** (Archie turns it into a one-line thesis, main points and an answered objection, using only the owner's words; the raw text is kept and shown under "See what you said"). Every save that changes the body makes a dated version (Earlier versions, Restore this version). The Takes filter lists them by last update with All · Opinions · Talking points chips. Each take gets 2–4 review cards graded against the owner's wording, rewritten on each new version, reviewable at once and shown in Review as "Your take". Takes aren't filed, searchable or in Ask.
 
 ### ＋ (Add)
-The ＋ in the Library header opens the add sheet: the same Finished / Queue flow as the share sheet, plus a third choice, **Save to a collection**.
+The ＋ in the Library header opens the add sheet: the same Done / Add to queue flow as the share sheet, plus a third choice, **Save to a collection**.
 
 ### Review
 - **Open recall only.** No multiple choice, because it gives away the answer.
-- Answer by **typing or voice**. Voice goes through Groq Whisper with the card as vocabulary; the mic is hidden offline. While dictating, here or in a chat, **✕** throws the recording away and keeps what was in the box. The mic is the dark button until there is an answer, then ↑ is; **Show answer** is plain text beside it, shown only while the box is empty. **Drop card** is in the ••• menu at the top.
+- Answer by **typing or voice**. Voice goes through Groq Whisper with the card as vocabulary; the mic is hidden offline. While dictating, here or in a chat, **✕** throws the recording away and keeps what was in the box. The mic is the dark button until there is an answer, then ↑ is; **Show answer** is plain text beside it, shown only while the box is empty. **Remove card** is in the ••• menu at the top.
 - **Graded on the idea, not the wording**, with three outcomes: *got it / partly / missed*. Grading is Haiku. After 3 seconds, on an error, or offline, the screen shows the model answer and I grade myself.
 - **A short answer plus detail.** Each card has a short graded answer and 0-3 detail lines, shown after answering and never graded; the grader grades only the answer.
 - **I can always override** a grade ("actually I knew that").
 - *Partly* and *missed* show a short explanation of what was missing.
-- **After a grade**: **Edit card** opens the card's page and its chat. Saving an edit there returns straight to the session, showing the new wording. **Drop card** removes the card and moves on. **All N cards** (shown when the card's item has more than one) opens a sheet over the session listing that item's cards, the current one marked "This card": tap one to edit it on its page, swipe to remove it, or **Edit these in chat** to change several in a chat about the item (or, for chat cards, the chat they came from); each comes back to the sheet. Removing the current card there counts as Drop card when the sheet closes. (The earlier "What I care about…" rewrite was removed from the session on 2026-11-19.)
+- **After a grade**: **Edit card** opens the card's page and its chat. Saving an edit there returns straight to the session, showing the new wording. **Remove card** removes the card and moves on. **All N cards** (shown when the card's item has more than one) opens a sheet over the session listing that item's cards, the current one marked "This card": tap one to edit it on its page, swipe to remove it, or **Edit these in chat** to change several in a chat about the item (or, for chat cards, the chat they came from); each comes back to the sheet. Removing the current card there counts as Remove card when the sheet closes. (The earlier "What I care about…" rewrite was removed from the session on 2026-11-19.)
 - Swiping a card away as "don't care" removes it and teaches Carl what not to generate.
 - **Spaced repetition** (FSRS) schedules cards from my answers and runs on the phone. Fast, correct answers mean I see the card less often.
 - **Days are the smallest unit.** A card is due, or starts, for the whole of its day on the phone's own calendar, so a day's cards are all there from the morning and none turn up later in the day.
 - **Extra practice only brings cards sooner.** Reviewing ahead or practising a topic never pushes a card's due date later.
-- **Cards only after Done, through a chat (decided 2026-12-21).** Adding an article, post, video, podcast or newsletter makes no cards. Marking it done offers **Make cards** (ticked): Save opens an Ask chat about it that proposes its cards, which I shape and save onto it; offline they wait on Today's banner. Finishing from the item's page goes back to the page before it. A done item without cards offers Make review cards in its ••• menu. Books, notes and takes keep their own flows. See `2026-12-21-cards-after-done-design.md`.
+- **Cards only after Done, through a chat (decided 2026-12-21).** Adding an article, post, video, podcast or newsletter makes no cards. Marking it done offers **Make cards** (unticked by default since 2026-12-28): ticked, Save opens an Ask chat about it that proposes its cards, which I shape and save onto it; offline they wait on Today's banner. Finishing from the item's page goes back to the page before it. A done item without cards offers Make review cards in its ••• menu. Books, notes and takes keep their own flows. See `2026-12-21-cards-after-done-design.md`.
 - **When cards join reviews**: a source's cards join once it's consumed. Foundation cards come from primers and topic primers and join once the primer is opened; a primer in the queue counts only once it is marked done, so a peek at it releases nothing. A source with none shows "No cards for this".
 - **Take cards**: a take's cards (2–4, in my own wording) join reviews as soon as they are written, shown as "Your take", and are rewritten when I save a new version.
 - **Order within a session**: foundation cards from primers first, then mechanisms, then rough numbers. Trivia is avoided.
@@ -139,9 +147,9 @@ The goal is to know the water-cooler topics in about 2 minutes, without reading 
 - **The brief** sits at the top of Today as a preview card. It is rolling: it is rewritten in the background whenever a newsletter finishes processing, so it is ready (and works offline) when I open Today. One brief is open at a time.
 - It covers **every unbriefed newsletter since the last Done**, however old, with no time window. Skipping three days (or three weeks) still produces one ~2-minute brief, kept short by ranking.
 - **News newsletters are split into stories** and grouped by domain. Domains are ordered by their top story, and stories within a domain by importance. Up to 10 stories are shown in full (a headline plus 2-3 lines on what happened and why it matters); the rest are one-liners under "Also happening."
-- **Essays are never split.** They are listed at the end under "Worth reading" (sender, subject, a one-line pitch, and a "＋ Queue" link) so several can be compared before choosing.
+- **Essays are never split.** They are listed at the end under "Worth reading" (sender, subject, a one-line pitch, and a "Add to queue" link) so several can be compared before choosing.
 - **A story's page** has a longer detail paragraph and "Covered by": the newsletters that reported it, each opening its item page. Stories are awareness only: they never become library items or cards. Going deeper on a newsletter is the way to keep something.
-- **Done ✓ marks exactly the newsletters shown as briefed** and closes the brief. Anything that arrived while I was reading starts the next one.
+- **Mark as done marks exactly the newsletters shown as briefed** and closes the brief. Anything that arrived while I was reading starts the next one.
 - One LLM call groups, ranks and writes each update; there are no embeddings yet (Search + chat, M7).
 
 ## Notifications

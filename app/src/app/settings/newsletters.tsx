@@ -41,6 +41,7 @@ export default function BlockedSendersScreen() {
                 testID={`unblock-${sender.id}`}
                 label="Unblock"
                 variant="secondary"
+                size="small"
                 onPress={() => {
                   setSenderStatus(db, sender.id, "allowed");
                   haptic("success");

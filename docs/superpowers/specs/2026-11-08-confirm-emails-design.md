@@ -55,6 +55,7 @@ that asks to be confirmed, and cost nothing.
     `Receive Mail from {address}` (falling back to the sender).
   - Time: the same relative time label Library rows use for a source's arrival.
   - A source is Gmail forwarding on the phone when its `confirmUrl` starts with `https://mail-settings.google.com/`.
+- *(Since 2026-12-28 the link opens in Safari, and the email is deleted when the owner comes back to the app.)*
 - **Confirm** opens `confirmUrl` with `expo-web-browser`'s `openBrowserAsync` (an in-app browser sheet). When the
   sheet closes (the promise resolves, whatever the result type), the phone calls `deleteSource` (the existing offline
   sync action), asks for a sync, and shows the toast `{sender} signup confirmed` (Gmail forwarding: `Gmail forwarding

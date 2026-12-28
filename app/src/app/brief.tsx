@@ -32,15 +32,19 @@ import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 import type { DomainName } from "@/topics/domains";
+import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
+import { RowPressable } from "@/ui/RowPressable";
 import { useNow } from "@/ui/useNow";
 
 type SourceRow = typeof schema.sources.$inferSelect;
 type DomainSection = { domain: DomainName; stories: NumberedStory[] };
 
 const PROGRESS_HEIGHT = 3;
+// The room an essay's row keeps for its "Add to queue".
+const QUEUE_WIDTH = 86;
 
-/** The brief, read straight through: stories by domain, also happening, essays worth reading, then Done. */
+/** The brief, read straight through: stories by domain, also happening, essays worth reading, then Mark as done. */
 export default function BriefScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -118,17 +122,8 @@ export default function BriefScreen() {
       subheader={progressBar}
       onScroll={trackProgress}
     >
-      <View testID="brief-screen" style={styles.titleRow}>
-        <Text
-          variant="headline"
-          style={{
-            fontSize: 20,
-            letterSpacing: -0.03 * 20,
-            fontFamily: fontFamily.bold,
-          }}
-        >
-          {briefTitle(now)}
-        </Text>
+      <View testID="brief-screen" style={styles.title}>
+        <Text variant="articleTitle">{briefTitle(now)}</Text>
         <Text variant="monoLabel" tone="ink3">
           {meta}
         </Text>
@@ -144,7 +139,7 @@ export default function BriefScreen() {
 
       {content.also.length > 0 ? (
         <Card testID="brief-also" style={{ gap: 6 }}>
-          <Text variant="monoLabel" tone="ink3">
+          <Text variant="kicker" tone="ink2">
             Also happening
           </Text>
           {content.also.map((line, index) => (
@@ -173,7 +168,7 @@ export default function BriefScreen() {
 
       {isOpenBrief(brief) ? (
         <View style={{ gap: theme.spacing.sm }}>
-          <Button testID="brief-done" label="Done ✓" onPress={done} />
+          <Button testID="brief-done" label="Mark as done" onPress={done} />
           <Text variant="secondary" tone="ink3" style={styles.hint}>
             Marks these stories and the essays you didn't queue as briefed. The
             next newsletter starts a new brief.
@@ -280,7 +275,6 @@ function WorthReading({
   content: BriefContent;
   sources: SourceRow[];
 }) {
-  const theme = useTheme();
   const router = useRouter();
   const sourcesById = new Map(sources.map((source) => [source.id, source]));
 
@@ -297,80 +291,76 @@ function WorthReading({
           {essayCountLabel(content.essays.length)}
         </Text>
       </View>
-      <Card style={{ paddingVertical: theme.spacing.xs }}>
-        {content.essays.map((essay, position) => {
+      <GroupedList>
+        {content.essays.map((essay) => {
           const source = sourcesById.get(essay.source_id);
           const queued = source?.state === "queued";
           return (
-            <Pressable
-              key={essay.source_id}
-              testID={`brief-essay-${essay.source_id}`}
-              onPress={() =>
-                router.push({
-                  pathname: "/source/[id]",
-                  params: { id: essay.source_id },
-                })
-              }
-              style={[
-                styles.essay,
-                position > 0 && {
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderTopColor: theme.colors.line,
-                },
-              ]}
-            >
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text variant="kicker" tone="ink3" numberOfLines={1}>
-                  {source?.sender ?? "Newsletter"}
-                </Text>
-                <Text
-                  variant="headline"
-                  style={{ fontSize: 14.5, lineHeight: 14.5 * 1.3 }}
-                  numberOfLines={2}
-                >
-                  {source?.title ?? "Untitled"}
-                </Text>
-                <Text
-                  variant="secondary"
-                  tone="ink2"
-                  style={{ fontSize: 12.5 }}
-                >
-                  {essay.pitch}
-                </Text>
-              </View>
+            <View key={essay.source_id}>
+              <RowPressable
+                testID={`brief-essay-${essay.source_id}`}
+                onPress={() =>
+                  router.push({
+                    pathname: "/source/[id]",
+                    params: { id: essay.source_id },
+                  })
+                }
+                style={styles.essay}
+              >
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text variant="kicker" tone="ink3" numberOfLines={1}>
+                    {source?.sender ?? "Newsletter"}
+                  </Text>
+                  <Text
+                    variant="headline"
+                    style={{ fontSize: 14.5, lineHeight: 14.5 * 1.3 }}
+                    numberOfLines={2}
+                  >
+                    {source?.title ?? "Untitled"}
+                  </Text>
+                  <Text
+                    variant="secondary"
+                    tone="ink2"
+                    style={{ fontSize: 12.5 }}
+                  >
+                    {essay.pitch}
+                  </Text>
+                </View>
+              </RowPressable>
+              {/* Beside the row, not in it: inside, the row takes its taps and hides it from VoiceOver. */}
               <Pressable
                 testID={`brief-essay-${essay.source_id}-queue`}
                 disabled={queued}
                 hitSlop={8}
+                style={styles.essayQueue}
                 onPress={() => queue(essay.source_id)}
               >
                 <Text
                   variant="secondary"
                   style={{ fontFamily: fontFamily.semibold, fontSize: 13 }}
                 >
-                  {queued ? "✓ Queued" : "＋ Queue"}
+                  {queued ? "✓ Queued" : "Add to queue"}
                 </Text>
               </Pressable>
-            </Pressable>
+            </View>
           );
         })}
-      </Card>
+      </GroupedList>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  title: { gap: 4 },
   titleRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
-    paddingHorizontal: 6,
   },
   domainHeading: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 6,
   },
   domainSquare: { width: 10, height: 10, borderRadius: 3 },
   domainLabel: {
@@ -390,8 +380,17 @@ const styles = StyleSheet.create({
   essay: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
     paddingVertical: 12,
+    paddingRight: QUEUE_WIDTH + 10,
+  },
+  essayQueue: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: QUEUE_WIDTH,
+    alignItems: "flex-end",
+    justifyContent: "center",
   },
   alsoLine: { lineHeight: 13.5 * 1.5 },
   hint: {

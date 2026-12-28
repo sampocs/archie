@@ -4,6 +4,7 @@ import { Linking, Pressable, View } from "react-native";
 import { formatClock } from "@/ask/types";
 import { timestampUrl } from "@/item/timestampLink";
 import { useNoteMeta } from "@/notes/NoteMetaContext";
+import { takeMenuItems } from "@/takes/takeMenuItems";
 import { TakeRow } from "@/takes/TakeRow";
 import { useTakesData } from "@/takes/useTakesData";
 import { Text } from "@/theme/components/Text";
@@ -12,7 +13,10 @@ import { GroupedList } from "@/ui/GroupedList";
 import { ItemRow } from "@/ui/ItemRow";
 import { SourceRow } from "@/ui/SourceRow";
 
+import { HoldRow } from "./HoldRow";
 import type { LibraryData, LibrarySource } from "./join";
+import type { RowActions } from "./rowActions";
+import { entryMenuItems, sourceMenuItems } from "./rowMenus";
 import type { ServerSearchResult } from "./serverSearch";
 
 /** Whether a server result has a row on this phone: sources always do, topic primers and takes only once pulled. */
@@ -30,10 +34,11 @@ export function renderableResults(input: {
 }
 
 /** The server's search results: each row is the usual row for its kind with the passage that matched under it. */
-export function SearchResultsView(props: { data: LibraryData; results: ServerSearchResult[] }) {
+export function SearchResultsView(props: { data: LibraryData; results: ServerSearchResult[]; rowActions: RowActions }) {
+  const router = useRouter();
   const takes = useTakesData();
   const rows = props.results.flatMap((result) => {
-    const row = resultRow({ result, data: props.data, takes });
+    const row = resultRow({ result, data: props.data, takes, rowActions: props.rowActions, router });
     return row ? [<View key={`${result.itemKind}-${result.itemId}`}>{row}</View>] : [];
   });
 
@@ -44,28 +49,40 @@ function resultRow(input: {
   result: ServerSearchResult;
   data: LibraryData;
   takes: ReturnType<typeof useTakesData>;
+  rowActions: RowActions;
+  router: ReturnType<typeof useRouter>;
 }) {
-  const { result, data } = input;
+  const { result, data, rowActions } = input;
 
   if (result.itemKind === "source") {
     const source = data.sources.find((candidate) => candidate.id === result.itemId) ?? null;
-    return <SourceResult result={result} source={source} />;
+    return (
+      <HoldRow items={source ? sourceMenuItems(source, rowActions) : []}>
+        <SourceResult result={result} source={source} />
+      </HoldRow>
+    );
   }
 
   if (result.itemKind === "topic_primer") {
     const primer = data.topicPrimers.find((candidate) => candidate.id === result.itemId);
     const topic = primer ? data.topics.find((candidate) => candidate.id === primer.topicId) : undefined;
     if (!primer || !topic) return null;
-    return <TopicPrimerResult result={result} topic={topic} opened={Boolean(primer.openedAt)} />;
+    return (
+      <HoldRow items={entryMenuItems({ kind: "topicPrimer", primer, topic }, "all", rowActions)}>
+        <TopicPrimerResult result={result} topic={topic} opened={Boolean(primer.openedAt)} />
+      </HoldRow>
+    );
   }
 
   const take = input.takes.find((candidate) => candidate.id === result.itemId);
   if (!take) return null;
   return (
-    <View testID={`search-result-${result.itemId}`}>
-      <TakeRow take={take} now={new Date()} />
-      <Quote result={result} />
-    </View>
+    <HoldRow items={takeMenuItems(input.router, take)}>
+      <View testID={`search-result-${result.itemId}`}>
+        <TakeRow take={take} now={new Date()} />
+        <Quote result={result} />
+      </View>
+    </HoldRow>
   );
 }
 
@@ -113,7 +130,7 @@ function TopicPrimerResult(props: {
         kicker={{ domain: topic.domain, suffix: "Topic primer" }}
         title={topic.name}
         meta="Primer"
-        onPress={() => router.push({ pathname: "/topic/[id]", params: { id: topic.id } })}
+        onPress={() => router.push({ pathname: "/topic-primer/[id]", params: { id: topic.id } })}
       />
       <Quote result={result} />
     </View>

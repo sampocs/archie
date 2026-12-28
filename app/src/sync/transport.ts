@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, ne } from "drizzle-orm";
 
 import { apiFetch } from "@/api/client";
 import type { AppDb } from "@/db/client";
@@ -111,7 +111,7 @@ export function createDbSyncStore(
           tx
             .select()
             .from(schema.outbox)
-            .where(eq(schema.outbox.status, "pending"))
+            .where(ne(schema.outbox.status, "rejected"))
             .all()
             .flatMap((entry) => {
               const payload = JSON.parse(entry.payload) as { id?: string; version_id?: string };

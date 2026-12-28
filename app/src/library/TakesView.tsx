@@ -8,9 +8,12 @@ import { Button } from "@/theme/components/Button";
 import { FilterChips } from "@/ui/FilterChips";
 import { GroupedList } from "@/ui/GroupedList";
 import { useNow } from "@/ui/useNow";
+import { takeMenuItems } from "@/takes/takeMenuItems";
 import { TakeRow } from "@/takes/TakeRow";
 import { filterTakes, TAKE_FILTER_LABELS, TAKE_FILTERS, takeFilterCounts, type TakeFilter } from "@/takes/takes";
 import { useTakesData } from "@/takes/useTakesData";
+
+import { HoldRow } from "./HoldRow";
 
 const EMPTY_FILTER_LINES: Record<TakeFilter, string> = {
   all: "",
@@ -55,7 +58,9 @@ export function TakesView() {
       ) : (
         <GroupedList>
           {shown.map((take) => (
-            <TakeRow key={take.id} take={take} now={now} />
+            <HoldRow key={take.id} items={takeMenuItems(router, take)}>
+              <TakeRow take={take} now={now} />
+            </HoldRow>
           ))}
         </GroupedList>
       )}

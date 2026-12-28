@@ -5,13 +5,16 @@ import { GroupedList } from "@/ui/GroupedList";
 import { SourceRow } from "@/ui/SourceRow";
 
 import { favoriteMeta, starredSources } from "./favorites";
+import { HoldRow } from "./HoldRow";
 import type { LibraryData } from "./join";
+import type { RowActions } from "./rowActions";
+import { sourceMenuItems } from "./rowMenus";
 import { SwipeRow, type SwipeAction } from "./SwipeRow";
 
-type FavoritesListProps = { data: LibraryData; loaded: boolean; limit: number };
+type FavoritesListProps = { data: LibraryData; loaded: boolean; limit: number; rowActions: RowActions };
 
 /** Library's Favorites filter: the starred items, newest star first; swipe to unstar. */
-export function FavoritesList({ data, loaded, limit }: FavoritesListProps) {
+export function FavoritesList({ data, loaded, limit, rowActions }: FavoritesListProps) {
   const favorites = starredSources(data.sources);
 
   if (favorites.length === 0) {
@@ -38,12 +41,14 @@ export function FavoritesList({ data, loaded, limit }: FavoritesListProps) {
 
         return (
           <SwipeRow key={source.id} actions={[unstar]}>
-            <SourceRow
-              source={source}
-              testID={`favorite-row-${source.id}`}
-              kickerSuffix={source.topic?.name}
-              meta={favoriteMeta({ kind: source.kind, favoritedAt: source.favoritedAt })}
-            />
+            <HoldRow items={sourceMenuItems(source, rowActions)}>
+              <SourceRow
+                source={source}
+                testID={`favorite-row-${source.id}`}
+                kickerSuffix={source.topic?.name}
+                meta={favoriteMeta({ kind: source.kind, favoritedAt: source.favoritedAt })}
+              />
+            </HoldRow>
           </SwipeRow>
         );
       })}

@@ -11,10 +11,3 @@ export function sourceCardsPath(askAvailable: boolean | null, online: boolean): 
   if (askAvailable === false) return null;
   return askAvailable === true && online ? "chat" : "later";
 }
-
-/** The Make cards row's line under its title in the finish sheet. */
-export function makeCardsDetail(path: SourceCardsPath): string {
-  return path === "chat"
-    ? "Opens a chat to pick them · untick for things you don't need to remember"
-    : "Offline · they'll wait on Today until you're back";
-}

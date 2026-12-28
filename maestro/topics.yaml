@@ -37,3 +37,15 @@ appId: com.sampocs.archie
     id: "topics-link"
 - assertVisible:
     id: "topic-chip-monetary-plumbing"
+# Rename uses the system prompt, filled in with the current name; a name another topic has is refused, then asked again.
+- longPressOn:
+    id: "topic-chip-monetary-plumbing"
+- tapOn: "Rename"
+- assertVisible: "Rename topic"
+- eraseText: 50
+- inputText: "Money plumbing"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "topic-chip-money-plumbing"
+    timeout: 5000

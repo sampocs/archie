@@ -108,12 +108,12 @@ export function ResultCard({ children }: { children: ReactNode }) {
   return <Card style={{ borderRadius: theme.radii.textBox, gap: theme.spacing.md }}>{children}</Card>;
 }
 
-/** A mono label over its content ("YOU SAID", "ANSWER"). */
+/** A section label over its content ("YOU SAID", "ANSWER"). */
 export function Labelled({ label, children }: { label: string; children: ReactNode }) {
   const theme = useTheme();
   return (
     <View style={{ gap: theme.spacing.xs }}>
-      <Text variant="monoLabel" tone="ink3">
+      <Text variant="kicker" tone="ink2">
         {label}
       </Text>
       {children}

@@ -64,9 +64,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "finish-queue-primer"
 - assertVisible: "✓, Queue the primer, .*"
-# Make cards would open a chat (and spend on it); this flow is about the primer, so untick it.
-- tapOn:
-    id: "finish-make-cards"
+# Make cards would open a chat (and spend on it); it starts unticked, and this flow leaves it so.
 - tapOn:
     id: "finish-save"
 # Finishing goes back to Library by itself.

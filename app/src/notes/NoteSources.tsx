@@ -1,5 +1,4 @@
-import * as WebBrowser from "expo-web-browser";
-import { Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -10,7 +9,7 @@ function hostOf(url: string): string {
   return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url;
 }
 
-/** The pages a note's write-up drew on: host above title, each opening in the in-app browser. */
+/** The pages a note's write-up drew on: host above title, each opening in Safari. */
 export function NoteSources({ sources }: { sources: NoteSource[] }) {
   const theme = useTheme();
   if (sources.length === 0) return null;
@@ -24,7 +23,7 @@ export function NoteSources({ sources }: { sources: NoteSource[] }) {
         <Pressable
           key={source.url}
           testID={`note-source-${index}`}
-          onPress={() => void WebBrowser.openBrowserAsync(source.url)}
+          onPress={() => void Linking.openURL(source.url)}
           style={{ gap: theme.spacing.xs }}
         >
           <Text variant="monoLabel" tone="ink3">

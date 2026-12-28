@@ -2,6 +2,8 @@ import { CHAT_KIND } from "./sourceLabels";
 
 /** The glyph on the artwork tile of a primer row. */
 export const PRIMER_MONOGRAM = "◆";
+/** The glyph on a take's tile. */
+export const TAKE_MONOGRAM = "❝";
 
 type MonogramItem = { kind: string; title: string | null; sender: string | null; url: string };
 

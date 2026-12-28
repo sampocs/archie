@@ -1,5 +1,4 @@
-import * as WebBrowser from "expo-web-browser";
-import { StyleSheet, TextStyle, View } from "react-native";
+import { Linking, StyleSheet, TextStyle, View } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
@@ -232,7 +231,7 @@ function Spans({ spans, variant = "readingBody" }: { spans: Span[]; variant?: "r
             fontStyle: span.italic ? "italic" : undefined,
             textDecorationLine: span.href ? "underline" : undefined,
           }}
-          onPress={span.href ? () => void WebBrowser.openBrowserAsync(span.href!) : undefined}
+          onPress={span.href ? () => void Linking.openURL(span.href!) : undefined}
         >
           {span.text}
         </Text>

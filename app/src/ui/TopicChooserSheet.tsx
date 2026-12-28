@@ -1,6 +1,6 @@
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
@@ -11,9 +11,9 @@ import { useTheme } from "@/theme/useTheme";
 import { DOMAINS } from "@/topics/domains";
 import { normalizeTopicName, slugify } from "@/topics/topicName";
 
-import { haptic } from "./haptics";
 import { BottomSheet } from "./BottomSheet";
 import { Kicker } from "./Kicker";
+import { RowPressable } from "./RowPressable";
 
 type TopicChooserSheetProps = {
   visible: boolean;
@@ -41,32 +41,30 @@ export function TopicChooserSheet({ visible, onClose, title, excludeTopicId, onC
   }, [topics, query, excludeTopicId]);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="topic-chooser-sheet">
-      <Text variant="headline">{title}</Text>
+    <BottomSheet visible={visible} onClose={onClose} testID="topic-chooser-sheet" title={title}>
       <TextField testID="topic-chooser-search" placeholder="Filter topics" value={query} onChangeText={setQuery} />
       <ScrollView style={{ maxHeight: 360 }} keyboardShouldPersistTaps="handled">
         {groups.map((group) => (
           <View key={group.domain} style={{ paddingTop: theme.spacing.md }}>
             <Kicker domain={group.domain} />
             {group.topics.map((topic) => (
-              <Pressable
+              <RowPressable
                 key={topic.id}
                 testID={`topic-choice-${slugify(topic.name)}`}
                 onPress={() => {
-                  haptic("selection");
                   onChoose(topic);
                   onClose();
                 }}
                 style={{ paddingVertical: theme.spacing.md }}
               >
                 <Text>{topic.name}</Text>
-              </Pressable>
+              </RowPressable>
             ))}
           </View>
         ))}
         {groups.length === 0 ? (
           <Text tone="ink3" style={{ paddingVertical: theme.spacing.md }}>
-            No matching topics.
+            No matches for “{query.trim()}”
           </Text>
         ) : null}
       </ScrollView>

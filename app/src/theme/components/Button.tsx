@@ -1,7 +1,10 @@
 import { Pressable, PressableProps, StyleSheet } from "react-native";
 
+import { fontFamily } from "../type";
 import { useTheme } from "../useTheme";
 import { Text } from "./Text";
+
+const SMALL_HEIGHT = 32;
 
 type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   label: string;
@@ -11,22 +14,27 @@ type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   labelColor?: string;
   // Truncates the label to this many lines (side-by-side buttons keep to one).
   numberOfLines?: number;
+  // Small sits inside a list row (Unblock, Restore).
+  size?: "regular" | "small";
 };
 
-export function Button({ label, variant = "primary", labelColor, numberOfLines, disabled, ...rest }: ButtonProps) {
+export function Button({ label, variant = "primary", labelColor, numberOfLines, size = "regular", disabled, ...rest }: ButtonProps) {
   const theme = useTheme();
   const isPrimary = variant === "primary";
+  const isSmall = size === "small";
 
   return (
     <Pressable
       {...rest}
       disabled={disabled}
+      hitSlop={isSmall ? 6 : undefined}
       style={({ pressed }) => [
         styles.button,
         {
           backgroundColor: isPrimary ? theme.colors.chrome : theme.colors.surface,
-          borderRadius: theme.radii.button,
-          height: theme.spacing.buttonHeight,
+          borderRadius: isSmall ? theme.radii.chip : theme.radii.button,
+          height: isSmall ? SMALL_HEIGHT : theme.spacing.buttonHeight,
+          paddingHorizontal: isSmall ? 14 : 20,
           opacity: disabled ? 0.4 : 1,
           ...(isPrimary ? null : secondaryCard(theme.scheme === "light", theme.colors.cardEdge)),
           transform: [{ scale: pressed ? 0.97 : 1 }],
@@ -34,10 +42,10 @@ export function Button({ label, variant = "primary", labelColor, numberOfLines, 
       ]}
     >
       <Text
-        variant="headline"
+        variant={isSmall ? "secondary" : "headline"}
         tone={isPrimary ? "onChrome" : "ink"}
         numberOfLines={numberOfLines}
-        style={labelColor ? { color: labelColor } : undefined}
+        style={[isSmall ? { fontFamily: fontFamily.semibold } : null, labelColor ? { color: labelColor } : null]}
       >
         {label}
       </Text>
@@ -55,5 +63,5 @@ function secondaryCard(isLight: boolean, borderColor: string) {
 }
 
 const styles = StyleSheet.create({
-  button: { alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  button: { alignItems: "center", justifyContent: "center" },
 });

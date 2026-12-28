@@ -34,7 +34,7 @@ describe("confirmations", () => {
     expect(confirmToast(tldr)).toBe("TLDR signup confirmed");
     expect(confirmPrompt(tldr)).toBe("This email asks you to confirm your TLDR signup.");
     expect(confirmExplanation(tldr)).toBe(
-      "Confirm opens the newsletter's link. Once you're done, Archie deletes this email, and TLDR's issues start arriving as normal newsletters.",
+      "Confirm opens the newsletter's link in Safari. When you come back, this email is deleted and TLDR's issues start arriving as normal newsletters.",
     );
   });
 
@@ -54,7 +54,7 @@ describe("confirmations", () => {
     expect(confirmToast(gmail)).toBe("Gmail forwarding confirmed");
     expect(confirmPrompt(gmail)).toBe("This email asks you to confirm Gmail forwarding.");
     expect(confirmExplanation(gmail)).toBe(
-      "Confirm opens Google's link. Once you're done, Archie deletes this email, and forwarded mail starts arriving as normal newsletters.",
+      "Confirm opens Google's link in Safari. When you come back, this email is deleted and forwarded mail starts arriving as normal newsletters.",
     );
   });
 

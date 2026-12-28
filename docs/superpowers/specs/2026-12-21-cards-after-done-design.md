@@ -11,19 +11,19 @@ owner's own wording) and topic primers (their foundation cards come with the top
 ## What the owner sees
 
 - **Adding a source** writes its summary and primer as now, but no cards.
-- **Mark as done → How'd it go?** (from the item page or a Library swipe): the row reads **Make cards** with "Opens a
-  chat to pick them · untick for things you don't need to remember" (offline: "Offline · they'll wait on Today until
-  you're back"), ticked unless the source's cards are off. Save, and once the sheet has closed:
+- **Mark as done → How'd it go?** (from the item page or a Library swipe): the row reads **Make cards**, with no line under
+  it and unticked by default (owner, 2026-12-28; it used to start ticked). Save, and once the sheet has closed:
   - ticked, online, Ask available: marks the source done and opens the chat about it with `Make cards` sent. The
     chat proposes the source's cards (no cheat sheet; the source has its summary), and Save K puts the kept cards on
     the source, exactly as for a note.
   - ticked, offline (or Ask availability not yet known): marks it done and puts it on Today's **Cards waiting**
     banner, toast "Cards saved for later".
-  - unticked: marks it done and turns its cards off ("No cards for this"), as the row did before.
+  - unticked: marks it done and leaves its cards as they are. Turning them off stays with ••• → Remove cards, since
+    unticked is now what an untouched row means and turning them off deletes the ones it has.
   - for an account without Ask, the row is hidden: Done makes no cards.
   From the item's page, Save also goes back to the page before it (owner, 2026-12-27). With the chat, that happens
   when its cards are saved; leaving the chat without saving returns to the item.
-- **Adding as Finished** (share sheet or ＋) has the same **Make cards** choice, on by default. There's no summary to
+- **Adding as Finished** (share sheet or ＋) has the same **Make cards** choice, off by default. There's no summary to
   work from yet, so ticked puts the item on Today's **Cards waiting** banner, which offers it once it has been processed;
   unticked does nothing more. The share extension can't open the database, so it leaves the id in the shared Keychain
   for the app to pick up.

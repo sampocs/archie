@@ -5,14 +5,28 @@ import { makeTestDb } from "@/db/testDb";
 
 import { confirmSignup } from "./confirmActions";
 
-// expo-crypto and the browser are native modules; the database is the app's real migrated schema.
+// expo-crypto and the app's state are native; the database is the app's real migrated schema.
 jest.mock("expo-crypto", () => ({ randomUUID: () => require("crypto").randomUUID() }));
-jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn().mockResolvedValue({ type: "dismiss" }) }));
+// Opening the link sends the app to the background; `mockAppState.set` is the owner coming and going.
+const mockAppState = {
+  listeners: new Set<(state: string) => void>(),
+  set: (state: string) => mockAppState.listeners.forEach((listener) => listener(state)),
+};
+jest.mock("react-native", () => ({
+  AppState: {
+    addEventListener: (_event: string, listener: (state: string) => void) => {
+      mockAppState.listeners.add(listener);
+      return { remove: () => mockAppState.listeners.delete(listener) };
+    },
+  },
+  Linking: { openURL: jest.fn() },
+}));
 jest.mock("@/db/client", () => ({ db: require("@/db/testDb").makeTestDb() }));
 jest.mock("@/ui/haptics", () => ({ haptic: jest.fn() }));
 
 const { db } = require("@/db/client") as { db: ReturnType<typeof makeTestDb> };
-const WebBrowser = require("expo-web-browser") as { openBrowserAsync: jest.Mock };
+const { Linking } = require("react-native") as { Linking: { openURL: jest.Mock } };
+const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 const GMAIL_LINK = "https://mail-settings.google.com/mail/vf-abc";
 
@@ -30,7 +44,11 @@ const queued = () => db.select().from(schema.outbox).all().map((entry) => ({ typ
 beforeEach(() => {
   db.delete(schema.outbox).run();
   db.delete(schema.sources).run();
-  WebBrowser.openBrowserAsync.mockResolvedValue({ type: "dismiss" });
+  // Safari opens and the owner is back a moment later.
+  Linking.openURL.mockImplementation(async () => {
+    mockAppState.set("background");
+    setImmediate(() => mockAppState.set("active"));
+  });
 });
 
 describe("confirmSignup", () => {
@@ -58,9 +76,28 @@ describe("confirmSignup", () => {
     expect(queued()).toEqual([{ type: "delete_source", payload: { id: "gmail" } }]);
   });
 
-  it("neither allows nor deletes when the sheet never opens", async () => {
+  it("keeps the email while the owner is still in Safari", async () => {
     seed("confirm", { confirmUrl: "https://example.com/confirm", sender: "Example Weekly" });
-    WebBrowser.openBrowserAsync.mockRejectedValue(new Error("busy"));
+    Linking.openURL.mockImplementation(async () => mockAppState.set("inactive"));
+
+    const confirming = confirmSignup({ ...row("confirm")! });
+    mockAppState.set("active");
+    await settle();
+    expect(row("confirm")?.deletedAt).toBeNull();
+
+    mockAppState.set("background");
+    await settle();
+    expect(row("confirm")?.deletedAt).toBeNull();
+
+    mockAppState.set("active");
+    expect(await confirming).toBe(true);
+    expect(row("confirm")?.deletedAt).not.toBeNull();
+    expect(mockAppState.listeners.size).toBe(0);
+  });
+
+  it("neither allows nor deletes when Safari never opens", async () => {
+    seed("confirm", { confirmUrl: "https://example.com/confirm", sender: "Example Weekly" });
+    Linking.openURL.mockRejectedValue(new Error("no browser"));
 
     expect(await confirmSignup({ ...row("confirm")! })).toBe(false);
 

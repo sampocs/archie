@@ -84,8 +84,7 @@ export default function ReviewSettingsScreen() {
         Only sent when cards are due
       </Text>
 
-      <BottomSheet visible={picking} onClose={() => setPicking(false)} testID="reminder-time-sheet">
-        <Text variant="headline">Remind me at</Text>
+      <BottomSheet visible={picking} onClose={() => setPicking(false)} testID="reminder-time-sheet" title="Remind me at">
         <DateTimePicker
           value={minutesToDate(settings.reminderMinutes)}
           mode="time"

@@ -23,6 +23,7 @@ import { useTheme } from "@/theme/useTheme";
 import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
 import { LongPressMenu, type MenuItem } from "@/ui/NativeMenu";
+import { RowPressable } from "@/ui/RowPressable";
 
 const MOSAIC_SIDE = 42;
 const MOSAIC_GAP = 1;
@@ -81,10 +82,7 @@ function CollectionList({ collections, loaded }: { collections: CollectionWithIt
           <LongPressMenu key={collection.id} items={collectionMenuItems(collection)}>
             <CollectionListRow
               collection={collection}
-              onPress={() => {
-                haptic("light");
-                router.push({ pathname: "/collection/[id]", params: { id: collection.id } });
-              }}
+              onPress={() => router.push({ pathname: "/collection/[id]", params: { id: collection.id } })}
             />
           </LongPressMenu>
         ))}
@@ -104,7 +102,7 @@ function CollectionListRow({ collection, onPress }: { collection: CollectionWith
   const count = collection.items.length;
 
   return (
-    <Pressable
+    <RowPressable
       testID={`collection-row-${collection.id}`}
       accessibilityLabel={`${collection.name}, ${savedCountLabel(count)}`}
       onPress={onPress}
@@ -121,8 +119,8 @@ function CollectionListRow({ collection, onPress }: { collection: CollectionWith
       <Text variant="headline" numberOfLines={1} style={{ flex: 1 }}>
         {collection.name}
       </Text>
-      <Text tone="ink3">{`${count} ›`}</Text>
-    </Pressable>
+      <Text tone="ink3">{count}</Text>
+    </RowPressable>
   );
 }
 
@@ -169,7 +167,7 @@ function PostResults({ collections, query }: { collections: CollectionWithItems[
   if (matches.length === 0) {
     return (
       <Text testID="collections-search-empty" tone="ink2">
-        No posts match “{query.trim()}”
+        No matches for “{query.trim()}”
       </Text>
     );
   }
@@ -177,7 +175,7 @@ function PostResults({ collections, query }: { collections: CollectionWithItems[
   const total = matches.length === 1 ? "1 post" : `${matches.length} posts`;
   return (
     <View testID="collections-results" style={{ gap: 10 }}>
-      <Text variant="monoLabel" tone="ink3">
+      <Text variant="kicker" tone="ink2">
         {matches.length > MAX_RESULTS ? `Newest ${MAX_RESULTS} of ${total}` : total}
       </Text>
       {matches.slice(0, MAX_RESULTS).map(({ item, collectionName }) => (

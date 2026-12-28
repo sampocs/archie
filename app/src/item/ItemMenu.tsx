@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Linking } from "react-native";
 
 import { openChat } from "@/ask/openChat";
-import { deleteSource, goDeeper, queuePrimer, setCardsOff, setRead, setSourceTopic } from "@/db/actions";
+import { goDeeper, queuePrimer, setCardsOff, setRead, setSourceTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import type * as schema from "@/db/schema";
+import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu, type MenuItem } from "@/ui/NativeMenu";
 import { SnoozeSheet } from "@/ui/SnoozeSheet";
@@ -30,11 +31,13 @@ type ItemMenuProps = {
   summaryVersions: number;
   primerVersions: number;
   onOpenVersions: (kind: "summary" | "primer") => void;
+  // Called just before the item goes, while its page is still showing it.
+  onDelete: () => void;
 };
 type Panel = "topic" | "snooze" | "episodes" | null;
 
 /**
- * The ••• button and its native menu, grouped by how often each is used: [Ask about this] [Remind me later…, Mark as
+ * The ••• button and its native menu, grouped by how often each is used: [Ask about this] [Snooze…, Mark as
  * read/unread] [Queue the primer, Make cards, Edit cards, Remove cards, Change topic, Summary versions, Primer
  * versions, Wrong episode?] [Delete]; and the sheets its picker entries open once the menu has closed.
  */
@@ -46,6 +49,7 @@ export function ItemMenu({
   summaryVersions,
   primerVersions,
   onOpenVersions,
+  onDelete,
 }: ItemMenuProps) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
@@ -68,7 +72,7 @@ export function ItemMenu({
       : []),
     ...(!queue.snooze
       ? []
-      : [{ testID: "menu-snooze", label: "Remind me later…", icon: "clock", startsGroup: true, onPress: () => setPanel("snooze") }]),
+      : [{ testID: "menu-snooze", label: "Snooze…", icon: "clock", startsGroup: true, onPress: () => setPanel("snooze") }]),
     ...(source.kind === "newsletter" && inInbox
       ? [
           {
@@ -146,8 +150,8 @@ export function ItemMenu({
       destructive: true,
       startsGroup: true,
       onPress: () => {
-        deleteSource(db, source.id);
-        haptic("success");
+        onDelete();
+        deleteWithUndo("source", source.id);
         router.back();
       },
     },

@@ -1,4 +1,4 @@
-import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { ScrollView, useWindowDimensions } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -23,21 +23,7 @@ export function CheatSheetSheet({
   const { height } = useWindowDimensions();
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} testID="cheat-sheet-sheet">
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <Text variant="kicker" tone="ink3">
-          Cheat sheet · preview
-        </Text>
-        <Pressable testID="cheat-sheet-done" onPress={onClose} hitSlop={12}>
-          <Text tone="ink2">Done</Text>
-        </Pressable>
-      </View>
+    <BottomSheet visible={visible} onClose={onClose} testID="cheat-sheet" title="Cheat sheet · preview">
       <ScrollView
         style={{ maxHeight: height * 0.75 }}
         contentContainerStyle={{ gap: theme.spacing.md }}

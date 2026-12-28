@@ -13,21 +13,24 @@ export enum QueueMenuAction {
   RemovePrimer = "removePrimer",
 }
 
-// `startsGroup`: a thicker divider goes above it, as iOS menus set apart their sections (and the destructive tail).
-export type QueueMenuItem = {
-  action: QueueMenuAction;
+// How a held row's menu draws an item. `action` names it for tests. `startsGroup`: a thicker divider goes above it, as
+// iOS menus set apart their sections (and the destructive tail).
+export type MenuLook = {
+  action: string;
   label: string;
   icon: SFSymbol;
-  destructive: boolean;
-  startsGroup: boolean;
+  destructive?: boolean;
+  startsGroup?: boolean;
 };
+
+export type QueueMenuItem = MenuLook & { action: QueueMenuAction };
 
 const item = (
   action: QueueMenuAction,
   label: string,
   icon: SFSymbol,
   options: { destructive?: boolean; startsGroup?: boolean } = {},
-): QueueMenuItem => ({ action, label, icon, destructive: false, startsGroup: false, ...options });
+): QueueMenuItem => ({ action, label, icon, ...options });
 
 /**
  * What holding a queue row offers. A queued primer leaves the queue (done, or just off it) without touching its source;
@@ -42,7 +45,7 @@ export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuIt
     return [
       ...top,
       snooze,
-      item(QueueMenuAction.PrimerDone, "Mark done", "checkmark.circle"),
+      item(QueueMenuAction.PrimerDone, "Mark as done", "checkmark.circle"),
       item(QueueMenuAction.RemovePrimer, "Remove from queue", "minus.circle"),
     ];
   }
@@ -50,7 +53,7 @@ export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuIt
   return [
     ...top,
     snooze,
-    item(QueueMenuAction.Finish, "Finished…", "checkmark.circle"),
+    item(QueueMenuAction.Finish, "Mark as done…", "checkmark.circle"),
     item(QueueMenuAction.RemoveFromQueue, "Remove from queue", "minus.circle"),
     item(QueueMenuAction.Delete, "Delete", "trash", { destructive: true, startsGroup: true }),
   ];
@@ -58,7 +61,8 @@ export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuIt
 
 // The measures of the item page's native "…" menu (iOS 26): rows, the space above the first and below the last, and
 // the gap between groups that holds their hairline divider.
-const MENU_WIDTH = 250;
+// Wider than the native menu's 250, so "Change to talking point" and "Remove from favorites" fit on one line.
+const MENU_WIDTH = 290;
 const ITEM_HEIGHT = 42;
 export const MENU_PADDING = 10;
 export const GROUP_GAP = 21;
@@ -70,7 +74,7 @@ export type MenuPlace = { top: number; left: number; width: number; itemHeight: 
 type Screen = { width: number; height: number; insetTop: number; insetBottom: number };
 
 /** Where a held row's menu goes: just below the row, or above it when it would run off the bottom of the screen. */
-export function queueMenuPlace(frame: LayoutRectangle, items: QueueMenuItem[], screen: Screen): MenuPlace {
+export function menuPlace(frame: LayoutRectangle, items: MenuLook[], screen: Screen): MenuPlace {
   const itemTops: number[] = [];
   let height = MENU_PADDING;
   for (const entry of items) {

@@ -1,19 +1,19 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { useLiveQuery } from "drizzle-orm/expo-sqlite";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { View } from "react-native";
 
 import { parseBriefContent, storiesInOrder } from "@/brief/brief";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
-import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { WEEKDAYS } from "@/today/todayLabels";
 import type { DomainName } from "@/topics/domains";
 import { ArtworkTile } from "@/ui/ArtworkTile";
-import { haptic } from "@/ui/haptics";
+import { GroupedList } from "@/ui/GroupedList";
+import { RowPressable } from "@/ui/RowPressable";
 import { Kicker } from "@/ui/Kicker";
 import { monogramFor } from "@/ui/monogram";
 
@@ -65,21 +65,11 @@ export default function BriefStoryScreen() {
       <Text variant="readingBody" style={{ paddingHorizontal: 6 }}>
         {entry.story.detail}
       </Text>
-      <View testID="story-covered-by" style={{ gap: theme.spacing.sm }}>
-        <Text variant="monoLabel" tone="ink3" style={{ paddingHorizontal: 6 }}>
-          Covered by
-        </Text>
-        <Card style={{ paddingVertical: 0 }}>
-          {covering.map((source, position) => (
-            <CoveringRow
-              key={source.id}
-              source={source}
-              domain={entry.domain}
-              first={position === 0}
-            />
-          ))}
-        </Card>
-      </View>
+      <GroupedList testID="story-covered-by" title="Covered by">
+        {covering.map((source) => (
+          <CoveringRow key={source.id} source={source} domain={entry.domain} />
+        ))}
+      </GroupedList>
     </Screen>
   );
 }
@@ -87,35 +77,18 @@ export default function BriefStoryScreen() {
 function CoveringRow({
   source,
   domain,
-  first,
 }: {
   source: SourceRow;
   domain: DomainName;
-  first: boolean;
 }) {
-  const theme = useTheme();
   const router = useRouter();
   const subject = source.title ?? "Untitled";
 
   return (
-    <Pressable
+    <RowPressable
       testID={`story-source-${source.id}`}
-      onPress={() => {
-        haptic("light");
-        router.push({ pathname: "/source/[id]", params: { id: source.id } });
-      }}
-      style={[
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 10,
-          paddingVertical: 11,
-        },
-        !first && {
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.colors.line,
-        },
-      ]}
+      onPress={() => router.push({ pathname: "/source/[id]", params: { id: source.id } })}
+      style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11 }}
     >
       <ArtworkTile
         imageUrl={null}
@@ -136,6 +109,6 @@ function CoveringRow({
           {`${subject} · ${WEEKDAYS[new Date(source.createdAt).getDay()]}`}
         </Text>
       </View>
-    </Pressable>
+    </RowPressable>
   );
 }

@@ -19,8 +19,7 @@ export const EMPTY_CHOICE: CaptureChoice = {
   reaction: null,
   note: "",
   queuePrimer: false,
-  // On unless unticked, as in the Mark as done sheet.
-  makeCards: true,
+  makeCards: false,
   collection: null,
 };
 

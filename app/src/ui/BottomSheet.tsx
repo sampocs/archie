@@ -5,7 +5,11 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
+
+import { NO_BLEED, RowInsetContext } from "./GroupedList";
+import { ToastRoot } from "./ToastRoot";
 
 // A drag down the grabber past this distance, or a flick faster than this, closes the sheet; anything less springs back.
 const CLOSE_DISTANCE = 90;
@@ -16,6 +20,8 @@ type BottomSheetProps = {
   visible: boolean;
   onClose: () => void;
   onDismiss?: () => void;
+  // For a sheet that saves nothing: this small title at the left and Done at the right (`<testID>-done`), above the rest.
+  title?: string;
   children: ReactNode;
   testID?: string;
 };
@@ -24,7 +30,7 @@ type BottomSheetProps = {
  * A modal sheet that slides up over a dimmed backdrop. Tapping the backdrop closes it, and so does dragging the grabber
  * strip at the top down. Only that strip drags, so a sheet's own scrolling content keeps scrolling.
  */
-export function BottomSheet({ visible, onClose, onDismiss, children, testID }: BottomSheetProps) {
+export function BottomSheet({ visible, onClose, onDismiss, title, children, testID }: BottomSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const offsetY = useSharedValue(0);
@@ -92,9 +98,24 @@ export function BottomSheet({ visible, onClose, onDismiss, children, testID }: B
                 />
               </View>
             </GestureDetector>
-            {children}
+            {title === undefined ? null : (
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: theme.spacing.md }}>
+                <Text variant="kicker" tone="ink3" numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {title}
+                </Text>
+                <Pressable testID={testID ? `${testID}-done` : undefined} accessibilityRole="button" onPress={onClose} hitSlop={12}>
+                  <Text tone="ink2">Done</Text>
+                </Pressable>
+              </View>
+            )}
+            {/* A row pressed straight in the sheet tints to its edges, as one in a card does. */}
+            <RowInsetContext.Provider value={{ ...NO_BLEED, left: theme.spacing.gutterCards, right: theme.spacing.gutterCards }}>
+              {children}
+            </RowInsetContext.Provider>
           </Animated.View>
         </KeyboardAvoidingView>
+        {/* A Modal covers the app's own toast, so a message raised from a sheet shows here too. */}
+        {visible ? <ToastRoot /> : null}
       </GestureHandlerRootView>
     </Modal>
   );

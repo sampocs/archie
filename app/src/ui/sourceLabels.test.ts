@@ -139,6 +139,6 @@ describe("bookBadge", () => {
 
   it("dates a reading book from when it was added, and a finished one from when it was finished", () => {
     expect(bookBadge({ state: "reading", createdAt: added }, finished)).toBe("Reading · since Nov 10");
-    expect(bookBadge({ state: "consumed", createdAt: added }, finished)).toBe("Finished Dec 2");
+    expect(bookBadge({ state: "consumed", createdAt: added }, finished)).toBe("Done Dec 2");
   });
 });

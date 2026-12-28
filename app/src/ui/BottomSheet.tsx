@@ -31,7 +31,8 @@ type BottomSheetProps = {
 
 /**
  * A modal sheet that slides up over a dimmed backdrop. Tapping the backdrop closes it, and so does dragging the grabber
- * strip at the top down. Only that strip drags, so a sheet's own scrolling content keeps scrolling.
+ * strip at the top down. Only that strip drags, so a sheet's own scrolling content keeps scrolling. The sheet never rises
+ * past the status bar: a ScrollView directly inside it shrinks to fit, so the grabber and Done stay in reach.
  */
 export function BottomSheet({ visible, onClose, onDismiss, title, children, testID }: BottomSheetProps) {
   const theme = useTheme();
@@ -96,7 +97,10 @@ export function BottomSheet({ visible, onClose, onDismiss, title, children, test
       {/* A Modal is its own native root, so gestures inside it need their own handler root. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
         {/* Sheets with a text field (add or rename a topic, a note) must sit above the keyboard, not under it. */}
-        <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
+        <KeyboardAvoidingView
+          behavior="padding"
+          style={{ flex: 1, justifyContent: "flex-end", paddingTop: insets.top + theme.spacing.sm }}
+        >
           <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }, dimStyle]}>
             <Pressable
               testID={testID ? `${testID}-backdrop` : undefined}
@@ -108,6 +112,7 @@ export function BottomSheet({ visible, onClose, onDismiss, title, children, test
             testID={testID}
             style={[
               {
+                flexShrink: 1,
                 backgroundColor: theme.colors.surface,
                 borderTopLeftRadius: theme.radii.card,
                 borderTopRightRadius: theme.radii.card,

@@ -44,8 +44,9 @@ const ICON_BOX = 24;
 const TEXT_LEFT = 65;
 
 /**
- * The menu a held row opens, in the queue and in every other list. It is drawn in an overlay window rather than a modal: presenting a modal would
- * cancel the touch still holding the row, and that touch must stay alive so moving it can turn the hold into a drag.
+ * The menu a held row opens, in the queue and in every other list. It is drawn in an overlay window rather than a
+ * modal: presenting a modal would cancel the touch still holding the row, and that touch must stay alive so moving it
+ * can turn the hold into a drag.
  * A touch anywhere outside the menu closes it.
  */
 export function RowMenu<Item extends MenuLook>({

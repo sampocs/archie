@@ -7,7 +7,7 @@ The server runs up to `MAX_ROUNDS` model requests: `search_library` (run here, r
 closes; a search shows as `searching`; an editing tool call (`propose_card_changes` included) shows as `editing` when it
 starts, each proposed edit or card removal as an `edit` event, and each proposed set of card changes as a
 `card_changes` event; a `propose_cards` call shows as `drafting_cards` when it starts, and each proposed card set as a
-`cards` event. Proposals are stored with the answer.
+`cards` event, unless `card_check` first sends it back for its disputed cards. Proposals are stored with the answer.
 Uncited paragraphs the model writes before a tool call (announcing its search) are streamed but not saved.
 The answer is stored when the tool loop ends — complete only if the model finished its turn (`end_turn` or a stop
 sequence), else failed with whatever text arrived: a refusal, a cut-off (`max_tokens`), no answer within `MAX_ROUNDS`,
@@ -38,7 +38,7 @@ from archie_db import changes, chat_names, models, search
 from archie_llm import embeddings, llm
 from archie_shared import logging
 
-from archie_api.ask import card_change_tools, card_set_tools, citations, edit_tools, prompts
+from archie_api.ask import card_change_tools, card_check, card_set_tools, citations, edit_tools, prompts
 from archie_api.sync import conversation_actions
 
 # Room for read, propose a summary edit and its card edit, then answer.
@@ -146,6 +146,8 @@ class _Progress:
     card_sets: list[card_set_tools.Proposal] = field(default_factory=list)
     card_changes: list[card_change_tools.Proposal] = field(default_factory=list)
     message_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    # A card set is sent back for its disputed cards once at most; the next one is shown whatever it holds.
+    cards_checked: bool = False
 
     @property
     def next_block(self) -> int:
@@ -380,6 +382,17 @@ def _run_tool(
             tool_input=tool_use.input,
             source_title=request.card_source_title,
         )
+        if card_set.proposal is not None and not progress.cards_checked:
+            progress.cards_checked = True
+            problem = card_check.problem_with(
+                engine,
+                user_id=request.user_id,
+                conversation_id=request.conversation_id,
+                api_key=request.anthropic_key,
+                card_set=card_set.proposal.card_set,
+            )
+            if problem is not None:
+                return card_set_tools.error_result(tool_use_id=tool_use.id, text=problem)
         if card_set.proposal is not None:
             progress.card_sets.append(card_set.proposal)
             data = card_set.proposal.to_event(conversation_id=request.conversation_id, message_id=progress.message_id)

@@ -34,6 +34,7 @@ ANSWER_TRANSCRIPTION_STEP = "transcribe_answer"
 DICTATION_STEP = "dictate"
 EMBED_STEP = "embed"
 ASK_STEP = "ask"
+CARD_CHECK_STEP = "card_check"
 URL_TITLE_STEP = "url_title"
 GROQ_WHISPER = "whisper-large-v3-turbo"
 OPENAI_TRANSCRIBE = "gpt-4o-mini-transcribe"
@@ -70,6 +71,8 @@ BRIEF_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
 GRADE_MODELS = ModelPair(primary=HAIKU)
 URL_TITLE_MODELS = ModelPair(primary=HAIKU)
 CARE_MODELS = ModelPair(primary=HAIKU, fallback=SONNET)
+# Knowing what experts dispute takes judgment. No fallback: without a verdict the cards are shown as they are.
+CARD_CHECK_MODELS = ModelPair(primary=SONNET)
 # No fallback: when Haiku gives no usable name, the chat gets the fallback name instead.
 NAME_CHAT_MODELS = ModelPair(primary=HAIKU)
 

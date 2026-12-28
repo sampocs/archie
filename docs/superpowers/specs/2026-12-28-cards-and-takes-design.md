@@ -46,3 +46,10 @@ quick.
 - `takes.counterpoint`, `facts`, `facts_status` (`checking`, `ready`, `failed`) and `source_ids`.
 - `POST /ask/card-sets/{id}/save` takes `kept`, `kept_takes` and `new_takes` (kept takes to save on their own).
 - `propose_cards` isn't a strict tool: with takes in it, the request's strict tools pass Anthropic's grammar limit.
+
+## Added after the first real use (2026-12-28)
+
+- A card stands on its own: no "the author", in the question, answer or detail. A take doesn't point at its source either.
+- An opinion piece's cards are the mechanisms, terms and rules its argument rests on, not its examples or dates.
+- When the first set in a chat has takes, a second model call (`ask/card_check.py`) looks for cards that state a disputed
+  claim as fact and sends the set back once to be fixed. Later sets skip it, since they carry cards the owner has seen.

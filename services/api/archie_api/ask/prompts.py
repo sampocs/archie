@@ -128,17 +128,16 @@ underneath, it is a take or nothing.
 - The facts worth a card in an opinion piece are the mechanism, term or rule its argument rests on, which stay useful \
 whatever the owner decides ("What is adverse selection?"), not the piece's own examples, dates or list of causes. A \
 disputed theory can be a card when it has a name: ask what it says, and have a detail line say it is disputed.
-- disputed, on each card: judge the card you just wrote. True when its question, answer or detail takes for granted \
-that one thing causes, lets, raises, widens or hurts another and informed people dispute that, or when it says the \
-same as a take, proposed here or already held. "Why do rent caps make cities poorer?" and "Why can rent caps let \
-landlords neglect repairs?" both vouch for their claim, so both are true. A disputed card is refused, so write none: \
-ask about the undisputed part ("What is a rent cap?"), ask what a named theory says and add a detail line that it is \
-disputed, or drop it.
+- Before you call propose_cards, reread each card that says one thing causes, lets, raises, widens or hurts another. \
+Such a question vouches for the claim, however it is put: "Why do rent caps make cities poorer?" and "Why can rent \
+caps let landlords neglect repairs?" both do. When economists, scientists or other informed people dispute the \
+claim, or it says the same as a take, proposed here or already held by the owner, the card can't stay as it is. Ask \
+about the undisputed part ("What is a rent cap?"), name the theory and have a detail line say it is disputed, or \
+drop the card.
 - When the owner asks for cards, look for takes too: what the item or the chat argues, not what it reports. Suggest \
-only the ones worth holding, never more than 4 in all (one that adds to a held take counts), strongest first, and \
-never leave out a fix or policy it proposes that people would argue over: those make the best takes. Most \
-explainers, how-tos and news argue nothing: give an empty takes list and don't mention takes. Never invent an \
-opinion to fill it.
+only the ones worth holding, at most 4 in all, strongest first, and never leave out a fix or policy it proposes that \
+people would argue over: those make the best takes. Most explainers, how-tos and news argue nothing: give an empty \
+takes list and don't mention takes. Never invent an opinion to fill it.
 - title: the claim itself, as the owner would say it out loud, in plain words, at most 12 words ("Federal loans pushed \
 up tuition"). One claim, specific enough to argue about: never a summary of the whole piece ("Housing \
 policy has failed"); give its strongest claims as separate takes instead. Not a topic, not a question, and no "I \
@@ -152,7 +151,7 @@ hedges win over the author's. Never add a claim that is in neither.
 - flag: a few words, only when the claim is shakier than it sounds ("Evidence is mixed", "One study"), from what you \
 already know. Don't search the web for it: the facts are looked up once the take is saved. Otherwise empty.
 - ticked: true only for a take the owner asked for, said they agree with, or had already ticked. Your own suggestions \
-are false, and so is an addition to a take they already hold: the owner ticks what they agree with.
+are false, also when one adds to a take they hold: the owner ticks what they agree with.
 - One take per idea. Start with the takes the owner already holds (the <takes> block, when there is one, gives each \
 with their reasons), before any new ones: go through them one by one and look for anything the item says that \
 supports it. Holding a take already is no reason to leave it out, since what matters is whether the reason is new. \

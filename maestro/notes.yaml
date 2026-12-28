@@ -20,6 +20,12 @@ appId: com.sampocs.archie
 - assertVisible: "Notes · Crypto"
 - assertVisible: ".*Liquid staking lets you stake.*"
 # The original note opens in a sheet showing the rendered markdown, not its source.
+- scrollUntilVisible:
+    element:
+      id: "item-original-note"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
 - tapOn:
     id: "item-original-note"
 - assertVisible:
@@ -63,7 +69,8 @@ appId: com.sampocs.archie
     timeout: 15000
 - assertNotVisible:
     id: "card-set-cheat-sheet"
-# The About chip opens the note beside the chat, and Done closes it.
+# The About chip opens the note beside the chat, and Done closes it. The note's title and write-up are long enough to fill
+# the sheet, which must stop below the status bar for Done to be in reach.
 - tapOn:
     id: "chat-about"
 - assertVisible:
@@ -84,7 +91,7 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     visible:
       id: "item-title"
-      text: "Liquid Staking"
+      text: "Liquid Staking.*"
     timeout: 15000
 # Reopen the note from Today, so going back after Make cards lands on Today, where the toast shows.
 - launchApp

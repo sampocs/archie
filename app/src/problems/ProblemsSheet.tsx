@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -14,17 +14,19 @@ export function ProblemsSheet({ problems, now, visible, onClose }: ProblemsSheet
 
   return (
     <BottomSheet visible={visible} onClose={onClose} testID="problems-sheet" title="Needs a look">
-      {problems.map((problem) => (
-        <View key={`${problem.kind}:${problem.key}`} style={{ gap: theme.spacing.xs }}>
-          <Text>{problem.title}</Text>
-          <Text variant="secondary" tone="ink2">
-            {problem.detail}
-          </Text>
-          <Text variant="secondary" tone="ink3">
-            {`since ${agoLabel(problem.since, now)}`}
-          </Text>
-        </View>
-      ))}
+      <ScrollView contentContainerStyle={{ gap: theme.spacing.md }}>
+        {problems.map((problem) => (
+          <View key={`${problem.kind}:${problem.key}`} style={{ gap: theme.spacing.xs }}>
+            <Text>{problem.title}</Text>
+            <Text variant="secondary" tone="ink2">
+              {problem.detail}
+            </Text>
+            <Text variant="secondary" tone="ink3">
+              {`since ${agoLabel(problem.since, now)}`}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
     </BottomSheet>
   );
 }

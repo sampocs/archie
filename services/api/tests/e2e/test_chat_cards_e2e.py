@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import json
 import pathlib
+import re
 import uuid
 from collections.abc import AsyncGenerator, Iterator
 from typing import Any
@@ -816,6 +817,16 @@ ARGUMENT_WRITE_UP: dict[str, Any] = {
             },
             {
                 "timestamp": None,
+                "idea": "**Trade deals sent factories abroad.** The author blames NAFTA (1994) and China "
+                "joining the World Trade Organization (2001) for hollowing out the middle class.",
+            },
+            {
+                "timestamp": None,
+                "idea": "**A double standard on risk.** Only accredited investors may buy into private "
+                "companies, while anyone can bet on sports. The author calls that backwards.",
+            },
+            {
+                "timestamp": None,
                 "idea": "**What to do.** The author wants colleges to cover part of any loan their "
                 "students don't repay.",
             },
@@ -828,6 +839,7 @@ ARGUMENT_WRITE_UP: dict[str, Any] = {
         ],
     },
 }
+SOURCE_WORDS = re.compile(r"\b(the|this) (author|article|piece|note|writer)\b", re.IGNORECASE)
 HELD_TAKE = "Cheap money made the rich richer"
 # The article adds a reason to it: shares and homes rose, which only their owners gained from.
 HELD_REASONS = "- The Fed held rates near zero for years after 2008"
@@ -906,9 +918,11 @@ def test_make_cards_about_an_argument_suggests_takes_the_owner_can_add_to(
         more = _ask(owner, chat_id, "Also add a take that the government should stop lending for degrees")
 
     [first] = [data for name, data in events if name == "cards"]
-    assert first["cards"] and 1 <= len(first["takes"]) <= 3
+    assert first["cards"] and 1 <= len(first["takes"]) <= 4
     assert not any(take["ticked"] for take in first["takes"])
     assert all(take["title"] and take["counterpoint"] for take in first["takes"])
+    # The write-up keeps saying "the author"; a card or take is read long after, by someone who has forgotten the piece.
+    assert not SOURCE_WORDS.search(json.dumps([first["cards"], first["takes"]]))
     assert [take["adds_to"] for take in first["takes"] if take["adds_to"]] == [{"id": held["id"], "title": HELD_TAKE}]
 
     [second] = [data for name, data in more if name == "cards"]

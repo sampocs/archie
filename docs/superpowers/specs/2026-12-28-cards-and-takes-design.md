@@ -13,7 +13,7 @@ cards, and the owner ticks. There is no separate step for it and no box to type 
 
 - One list, everything visible and editable at once, in two sections: **Cards** ("Untick what you don't need") and
   **Takes** ("Tick what you agree with"). The one-at-a-time view is gone here, in card changes and in Edit cards.
-- Suggested cards start ticked. Suggested takes start unticked, three at most and none when the piece argues nothing; a
+- Suggested cards start ticked. Suggested takes start unticked, four at most and none when the piece argues nothing; a
   take the owner asked for starts ticked.
 - A shaky claim carries a few words of warning ("Evidence is mixed"), from what the model already knows.
 - **Make it a take / Make it a card** on a row sends that request to the chat, since the wording has to change with the
@@ -46,3 +46,10 @@ quick.
 - `takes.counterpoint`, `facts`, `facts_status` (`checking`, `ready`, `failed`) and `source_ids`.
 - `POST /ask/card-sets/{id}/save` takes `kept`, `kept_takes` and `new_takes` (kept takes to save on their own).
 - `propose_cards` isn't a strict tool: with takes in it, the request's strict tools pass Anthropic's grammar limit.
+
+## Added after the first real use (2026-12-28)
+
+- A card stands on its own: no "the author", in the question, answer or detail. A take doesn't point at its source either.
+- An opinion piece's cards are the mechanisms, terms and rules its argument rests on, not its examples or dates.
+- When the first set in a chat has takes, a second model call (`ask/card_check.py`) looks for cards that state a disputed
+  claim as fact and sends the set back once to be fixed. Later sets skip it, since they carry cards the owner has seen.

@@ -36,7 +36,7 @@ TOOL_NAMES = frozenset({PROPOSE_CARDS})
 MAX_TITLE_CHARACTERS = 120
 MAX_CHEAT_SHEET_CHARACTERS = 20_000
 MAX_CARDS = 10
-# The prompt asks for about three suggestions; the rest is room for ones the owner asks for.
+# The prompt asks for up to four suggestions; the rest is room for ones the owner asks for.
 MAX_TAKES = 6
 MAX_TAKE_REASONS = 5
 MAX_REASON_CHARACTERS = 400
@@ -315,8 +315,13 @@ def held_take_titles(db: sqlalchemy.orm.Session, *, user_id: int, card_set: Card
     return {take.id: take.title for take in held}
 
 
+def error_result(*, tool_use_id: str, text: str) -> dict[str, Any]:
+    """A tool result telling the model what to fix."""
+    return {"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True, "content": text}
+
+
 def _error_outcome(*, tool_use_id: str, text: str) -> ToolOutcome:
-    return ToolOutcome(result={"type": "tool_result", "tool_use_id": tool_use_id, "is_error": True, "content": text})
+    return ToolOutcome(result=error_result(tool_use_id=tool_use_id, text=text))
 
 
 def _has_foundation_card(tool_input: object) -> bool:

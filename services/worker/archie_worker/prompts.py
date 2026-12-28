@@ -24,8 +24,8 @@ from archie_shared.domains import Domain
 from archie_worker import content, timestamps
 
 ANALYZE_PROMPT_VERSION = "analyze-v4"
-PRIMER_PROMPT_VERSION = "primer-v4"
-TOPIC_PRIMER_PROMPT_VERSION = "topic-primer-v3"
+PRIMER_PROMPT_VERSION = "primer-v5"
+TOPIC_PRIMER_PROMPT_VERSION = "topic-primer-v4"
 CLEAN_TEXT_PROMPT_VERSION = "clean-text-v1"
 
 # A primer's foundation cards beyond this many are dropped.
@@ -596,7 +596,7 @@ def take_facts_message(*, today: datetime.date, title: str, body: str) -> str:
     return f"Today: {today:%Y-%m-%d}\nClaim: {title}\n\n<take>\n{take}\n</take>"
 
 
-NOTE_CARDS_PROMPT_VERSION = "note-cards-v2"
+NOTE_CARDS_PROMPT_VERSION = "note-cards-v3"
 
 NOTE_CARDS_SYSTEM = f"""You write review cards for a personal learning app from an explanation of a subject the user \
 chose to study, so they remember it. The user's own notes on it show what they chose to cover; ask about that.
@@ -695,7 +695,7 @@ def note_write_up_message(
 
 BOOK_PRIMER_PROMPT_VERSION = "book-primer-v1"
 BOOK_WRITE_UP_PROMPT_VERSION = "book-write-up-v1"
-BOOK_CARDS_PROMPT_VERSION = "book-cards-v1"
+BOOK_CARDS_PROMPT_VERSION = "book-cards-v2"
 
 BOOK_PRIMER_SYSTEM = f"""You write book primers for a personal learning app: a spoiler-free primer for someone about \
 to start a book, so they get more out of reading it. You get the book's title, its author and the date today.

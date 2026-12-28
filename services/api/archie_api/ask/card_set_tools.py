@@ -109,7 +109,8 @@ PROPOSE_CARDS_TOOL: dict[str, Any] = {
         "required": ["title", "cheat_sheet", "cards", "takes"],
         "additionalProperties": False,
     },
-    "strict": True,
+    # Not strict: with takes in it, the request's strict tools compile to a grammar Anthropic refuses as too large. The
+    # input is validated here (`CardSetIn`) and a bad one goes back to the model as an error it can fix.
 }
 TOOLS: list[dict[str, Any]] = [PROPOSE_CARDS_TOOL]
 

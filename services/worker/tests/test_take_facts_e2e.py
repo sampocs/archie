@@ -107,7 +107,7 @@ def test_a_take_gets_sourced_facts_and_a_counterpoint(engine: sqlalchemy.Engine,
 
 
 def test_the_counterpoint_the_chat_wrote_is_kept(engine: sqlalchemy.Engine, replay: Replay) -> None:
-    """The owner read it before saving, so the look-up only fills in a missing one."""
+    """The chat wrote it with the take, so the look-up only fills in a missing one."""
     take_id = _add_take(engine, counterpoint=COUNTERPOINT)
 
     with replay(CASSETTE):

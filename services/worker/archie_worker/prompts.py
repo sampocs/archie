@@ -546,7 +546,8 @@ Search the web for evidence that bears on the claim and on the reasons, then pro
   - side: "for" when it supports the take, "against" when it cuts the other way. Look equally hard for both, and never \
 pad a side: when the evidence is one-sided, the list is too.
   - fact: one plain sentence of at most 35 words, with the figure and the date or period it covers. State what was \
-found, not what it means for the take, and never stretch a source past what it says.
+found, not what it means for the take, and never stretch a source past what it says. Use each study or dataset once, \
+with its most telling finding, and never list how one source qualifies another as a fact of its own.
   - source: who says so, in a few words ("Tax Foundation", "Brookings, 2016").
   - url: the page you found it on, copied exactly from your search results. Leave out a fact you have no page for.
   Prefer official statistics, studies and established outlets over blogs, and recent figures over old ones.

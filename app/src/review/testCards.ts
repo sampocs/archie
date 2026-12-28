@@ -94,9 +94,13 @@ export const reviewRow = (overrides: Partial<ReviewRow>): ReviewRow => ({
 
 export const takeRow = (overrides: Partial<TakeRow>): TakeRow => ({
   id: "k1",
-  kind: "talking_point",
+  kind: "opinion",
   title: "T",
   currentVersion: 1,
+  counterpoint: null,
+  facts: "[]",
+  factsStatus: null,
+  sourceIds: "[]",
   createdAt: "2026-11-01T00:00:00Z",
   updatedAt: "2026-11-01T00:00:00Z",
   deletedAt: null,

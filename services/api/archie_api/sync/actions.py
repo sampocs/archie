@@ -77,6 +77,7 @@ HANDLERS: dict[schemas.ActionType, ActionHandler] = {
     schemas.ActionType.UPDATE_TAKE: take_actions.update_take,
     schemas.ActionType.RESTORE_TAKE_VERSION: take_actions.restore_take_version,
     schemas.ActionType.RETRY_TAKE_CLEANUP: take_actions.retry_take_cleanup,
+    schemas.ActionType.RETRY_TAKE_FACTS: take_actions.retry_take_facts,
     # Notes
     schemas.ActionType.REFRESH_NOTE: note_actions.refresh_note,
     schemas.ActionType.SKIP_NOTE: note_actions.skip_note,

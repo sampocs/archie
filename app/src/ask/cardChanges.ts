@@ -237,14 +237,11 @@ export function rowNumber(
   return row.number ?? index + 1;
 }
 
-// Past this many, the untouched cards are counted rather than named.
-const MAX_NAMED_UNCHANGED = 5;
-
-/** One of the item's live cards, as an open proposal's See all lists the untouched ones. */
+/** One of the item's live cards, as an open proposal lists the untouched ones. */
 export type ItemCard = { id: string; question: string };
 
 /**
- * One line of an open proposal's See all, which lists the item's whole set in order: a changed row (by its index in the
+ * One line of an open proposal, which lists the item's whole set in order: a changed row (by its index in the
  * proposal), an untouched card dimmed to its question, or a fold of several untouched cards in a row.
  */
 export type SetEntry =
@@ -256,7 +253,7 @@ export type SetEntry =
 const MIN_FOLDED_RUN = 3;
 
 /**
- * See all's lines: the item's cards in list order, each changed one as its row and the rest dimmed (long runs folded),
+ * An open proposal's lines: the item's cards in list order, each changed one as its row and the rest dimmed (long runs folded),
  * then the new cards, which come after the last. Just the rows, in order, when the phone doesn't know the item's cards
  * or the rows predate card numbers. Every row appears once, so none is ever hidden from Apply.
  */
@@ -322,29 +319,6 @@ function foldRuns(entries: SetEntry[]): SetEntry[] {
 /** A folded run of untouched cards, beside its UNCHANGED badge: "Cards 8–14". */
 export function unchangedRunLine(from: number, to: number): string {
   return `Cards ${from}–${to}`;
-}
-
-/**
- * The line under an open proposal naming the item's cards it leaves alone, so a gap in the row numbers reads as
- * "untouched", not "missing": "Cards 2 and 7 stay as they are". `itemCardIds` is the item's live cards in list order;
- * null when every card changes, or while the phone doesn't know the item's cards (or the rows aren't numbered).
- */
-export function unchangedLine(
-  changes: CardChangeView[],
-  itemCardIds: string[],
-): string | null {
-  if (itemCardIds.length === 0 || changes.some((row) => row.number === null))
-    return null;
-  const changed = new Set(changes.map((row) => row.cardId));
-  const unchanged = itemCardIds.flatMap((id, index) =>
-    changed.has(id) ? [] : [index + 1],
-  );
-  if (unchanged.length === 0) return null;
-  if (unchanged.length === 1) return `Card ${unchanged[0]} stays as it is`;
-  if (unchanged.length > MAX_NAMED_UNCHANGED)
-    return `The other ${unchanged.length} cards stay as they are`;
-  const named = `${unchanged.slice(0, -1).join(", ")} and ${unchanged[unchanged.length - 1]}`;
-  return `Cards ${named} stay as they are`;
 }
 
 /**

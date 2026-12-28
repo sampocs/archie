@@ -68,10 +68,26 @@ class MetadataStatus(StrEnum):
 
 
 class TakeKind(StrEnum):
-    """What a take is: what the owner thinks (an opinion), or the case they make for something (a talking point)."""
+    """What a take is. The app no longer tells the two apart: every new take is an opinion, and the talking points
+    older phones may still send are kept as sent."""
 
     OPINION = "opinion"
     TALKING_POINT = "talking_point"
+
+
+class TakeFactsStatus(StrEnum):
+    """Where the look-up of a take's facts for and against stands; a take none was started for has null."""
+
+    CHECKING = "checking"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class FactSide(StrEnum):
+    """Which way a fact on a take's page points."""
+
+    FOR = "for"
+    AGAINST = "against"
 
 
 class ProcessingStatus(StrEnum):
@@ -181,7 +197,7 @@ class JobKind(StrEnum):
     UPDATE_BRIEF = "update_brief"
     FETCH_COLLECTION_ITEM = "fetch_collection_item"
     CLEAN_TAKE = "clean_take"
-    TAKE_CARDS = "take_cards"
+    TAKE_FACTS = "take_facts"
     WRITE_NOTE = "write_note"
     NOTE_CARDS = "note_cards"
     EMBED = "embed"
@@ -723,9 +739,9 @@ class CollectionItem(Base):
 
 
 class Take(Base):
-    """Something the owner wrote: an opinion or a talking point.
+    """Something the owner thinks: a claim (the title) and their reasons (the body).
 
-    Title and kind live here; only the body is versioned.
+    Only the body is versioned. The counterpoint and facts are Archie's, about the current version.
     """
 
     __tablename__ = "takes"
@@ -737,6 +753,18 @@ class Take(Base):
     title: Mapped[str] = mapped_column(sqlalchemy.String(200))
     # The `take_versions.version` the take page shows; every save that changes the body adds one.
     current_version: Mapped[int] = mapped_column(sqlalchemy.Integer)
+    # The strongest answer to the take; null until the chat or `take_facts` writes it.
+    counterpoint: Mapped[str | None] = mapped_column(sqlalchemy.Text)
+    # `[{side, fact, source, url}]`, `side` a `FactSide`; written by `take_facts`.
+    facts: Mapped[list[dict[str, Any]]] = mapped_column(
+        postgresql.JSONB, default=list, server_default=sqlalchemy.text("'[]'::jsonb")
+    )
+    # A `TakeFactsStatus`, or null when no look-up was started.
+    facts_status: Mapped[str | None] = mapped_column(sqlalchemy.String(16))
+    # The ids of the sources whose chats fed the take, oldest first (no foreign key: sources are soft-deleted).
+    source_ids: Mapped[list[str]] = mapped_column(
+        postgresql.JSONB, default=list, server_default=sqlalchemy.text("'[]'::jsonb")
+    )
     created_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
     updated_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
     deleted_at: Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP)
@@ -1138,10 +1166,12 @@ class EditProposal(Base):
 
 
 class CardSetProposal(Base):
-    """A card set Ask proposed in a chat: a cheat sheet and cards; nothing is saved until the owner taps Save.
+    """A card set Ask proposed in a chat: a cheat sheet, cards and takes; nothing is saved until the owner taps Save.
 
     `cards` holds `[{kind, question, answer, detail}]` (`detail` a list of lines, missing on older rows); `kept` the
-    indices the owner saved, and `saved_source_id` the chat item they went to.
+    indices the owner saved, and `saved_source_id` the item they went to (null when only takes were saved in a general
+    chat). `takes` holds `[{title, reasons, counterpoint, flag, ticked, adds_to}]` (`adds_to` null, or the
+    `{id, title}` of the owner's take the reasons are added to); `kept_takes` the indices the owner saved.
     """
 
     __tablename__ = "card_set_proposals"
@@ -1162,11 +1192,15 @@ class CardSetProposal(Base):
     # Markdown; becomes the chat item's primer.
     cheat_sheet: Mapped[str] = mapped_column(sqlalchemy.Text)
     cards: Mapped[list[dict[str, Any]]] = mapped_column(postgresql.JSONB)
+    takes: Mapped[list[dict[str, Any]]] = mapped_column(
+        postgresql.JSONB, default=list, server_default=sqlalchemy.text("'[]'::jsonb")
+    )
     status: Mapped[str] = mapped_column(sqlalchemy.String(16))
     saved_source_id: Mapped[uuid.UUID | None] = mapped_column(
         postgresql.UUID(as_uuid=True), sqlalchemy.ForeignKey("sources.id", ondelete="SET NULL")
     )
     kept: Mapped[list[int] | None] = mapped_column(postgresql.JSONB)
+    kept_takes: Mapped[list[int] | None] = mapped_column(postgresql.JSONB)
     created_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
     updated_at: Mapped[datetime.datetime] = mapped_column(TIMESTAMP, server_default=sqlalchemy.func.now())
     change_seq: Mapped[int] = mapped_column(sqlalchemy.BigInteger)

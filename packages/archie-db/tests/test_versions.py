@@ -273,8 +273,8 @@ def test_a_topic_primer_is_resolved_from_any_version_and_edits_carry_its_read_st
     assert versions.resolve(db, user_id=user_id + 1, kind=models.EditTarget.TOPIC_PRIMER, item_id=topic.id) is None
 
 
-def test_a_take_edit_makes_a_take_version_and_rewrites_its_cards(db: sqlalchemy.orm.Session) -> None:
-    """A chat edit of a take is version 2 (origin chat_edit, not cleaned) and queues take_cards and embed."""
+def test_a_take_edit_makes_a_take_version_and_rechecks_its_facts(db: sqlalchemy.orm.Session) -> None:
+    """A chat edit of a take is version 2 (origin chat_edit, not cleaned) and queues take_facts and embed."""
     user_id = _user(db)
     take = models.Take(
         id=uuid.uuid4(), user_id=user_id, kind=models.TakeKind.OPINION.value, title="Rates", current_version=0,
@@ -302,7 +302,7 @@ def test_a_take_edit_makes_a_take_version_and_rewrites_its_cards(db: sqlalchemy.
         False,
         "chat_edit",
     )
-    assert _queued(db) == [models.JobKind.TAKE_CARDS.value, models.JobKind.EMBED.value]
+    assert _queued(db) == [models.JobKind.TAKE_FACTS.value, models.JobKind.EMBED.value]
     assert versions.restore(db, target=target, version=1) == 3
 
 

@@ -26,7 +26,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "card-set-save"
 - extendedWaitUntil:
-    visible: "Saved to Library"
+    visible: "3 cards saved"
     timeout: 10000
 # The saved cards are new, so they wait on Today; a relaunch leaves the chat for the tabs.
 - launchApp

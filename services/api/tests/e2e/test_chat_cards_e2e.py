@@ -60,6 +60,20 @@ CARDS: list[dict[str, Any]] = [
         "detail": ["No server-side list holds it to delete"],
     },
 ]
+TAKES: list[dict[str, Any]] = [
+    {
+        "title": "Most apps should use session tokens",
+        "reasons": ["Revoking matters more than saving a lookup"],
+        "counterpoint": "A JWT spares every service the shared store.",
+        "flag": "",
+    },
+    {
+        "title": "JWTs are overused",
+        "reasons": ["Teams copy them from bigger companies"],
+        "counterpoint": "",
+        "flag": "Mostly opinion",
+    },
+]
 # The card rules' ceiling on an answer.
 MAX_ANSWER_WORDS = 15
 
@@ -100,6 +114,7 @@ def _seed(
     cheat_sheet: str = CHEAT_SHEET,
     cards: list[dict[str, Any]] = CARDS,
     about_source_id: str | None = None,
+    takes: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     response = _seed_response(
         authed,
@@ -108,6 +123,7 @@ def _seed(
         cheat_sheet=cheat_sheet,
         cards=cards,
         about_source_id=about_source_id,
+        takes=takes,
     )
     assert response.status_code == 200, response.text
     proposal: dict[str, Any] = response.json()
@@ -122,6 +138,7 @@ def _seed_response(
     cheat_sheet: str = CHEAT_SHEET,
     cards: list[dict[str, Any]] = CARDS,
     about_source_id: str | None = None,
+    takes: list[dict[str, Any]] | None = None,
 ) -> httpx.Response:
     body = {
         "conversation_id": conversation_id,
@@ -129,6 +146,7 @@ def _seed_response(
         "cheat_sheet": cheat_sheet,
         "cards": cards,
         "about_source_id": about_source_id,
+        "takes": takes or [],
     }
     return authed.post("/test/card-sets", json=body)
 
@@ -767,13 +785,65 @@ NOTE_WRITE_UP = {
 }
 
 
-def _seed_note(authed: httpx.Client, *, mark: str = "cards") -> str:
+# An invented piece that argues as much as it reports.
+ARGUMENT_TITLE = "Climbing with no ladder"
+ARGUMENT_WRITE_UP: dict[str, Any] = {
+    "domain": "Economics",
+    "summary": {
+        "gist": "After 2008 the central bank held rates near zero for years. The author argues this "
+        "made people who owned homes and shares far richer than people who live on wages, and "
+        "that guaranteed student loans did the same to tuition.",
+        "key_ideas": [
+            {
+                "timestamp": None,
+                "idea": "**Rates near zero.** The Federal Reserve cut its rate to 0-0.25% in December "
+                "2008 and held it there until December 2015.",
+            },
+            {
+                "timestamp": None,
+                "idea": "**Quantitative easing.** The Fed bought bonds with newly created money, which "
+                "pushes long-term rates down and asset prices up.",
+            },
+            {
+                "timestamp": None,
+                "idea": "**Asset owners pulled ahead.** Cheap money lifted shares and homes, so people "
+                "who already owned them got richer while everyone else paid higher entry prices.",
+            },
+            {
+                "timestamp": None,
+                "idea": "**Guaranteed student loans raised tuition.** The government backs the loans, so "
+                "lenders take no risk and colleges can raise prices without losing students.",
+            },
+            {
+                "timestamp": None,
+                "idea": "**What to do.** The author wants colleges to cover part of any loan their "
+                "students don't repay.",
+            },
+        ],
+        "numbers": [
+            {
+                "timestamp": None,
+                "fact": "The Fed's bond holdings grew from about $900 billion in 2008 to about $4.5 trillion by 2015.",
+            }
+        ],
+    },
+}
+HELD_TAKE = "Cheap money made the rich richer"
+# The article adds a reason to it: shares and homes rose, which only their owners gained from.
+HELD_REASONS = "- The Fed held rates near zero for years after 2008"
+# Fixed, since the recorded answer names the take by its id.
+HELD_TAKE_ID = "5b1f7c1e-6f0a-4c39-9d5e-2f6d1c9a7b40"
+
+
+def _seed_note(
+    authed: httpx.Client, *, mark: str = "cards", title: str = NOTE_TITLE, write_up: dict[str, Any] = NOTE_WRITE_UP
+) -> str:
     """An imported note with a seeded write-up; returns its id."""
     note = {
         "bear_id": f"NOTE-{uuid.uuid4()}",
-        "title": NOTE_TITLE,
-        "markdown": f"# {NOTE_TITLE}\n\n- Stake with a provider, get an **LST** back\n",
-        "tags": ["crypto"],
+        "title": title,
+        "markdown": f"# {title}\n\n- {write_up['summary']['key_ideas'][0]['idea']}\n",
+        "tags": [],
         "created_at": "2024-01-20T10:00:00+00:00",
         "edited_at": "2024-02-13T09:00:00+00:00",
         "mark": mark,
@@ -781,7 +851,7 @@ def _seed_note(authed: httpx.Client, *, mark: str = "cards") -> str:
     response = authed.post("/notes/import", json={"notes": [note]})
     response.raise_for_status()
     note_id: str = response.json()["results"][0]["id"]
-    authed.post(f"/test/notes/{note_id}/write-up", json=NOTE_WRITE_UP).raise_for_status()
+    authed.post(f"/test/notes/{note_id}/write-up", json=write_up).raise_for_status()
     return note_id
 
 
@@ -816,6 +886,35 @@ def test_make_cards_about_a_note_proposes_its_cards_without_a_cheat_sheet(
     rows = _rows(owner)
     assert [row["id"] for row in rows["card_set_proposals"]] == [event["id"]]
     assert not rows["cards"]
+
+
+def test_make_cards_about_an_argument_suggests_takes_the_owner_can_add_to(
+    live_stack: LiveStack, owner: httpx.Client, request: pytest.FixtureRequest
+) -> None:
+    """`Make cards` on a piece that argues something: the facts are cards, at most three opinions are unticked takes,
+    and the one the owner already holds is an addition to it. Then "also add a take" adds one, ticked, and keeps the
+    rest."""
+    note_id = _seed_note(owner, title=ARGUMENT_TITLE, write_up=ARGUMENT_WRITE_UP)
+    held = {"id": HELD_TAKE_ID, "version_id": str(uuid.uuid4()), "title": HELD_TAKE, "body": HELD_REASONS}
+    owner.post("/sync/push", json={"actions": [_action("save_take", held)]}).raise_for_status()
+    chat_id = uuid.uuid4()
+
+    recorder = recording.vcr_for(request, cassette_dir=CASSETTE_DIR)
+    recorder.ignore_localhost = True
+    with recorder.use_cassette("ask_make_takes.yaml", allow_playback_repeats=False):
+        events = _ask(owner, chat_id, "Make cards", about={"kind": "source", "id": note_id})
+        more = _ask(owner, chat_id, "Also add a take that the government should stop lending for degrees")
+
+    [first] = [data for name, data in events if name == "cards"]
+    assert first["cards"] and 1 <= len(first["takes"]) <= 3
+    assert not any(take["ticked"] for take in first["takes"])
+    assert all(take["title"] and take["counterpoint"] for take in first["takes"])
+    assert [take["adds_to"] for take in first["takes"] if take["adds_to"]] == [{"id": held["id"], "title": HELD_TAKE}]
+
+    [second] = [data for name, data in more if name == "cards"]
+    assert [card["question"] for card in second["cards"]] == [card["question"] for card in first["cards"]]
+    asked_for = [take for take in second["takes"] if take["ticked"]]
+    assert len(asked_for) == 1 and len(second["takes"]) == len(first["takes"]) + 1
 
 
 def test_saving_a_notes_set_puts_the_kept_cards_on_the_note_and_writes_nothing_else(
@@ -966,6 +1065,135 @@ def test_saving_an_articles_set_puts_the_kept_cards_on_the_article(owner: httpx.
     rows = _rows(owner)
     assert [source["kind"] for source in rows["sources"]] == ["article"]
     assert [(card["question"], card["source_id"]) for card in rows["cards"]] == [(CARDS[1]["question"], article_id)]
+
+
+def _add_article(owner: httpx.Client) -> str:
+    article_id = str(uuid.uuid4())
+    add = {"id": article_id, "url": f"https://example.com/{article_id}", "intent": "finished"}
+    [added] = owner.post("/sync/push", json={"actions": [_action("add_source", add)]}).json()["results"]
+    assert added["result"] == "applied"
+    return article_id
+
+
+def _save_takes(owner: httpx.Client, proposal_id: str, **body: list[int]) -> httpx.Response:
+    return owner.post(f"/ask/card-sets/{proposal_id}/save", json=body)
+
+
+def test_saving_an_articles_set_writes_only_the_ticked_takes(live_stack: LiveStack, owner: httpx.Client) -> None:
+    """A ticked take becomes the owner's, with its reasons as bullets, its counterpoint and the article it came from;
+    its facts are queued, and the unticked one is not written."""
+    article_id = _add_article(owner)
+    proposal = _seed(owner, cheat_sheet="", about_source_id=article_id, takes=TAKES)
+
+    response = _save_takes(owner, proposal["id"], kept=[0], kept_takes=[0])
+
+    assert (response.json()["kept"], response.json()["kept_takes"]) == ([0], [0])
+    rows = _rows(owner)
+    [take] = rows["takes"]
+    assert (take["title"], take["counterpoint"]) == (TAKES[0]["title"], TAKES[0]["counterpoint"])
+    assert (take["source_ids"], take["facts"], take["facts_status"]) == ([article_id], [], "checking")
+    [version] = rows["take_versions"]
+    assert version["body"] == "- Revoking matters more than saving a lookup"
+    with _db(live_stack) as db:
+        queued = db.scalars(sqlalchemy.select(models.Job).where(models.Job.kind == models.JobKind.TAKE_FACTS)).all()
+        assert [job.payload["take_version_id"] for job in queued] == [version["id"]]
+    assert [card["question"] for card in rows["cards"]] == [CARDS[0]["question"]]
+
+
+def test_a_take_the_owner_holds_gains_the_new_reasons_and_source(owner: httpx.Client) -> None:
+    """A take proposed as an addition appends only its new reasons, as the next version, and takes the counterpoint;
+    asked for as a new one instead, it becomes its own take."""
+    first = _seed(owner, cheat_sheet="", about_source_id=_add_article(owner), takes=TAKES[:1])
+    _save_takes(owner, first["id"], kept_takes=[0])
+    [held] = _rows(owner)["takes"]
+    second_article = _add_article(owner)
+    addition = {
+        "title": "Sessions are the safer default",
+        "reasons": [TAKES[0]["reasons"][0], "Logging out is instant"],
+        "counterpoint": "Stateless checks scale further.",
+        "adds_to_take_id": held["id"],
+    }
+
+    added = _seed(owner, cheat_sheet="", about_source_id=second_article, takes=[addition])
+    assert added["takes"][0]["adds_to"] == {"id": held["id"], "title": TAKES[0]["title"]}
+    assert _save_takes(owner, added["id"], kept_takes=[0]).status_code == 200
+
+    rows = _rows(owner)
+    [take] = rows["takes"]
+    assert (take["title"], take["current_version"]) == (TAKES[0]["title"], 2)
+    assert take["counterpoint"] == "Stateless checks scale further."
+    assert take["source_ids"] == [*held["source_ids"], second_article]
+    latest = max(rows["take_versions"], key=lambda version: version["version"])
+    assert latest["body"] == "- Revoking matters more than saving a lookup\n- Logging out is instant"
+
+    as_new = _seed(owner, cheat_sheet="", about_source_id=second_article, takes=[addition])
+    _save_takes(owner, as_new["id"], kept_takes=[0], new_takes=[0])
+    assert {take["title"] for take in _rows(owner)["takes"]} == {TAKES[0]["title"], addition["title"]}
+
+
+def test_the_same_claim_twice_stays_one_take(owner: httpx.Client) -> None:
+    """A take with the same claim as one held goes into it, though the set didn't say so; with nothing new to add it
+    makes no version."""
+    for article_id in (_add_article(owner), _add_article(owner)):
+        proposal = _seed(owner, cheat_sheet="", about_source_id=article_id, takes=TAKES[:1])
+        assert _save_takes(owner, proposal["id"], kept_takes=[0]).status_code == 200
+
+    [take] = _rows(owner)["takes"]
+    assert (take["current_version"], len(take["source_ids"])) == (1, 2)
+
+
+def test_takes_alone_leave_the_cards_alone_and_a_general_chat_without_an_item(owner: httpx.Client) -> None:
+    """Saving no cards retires none of the item's earlier ones, and makes no chat item in a general chat."""
+    article_id = _add_article(owner)
+    first = _seed(owner, cheat_sheet="", about_source_id=article_id)
+    _save(owner, first["id"], [0, 1])
+    takes_only = _seed(
+        owner, conversation_id=first["conversation_id"], about_source_id=article_id, cheat_sheet="", cards=[],
+        takes=TAKES,
+    )  # fmt: skip
+    assert _save_takes(owner, takes_only["id"], kept_takes=[1]).json()["saved_source_id"] == article_id
+    assert [card["deleted_at"] for card in _rows(owner)["cards"]] == [None, None]
+
+    general = _seed(owner, cheat_sheet="", cards=[], takes=TAKES[:1])
+    assert _save_takes(owner, general["id"], kept_takes=[0]).json()["saved_source_id"] is None
+    rows = _rows(owner)
+    assert [source["id"] for source in rows["sources"]] == [article_id]
+    assert [take["source_ids"] for take in rows["takes"] if take["title"] == TAKES[0]["title"]] == [[]]
+
+
+def test_a_save_must_keep_something_that_was_proposed(owner: httpx.Client) -> None:
+    """Nothing kept, a take index out of range and a repeated one are refused, and the set stays open."""
+    proposal = _seed(owner, takes=TAKES)
+    for body in ({}, {"kept_takes": [2]}, {"kept_takes": [0, 0]}, {"kept_takes": [0], "new_takes": [5]}):
+        assert _save_takes(owner, proposal["id"], **body).status_code == 422
+    assert [row["status"] for row in _rows(owner)["card_set_proposals"]] == ["proposed"]
+
+
+def test_ticked_takes_reach_the_model_with_a_question(
+    owner: httpx.Client, asked_turns: list[list[dict[str, Any]]]
+) -> None:
+    """With every card kept, ticking a suggested take is still a choice the model is told; the ticks as proposed are
+    not."""
+    proposal = _seed(owner, takes=TAKES)
+    conversation_id = uuid.UUID(proposal["conversation_id"])
+    ticks = {"proposal_id": proposal["id"], "kept": [0, 1, 2]}
+
+    _ask(owner, conversation_id, "Shorten card 1", card_set_choice={**ticks, "kept_takes": [1]})
+
+    line = "The owner kept every card of the proposed set. Of the proposed takes the owner has ticked take 2."
+    assert asked_turns[-1][-1]["content"].endswith(f"{line}\n\nShorten card 1")
+    stored = {**ticks, "card_count": 3, "kept_takes": [1], "take_count": 2}
+    assert _question_segments(owner, "Shorten card 1") == [[{"card_set_choice": stored}]]
+
+
+def test_ticks_as_proposed_say_nothing(owner: httpx.Client, asked_turns: list[list[dict[str, Any]]]) -> None:
+    """A take that arrived ticked and still is, with every card kept, adds no line."""
+    proposal = _seed(owner, takes=[{**TAKES[0], "ticked": True}, TAKES[1]])
+
+    ticks = {"proposal_id": proposal["id"], "kept": [0, 1, 2], "kept_takes": [0]}
+    _ask(owner, uuid.UUID(proposal["conversation_id"]), "Shorten card 1", card_set_choice=ticks)
+
+    assert "The owner kept" not in asked_turns[-1][-1]["content"]
 
 
 def test_a_notes_set_refusals(live_stack: LiveStack, owner: httpx.Client) -> None:

@@ -1,6 +1,6 @@
 """The steps every card writer shares: call the model, re-check what the cards are about, and replace its old cards.
 
-`note_cards`, `book_cards` and `take_cards` each say which items get cards, what the model is told and how its answer
+`note_cards` and `book_cards` each say which items get cards, what the model is told and how its answer
 is read (`CardWriter`). Notes and books are both sources, so `write_source_cards` also owns their common checks.
 
 `write_cards` holds the loop's handler contract: commit what was read, call the model holding no transaction, then

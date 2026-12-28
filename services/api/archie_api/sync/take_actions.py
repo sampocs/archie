@@ -1,9 +1,10 @@
-"""Take actions: write or edit a take, change its kind, delete it, restore a version, and retry a failed cleanup.
+"""Take actions: write or edit a take, delete it, restore a version, and retry a failed cleanup or fact look-up.
 
-A take's title and kind live on `takes`; only the body is versioned in `take_versions`. A save makes the next version
-when it is the first, the body changed, or Clean it up is asked for on a version that wasn't cleaned, and queues that
-version's next step: `clean_take` when it has no body yet, otherwise `take_cards`. Each handler returns the rejection
-reason or None; the caller holds the user's write lock and every check runs before the first write.
+A take's title lives on `takes`; only the body is versioned in `take_versions`. A save makes the next version when it
+is the first, the body changed, or Clean it up is asked for on a version that wasn't cleaned, and queues that version's
+next step: `clean_take` when it has no body yet, otherwise `take_facts`. The title is the claim, so changing only it
+looks the facts up again without a version. Each handler returns the rejection reason or None; the caller holds the
+user's write lock and every check runs before the first write.
 """
 
 from __future__ import annotations
@@ -34,7 +35,8 @@ class _SaveTakePayload(pydantic.BaseModel):
     id: uuid.UUID
     # Made on the phone so the new version shows offline; unused when the save makes no version.
     version_id: uuid.UUID
-    kind: models.TakeKind
+    # Sent by phones from before opinions and talking points became one thing.
+    kind: models.TakeKind = models.TakeKind.OPINION
     title: str
     body: str
     clean: bool = False
@@ -59,6 +61,10 @@ class _RetryTakeCleanupPayload(pydantic.BaseModel):
     version_id: uuid.UUID
 
 
+class _RetryTakeFactsPayload(pydantic.BaseModel):
+    id: uuid.UUID
+
+
 @dataclass(frozen=True)
 class _VersionText:
     """A new version's text: the shown body (None until `clean_take` writes it), the owner's raw text, the flag."""
@@ -69,7 +75,7 @@ class _VersionText:
 
 
 def save_take(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
-    """Write a new take or save an edit; a version-making save also starts its cleanup or its cards."""
+    """Write a new take or save an edit; a version-making save also starts its cleanup or its fact look-up."""
     parsed = rows.parse(_SaveTakePayload, payload)
     if parsed is None:
         return rows.MALFORMED
@@ -93,11 +99,14 @@ def save_take(db: orm.Session, *, user: models.User, payload: dict[str, object])
             kind=parsed.kind.value,
             title=title,
             current_version=0,
+            facts=[],
+            source_ids=[],
             change_seq=changes.next_change_seq(),
         )
         db.add(take)
         db.flush()
 
+    is_reworded = take.title != title
     take.kind = parsed.kind.value
     take.title = title
     if makes_version:
@@ -111,6 +120,8 @@ def save_take(db: orm.Session, *, user: models.User, payload: dict[str, object])
             cleaned=text.cleaned,
             origin=models.VersionOrigin.OWNER,
         )
+    elif is_reworded:
+        takes.recheck(db, take=take)
     changes.touch(take)
     return None
 
@@ -128,8 +139,9 @@ def update_take(db: orm.Session, *, user: models.User, payload: dict[str, object
     if reason is not None:
         return reason
 
-    if title is not None:
+    if title is not None and title != take.title:
         take.title = title
+        takes.recheck(db, take=take)
     if parsed.kind is not None:
         take.kind = parsed.kind.value
     if parsed.deleted:
@@ -140,7 +152,7 @@ def update_take(db: orm.Session, *, user: models.User, payload: dict[str, object
 
 
 def restore_take_version(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
-    """Save an earlier version again as the newest one, exactly as it was (no new cleanup), and rewrite the cards."""
+    """Save an earlier version again as the newest one, exactly as it was (no new cleanup), and look its facts up."""
     parsed = rows.parse(_RestoreTakeVersionPayload, payload)
     if parsed is None:
         return rows.MALFORMED
@@ -193,6 +205,25 @@ def retry_take_cleanup(db: orm.Session, *, user: models.User, payload: dict[str,
     version.body = None
     version.clean_failed = False
     takes.enqueue_step(db, version=version, kind=models.JobKind.CLEAN_TAKE)
+    return None
+
+
+def retry_take_facts(db: orm.Session, *, user: models.User, payload: dict[str, object]) -> str | None:
+    """Try again after the fact look-up gave up; a take whose look-up didn't fail is left as it is."""
+    parsed = rows.parse(_RetryTakeFactsPayload, payload)
+    if parsed is None:
+        return rows.MALFORMED
+    take = _owned_take(db, user=user, take_id=parsed.id)
+    if take is None:
+        return NO_TAKE
+
+    # Always bumped: a phone that skipped this take while the action was unsent pulls it again.
+    changes.touch(take)
+    version = takes.current_version(db, take=take)
+    if take.facts_status != models.TakeFactsStatus.FAILED or version is None:
+        return None
+
+    takes.enqueue_step(db, version=version, kind=models.JobKind.TAKE_FACTS)
     return None
 
 

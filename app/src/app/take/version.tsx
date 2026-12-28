@@ -40,7 +40,7 @@ export default function TakeVersionScreen() {
         <Text variant="articleTitle">{take.title}</Text>
         <TakeBody markdown={shownBody(shown)} />
         {shown.id !== take.current?.id ? (
-          // Saved as a new version, as it was; the take's cards are rewritten from it.
+          // Saved as a new version, as it was; its facts are looked up again.
           <Button
             testID="version-restore"
             label="Restore this version"

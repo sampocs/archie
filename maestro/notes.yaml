@@ -75,9 +75,9 @@ appId: com.sampocs.archie
 - tapOn:
     id: "card-set-save"
 - extendedWaitUntil:
-    visible: "Added to review"
+    visible: "\\d+ cards? saved"
     timeout: 10000
-- assertVisible: ".*Saved · \\d+ cards? in review.*"
+- assertVisible: ".*Saved · \\d+ cards?.*"
 # Open goes to the note, which holds the kept cards.
 - tapOn:
     id: "card-set-open"

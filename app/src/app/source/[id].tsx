@@ -45,6 +45,7 @@ import { Markdown } from "@/ui/Markdown";
 import { asDomain } from "@/topics/domains";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
+import { TakesSection } from "@/takes/TakesSection";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -317,6 +318,7 @@ export default function SourceScreen() {
             {/* A book shows its thoughts itself, above its background and notes. */}
             {isNote || isChat || isBook ? null : <NoteSection reaction={source.reaction} note={source.note} />}
             <CardsSection of={{ kind: "source", id: source.id }} />
+            <TakesSection sourceId={source.id} />
           </>
         )}
         {isNotice ? null : (

@@ -164,6 +164,11 @@ export type PulledTake = {
   kind: string;
   title: string;
   current_version: number;
+  // These four are absent when pulling from a server older than takes from chats.
+  counterpoint?: string | null;
+  facts?: unknown[];
+  facts_status?: string | null;
+  source_ids?: string[];
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -234,6 +239,15 @@ export type PulledEditProposal = {
   updated_at: string;
   change_seq: number;
 };
+/** A take in a card set; `adds_to` is the owner's take its reasons go into, null for a new one. */
+export type ProposedTake = {
+  title: string;
+  reasons: string[];
+  counterpoint: string;
+  flag: string;
+  ticked: boolean;
+  adds_to: { id: string; title: string } | null;
+};
 export type PulledCardSetProposal = {
   id: string;
   conversation_id: string;
@@ -242,9 +256,12 @@ export type PulledCardSetProposal = {
   cheat_sheet: string;
   // `detail` is absent from an older server; ask/cardSets.ts reads a missing one as no lines.
   cards: { kind: string; question: string; answer: string; detail?: string[] }[];
+  // Absent from a server older than takes from chats, as is `kept_takes`.
+  takes?: ProposedTake[];
   status: string;
   saved_source_id: string | null;
   kept: number[] | null;
+  kept_takes?: number[] | null;
   created_at: string;
   updated_at: string;
   change_seq: number;

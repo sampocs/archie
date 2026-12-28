@@ -3,7 +3,7 @@ import { randomUUID } from "expo-crypto";
 import type { BookState } from "@/books/books";
 import type { Intent, Reaction } from "@/capture/types";
 import { wireState, type FsrsFields, type GradedBy, type ReviewGrade } from "@/review/types";
-import { MAX_TAKE_BODY_LENGTH, MAX_TAKE_TITLE_LENGTH, saveMakesVersion, type TakeKind } from "@/takes/takes";
+import { MAX_TAKE_BODY_LENGTH, MAX_TAKE_TITLE_LENGTH, saveMakesVersion } from "@/takes/takes";
 import type { DomainName } from "@/topics/domains";
 import { BOOK_KIND, READING_STATE } from "@/ui/sourceLabels";
 
@@ -878,6 +878,11 @@ function currentTakeVersion(tx: Tx, takeId: string) {
     .get();
 }
 
+// What a take's page shows while the server looks its facts up.
+const FACTS_CHECKING = "checking";
+// Every new take is stored as one; the app no longer tells kinds apart.
+const TAKE_KIND = "opinion";
+
 // The take's next version, as the server will number it; the take then shows it.
 function insertTakeVersion(
   tx: Tx,
@@ -900,7 +905,8 @@ function insertTakeVersion(
     })
     .run();
   tx.update(schema.takes)
-    .set({ currentVersion: version, updatedAt: input.now })
+    // A version still being cleaned has its facts looked up once the clean text lands.
+    .set({ currentVersion: version, updatedAt: input.now, ...(input.body === null ? {} : { factsStatus: FACTS_CHECKING }) })
     .where(eq(schema.takes.id, input.takeId))
     .run();
 }
@@ -931,11 +937,11 @@ const saveTakeAction = defineAction("save_take", undoTakeVersion);
 
 /**
  * Writes a new take (`id: null`) or saves an edit. A new version is made only when the server will make one
- * (`saveMakesVersion`); the take's old cards stay until the server's new ones replace them. Returns the take's id.
+ * (`saveMakesVersion`); the old facts stay until the server has looked them up again. Returns the take's id.
  */
 export function saveTake(
   db: AppDb,
-  input: { id: string | null; kind: TakeKind; title: string; body: string; clean: boolean },
+  input: { id: string | null; title: string; body: string; clean: boolean },
 ): string {
   const id = input.id ?? randomUUID();
   const versionId = randomUUID();
@@ -945,10 +951,12 @@ export function saveTake(
   db.transaction((tx) => {
     const existing = tx.select().from(schema.takes).where(eq(schema.takes.id, id)).get();
     if (existing) {
-      tx.update(schema.takes).set({ kind: input.kind, title, updatedAt: now }).where(eq(schema.takes.id, id)).run();
+      // The title is the claim, so a new one has its facts looked up again even when the reasons didn't change.
+      const factsStatus = existing.title === title ? existing.factsStatus : FACTS_CHECKING;
+      tx.update(schema.takes).set({ title, factsStatus, updatedAt: now }).where(eq(schema.takes.id, id)).run();
     } else {
       tx.insert(schema.takes)
-        .values({ id, kind: input.kind, title, currentVersion: 0, createdAt: now, updatedAt: now })
+        .values({ id, kind: TAKE_KIND, title, currentVersion: 0, createdAt: now, updatedAt: now })
         .run();
     }
 
@@ -963,19 +971,12 @@ export function saveTake(
         now,
       });
     }
-    enqueue(tx, saveTakeAction, { id, version_id: versionId, kind: input.kind, title, body, clean: input.clean });
+    enqueue(tx, saveTakeAction, { id, version_id: versionId, title, body, clean: input.clean });
   });
   return id;
 }
 
 const updateTakeAction = defineAction("update_take", refetch);
-
-export function changeTakeKind(db: AppDb, takeId: string, kind: TakeKind): void {
-  db.transaction((tx) => {
-    tx.update(schema.takes).set({ kind, updatedAt: new Date().toISOString() }).where(eq(schema.takes.id, takeId)).run();
-    enqueue(tx, updateTakeAction, { id: takeId, kind });
-  });
-}
 
 /** Deletes a take and, as the server does, takes its cards out of review. */
 export function deleteTake(db: AppDb, takeId: string): void {
@@ -1059,5 +1060,15 @@ export function retryTakeCleanup(db: AppDb, takeId: string, versionId: string): 
       .where(eq(schema.takeVersions.id, versionId))
       .run();
     enqueue(tx, retryTakeCleanupAction, { id: takeId, version_id: versionId });
+  });
+}
+
+const retryTakeFactsAction = defineAction("retry_take_facts", refetch);
+
+/** Try again on a take whose fact look-up gave up. */
+export function retryTakeFacts(db: AppDb, takeId: string): void {
+  db.transaction((tx) => {
+    tx.update(schema.takes).set({ factsStatus: FACTS_CHECKING }).where(eq(schema.takes.id, takeId)).run();
+    enqueue(tx, retryTakeFactsAction, { id: takeId });
   });
 }

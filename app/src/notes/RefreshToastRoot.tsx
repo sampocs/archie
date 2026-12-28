@@ -20,8 +20,7 @@ export function RefreshToastRoot() {
     [pending?.sourceId],
   );
   // The query still holds the last note's cards for a moment after the note changes.
-  const synced = data[0]?.sourceId === pending?.sourceId ? (data[0]?.count ?? 0) : 0;
-  const cardCount = pending?.cardCount ?? synced;
+  const cardCount = data[0]?.sourceId === pending?.sourceId ? (data[0]?.count ?? 0) : 0;
 
   useEffect(() => {
     if (!pending) return;

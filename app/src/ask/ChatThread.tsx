@@ -22,14 +22,18 @@ import {
   cardSetChoice,
   choiceLine,
   MAKE_CARDS_MESSAGE,
-  seededTicks,
+  pickRows,
+  picksOf,
+  startingPicks,
   UPDATE_CARDS_MESSAGE,
   shownCardSetStatus,
   storedChoice,
   ticksOf,
   viewOfCardSetWire,
   type CardSetChoice,
+  type CardSetPicks,
   type CardSetView,
+  type PickPart,
   type TickedSet,
 } from "./cardSets";
 import { MakeCardsButton, UpdateCardsRow } from "./EndCardsRow";
@@ -68,12 +72,8 @@ export type ChatThreadState = {
   openStoredSet: CardSetView | null;
   messages: MessageRow[];
   cardSets: Map<string, CardSetView[]>;
-  ticksFor: (view: Pick<CardSetView, "id" | "cards">) => boolean[];
-  toggle: (
-    view: Pick<CardSetView, "id" | "cards">,
-    index: number,
-    seeded: boolean[] | null,
-  ) => void;
+  picksFor: (view: CardSetView) => CardSetPicks;
+  togglePick: (view: CardSetView, part: PickPart, index: number) => void;
   proposals: ReturnType<typeof useConversationProposals>;
   cardChanges: Map<string, CardChangesView[]>;
   // The card changes still waiting on Apply or Discard, which the bar above the composer offers once they scroll away.
@@ -103,13 +103,17 @@ export function useChatThread(input: {
   const cardSets = useConversationCardSets(conversationId);
   const { ticks, toggle } = useCardSetTicks();
   // Ticks an earlier question stored back a set up after a remount; toggled ticks win over them.
-  const ticksFor = useCallback(
-    (view: Pick<CardSetView, "id" | "cards">) =>
-      ticksOf(ticks, view, seededTicks(messages, view)),
+  const picksFor = useCallback(
+    (view: CardSetView) => picksOf(ticks, messages, view),
     [ticks, messages],
   );
+  const togglePick = useCallback(
+    (view: CardSetView, part: PickPart, index: number) =>
+      toggle(pickRows(view, part), index, startingPicks(messages, view, part)),
+    [toggle, messages],
+  );
 
-  // The next question carries the open set's ticks when some card is unticked. Only a stored set can be open then: a
+  // The next question carries the open set's ticks when they differ from how it was proposed. Only a stored set can be open then: a
   // live answer blocks sending until its rows land. The latest proposed one is the open one.
   const openStoredSet = useMemo(
     () =>
@@ -122,9 +126,9 @@ export function useChatThread(input: {
     () =>
       cardSetChoice(
         openStoredSet,
-        openStoredSet ? ticksFor(openStoredSet) : [],
+        openStoredSet ? picksFor(openStoredSet) : null,
       ),
-    [openStoredSet, ticksFor],
+    [openStoredSet, picksFor],
   );
   const { pending, send } = useChatSession({
     conversationId,
@@ -184,8 +188,8 @@ export function useChatThread(input: {
     openStoredSet,
     messages,
     cardSets,
-    ticksFor,
-    toggle,
+    picksFor,
+    togglePick,
     proposals,
     cardChanges,
     openChanges,
@@ -222,8 +226,8 @@ export function ChatThread({
     openStoredSet,
     messages,
     cardSets,
-    ticksFor,
-    toggle,
+    picksFor,
+    togglePick,
     proposals,
     cardChanges,
     openChanges,
@@ -245,6 +249,13 @@ export function ChatThread({
     openSet: openStoredSet !== null,
     openChanges: openChanges !== null,
   });
+  // One question at a time: a row's switch between card and take waits for the answer being written.
+  const askAboutSet =
+    pending !== null || unanswered !== null
+      ? null
+      : (message: string) => {
+          send(message, false);
+        };
   const offerEnd = aboutKnown ? endOffer : null;
   const endFooter = (index: number) => {
     if (offerEnd?.update && openStoredSet) {
@@ -252,7 +263,7 @@ export function ChatThread({
         <UpdateCardsRow
           index={index}
           openSet={openStoredSet}
-          kept={ticksFor(openStoredSet)}
+          picks={picksFor(openStoredSet)}
           online={online}
           onUpdate={() => send(UPDATE_CARDS_MESSAGE, false)}
           onToast={onToast}
@@ -352,10 +363,9 @@ export function ChatThread({
                 online={online}
                 replacedLive={cardSetLive}
                 updating={updating}
-                kept={ticksFor(cardSet)}
-                onToggle={(index) =>
-                  toggle(cardSet, index, seededTicks(messages, cardSet))
-                }
+                picks={picksFor(cardSet)}
+                onToggle={(part, index) => togglePick(cardSet, part, index)}
+                onAsk={askAboutSet}
                 onToast={onToast}
               />
             ))}
@@ -425,10 +435,9 @@ export function ChatThread({
                   ready={pending.live.messageId !== null}
                   online={online}
                   updating={updating}
-                  kept={ticksFor(view)}
-                  onToggle={(index) =>
-                    toggle(view, index, seededTicks(messages, view))
-                  }
+                  picks={picksFor(view)}
+                  onToggle={(part, index) => togglePick(view, part, index)}
+                  onAsk={null}
                   onToast={onToast}
                 />
               );
@@ -507,7 +516,7 @@ function Question({
   );
 }
 
-/** A question, with a muted "Kept 3 of 5 cards" under it when it carried the open card set's Keep ticks. */
+/** A question, with a muted "Kept 3 of 5 cards · 1 of 2 takes" under it when it carried the open card set's Keep ticks. */
 function UserBubble({
   text,
   index,

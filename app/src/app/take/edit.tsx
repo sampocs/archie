@@ -5,8 +5,7 @@ import { Keyboard, Pressable, Switch, View } from "react-native";
 import { saveTake } from "@/db/actions";
 import { db } from "@/db/client";
 import { canSaveTake } from "@/takes/editor";
-import { KindToggle } from "@/takes/KindToggle";
-import { editorHint, editorStart, MAX_TAKE_BODY_LENGTH, MAX_TAKE_TITLE_LENGTH, type TakeKind } from "@/takes/takes";
+import { editorHint, editorStart, MAX_TAKE_BODY_LENGTH, MAX_TAKE_TITLE_LENGTH } from "@/takes/takes";
 import { useTakesState } from "@/takes/useTakesData";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -22,7 +21,6 @@ export default function TakeEditorScreen() {
   const { takes, loaded } = useTakesState();
   const take = id ? (takes.find((candidate) => candidate.id === id) ?? null) : null;
 
-  const [kind, setKind] = useState<TakeKind>("talking_point");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [clean, setClean] = useState(false);
@@ -34,7 +32,6 @@ export default function TakeEditorScreen() {
     if (seeded.current || !ready) return;
     seeded.current = true;
     const start = editorStart(take);
-    setKind(start.kind);
     setTitle(start.title);
     setBody(start.body);
     setClean(start.clean);
@@ -52,7 +49,7 @@ export default function TakeEditorScreen() {
   function save(): void {
     if (!canSave) return;
     Keyboard.dismiss();
-    saveTake(db, { id: take?.id ?? null, kind, title, body, clean });
+    saveTake(db, { id: take?.id ?? null, title, body, clean });
     haptic("success");
     // Save always closes the editor: a new take lands back on Library, an edit on its page (Decision 7).
     router.back();
@@ -89,7 +86,6 @@ export default function TakeEditorScreen() {
       }
     >
       <View testID="take-editor" style={{ gap: 12 }}>
-        <KindToggle value={kind} onChange={setKind} testIDPrefix="editor-kind" />
         <TextField
           testID="editor-title"
           value={title}

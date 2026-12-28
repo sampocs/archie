@@ -24,7 +24,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "answer-save-cards-.*"
 - extendedWaitUntil:
-    visible: "Saved to Library"
+    visible: "3 cards saved"
     timeout: 10000
 # Once the set is saved nothing is open, so the end of the chat goes back to Make cards; the set above shows it saved.
 - extendedWaitUntil:
@@ -33,6 +33,6 @@ appId: com.sampocs.archie
     timeout: 15000
 - assertNotVisible: "Update cards"
 - scrollUntilVisible:
-    element: ".*Saved · 3 cards in review.*"
+    element: ".*Saved · 3 cards.*"
     direction: UP
     timeout: 15000

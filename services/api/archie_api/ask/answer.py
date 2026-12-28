@@ -374,7 +374,11 @@ def _run_tool(
         return card_changes.result
     if tool_use.name in card_set_tools.TOOL_NAMES:
         card_set = card_set_tools.run(
-            tool_use_id=tool_use.id, tool_input=tool_use.input, source_title=request.card_source_title
+            engine,
+            user_id=request.user_id,
+            tool_use_id=tool_use.id,
+            tool_input=tool_use.input,
+            source_title=request.card_source_title,
         )
         if card_set.proposal is not None:
             progress.card_sets.append(card_set.proposal)

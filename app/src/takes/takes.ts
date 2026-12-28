@@ -4,36 +4,20 @@ import { cardsWord } from "@/review/labels";
 export const MAX_TAKE_TITLE_LENGTH = 200;
 export const MAX_TAKE_BODY_LENGTH = 20_000;
 
-export type TakeKind = "opinion" | "talking_point";
 export type TakeRow = typeof schema.takes.$inferSelect;
 export type TakeVersionRow = typeof schema.takeVersions.$inferSelect;
 type CardRow = typeof schema.cards.$inferSelect;
 
 /** A live take with its versions (oldest first), the version the page shows, and how many live cards it has. */
 export type TakeWithVersions = TakeRow & { versions: TakeVersionRow[]; current: TakeVersionRow | null; cardCount: number };
-export type TakeFilter = "all" | TakeKind;
 export type CleanState = "none" | "cleaning" | "cleaned" | "failed";
-export type EditorStart = { kind: TakeKind; title: string; body: string; clean: boolean };
+export type EditorStart = { title: string; body: string; clean: boolean };
 
-export const TAKE_FILTERS: readonly TakeFilter[] = ["all", "opinion", "talking_point"];
-export const TAKE_FILTER_LABELS: Record<TakeFilter, string> = {
-  all: "All",
-  opinion: "Opinions",
-  talking_point: "Talking points",
-};
-export const TAKE_KIND_LABELS: Record<TakeKind, string> = { opinion: "Opinion", talking_point: "Talking point" };
-// Kind kickers borrow two domain colours: Talking point in the Startups blue, Opinion in the History plum.
-export const TAKE_KIND_DOMAIN: Record<TakeKind, "Startups" | "History"> = {
-  opinion: "History",
-  talking_point: "Startups",
-};
+/** A take has no domain of its own; its kicker and tile borrow the History plum. */
+export const TAKE_DOMAIN = "History";
+export const TAKE_KICKER = "Your take";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** A stored kind; anything this phone doesn't know reads as a talking point, the editor's default. */
-export function asTakeKind(kind: string): TakeKind {
-  return kind === "opinion" ? "opinion" : "talking_point";
-}
 
 /** What a version shows: its body, or the raw text while Clean it up runs. */
 export function shownBody(version: Pick<TakeVersionRow, "body" | "rawBody">): string {
@@ -76,18 +60,14 @@ export function groupTakes(takes: TakeRow[], versions: TakeVersionRow[], cards: 
     .sort((a, b) => Date.parse(takeUpdatedAt(b)) - Date.parse(takeUpdatedAt(a)) || a.id.localeCompare(b.id));
 }
 
-/** When the body last changed: the current version's date (a rename or a kind change doesn't count). */
+/** When the body last changed: the current version's date (a rename doesn't count). */
 export function takeUpdatedAt(take: TakeWithVersions): string {
   return take.current?.createdAt ?? take.createdAt;
 }
 
-export function filterTakes(list: TakeWithVersions[], filter: TakeFilter): TakeWithVersions[] {
-  return filter === "all" ? list : list.filter((take) => asTakeKind(take.kind) === filter);
-}
-
-export function takeFilterCounts(list: TakeWithVersions[]): Record<TakeFilter, number> {
-  const opinions = list.filter((take) => asTakeKind(take.kind) === "opinion").length;
-  return { all: list.length, opinion: opinions, talking_point: list.length - opinions };
+/** "1 take", "2 takes". */
+export function takesWord(count: number): string {
+  return `${count} ${count === 1 ? "take" : "takes"}`;
 }
 
 /** "Nov 2" this year, "Nov 2024" before. */
@@ -123,15 +103,14 @@ export function earlierVersions(take: TakeWithVersions): TakeVersionRow[] {
 
 /** The editor's line under Clean it up. */
 export function editorHint(take: TakeWithVersions | null): string {
-  if (take === null) return "Saving makes version 1 and writes this take's cards.";
-  return `Saving makes version ${take.currentVersion + 1} and rewrites this take's cards.`;
+  if (take === null) return "Archie looks up facts for and against it after you save.";
+  return `Saving a change makes version ${take.currentVersion + 1} and checks the facts again.`;
 }
 
 /** The editor opens on what the page shows, with Clean it up as this take last had it (off for a new take). */
 export function editorStart(take: TakeWithVersions | null): EditorStart {
-  if (take === null) return { kind: "talking_point", title: "", body: "", clean: false };
+  if (take === null) return { title: "", body: "", clean: false };
   return {
-    kind: asTakeKind(take.kind),
     title: take.title,
     body: take.current ? shownBody(take.current) : "",
     clean: take.current?.cleaned === 1,

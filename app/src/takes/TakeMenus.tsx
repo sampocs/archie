@@ -1,19 +1,14 @@
 import { useRouter } from "expo-router";
 
 import { openChat } from "@/ask/openChat";
-import { changeTakeKind } from "@/db/actions";
-import { db } from "@/db/client";
-import { haptic } from "@/ui/haptics";
 import { MoreMenu } from "@/ui/NativeMenu";
 
-import { TAKE_KIND_LABELS, type TakeKind, type TakeWithVersions } from "./takes";
+import type { TakeWithVersions } from "./takes";
 import { askToDeleteTake } from "./takeMenuItems";
 
 type TakeMenusProps = { take: TakeWithVersions };
 
-const KINDS: TakeKind[] = ["opinion", "talking_point"];
-
-/** The take page's ••• button and its native menu: Ask about this, Change kind (a submenu of the kinds), Delete take. */
+/** The take page's ••• button and its native menu: Ask about this, Delete take. */
 export function TakeMenus({ take }: TakeMenusProps) {
   const router = useRouter();
 
@@ -28,23 +23,10 @@ export function TakeMenus({ take }: TakeMenusProps) {
           onPress: () => openChat(router, { kind: "take", id: take.id, title: take.title }),
         },
         {
-          label: "Change kind",
-          testID: "take-menu-kind",
-          icon: "arrow.left.arrow.right",
-          startsGroup: true,
-          submenu: KINDS.map((kind) => ({
-            label: TAKE_KIND_LABELS[kind],
-            testID: `take-kind-${kind}`,
-            onPress: () => {
-              changeTakeKind(db, take.id, kind);
-              haptic("success");
-            },
-          })),
-        },
-        {
           label: "Delete take",
           testID: "take-menu-delete",
           icon: "trash",
+          startsGroup: true,
           destructive: true,
           onPress: () => askToDeleteTake(take),
         },

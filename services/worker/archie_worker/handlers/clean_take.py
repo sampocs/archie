@@ -1,8 +1,8 @@
 """`clean_take`: turn what the owner typed or dictated into a short markdown take, in their own words only.
 
 It writes only the version it was queued for, and only while that version still has no body (a duplicate job or the
-failure hook may have written it). When the version is still the take's current one it queues `take_cards`; a version
-replaced meanwhile is cleaned for the record but gets no cards (the newer save queued its own steps). When the job gives
+failure hook may have written it). When the version is still the take's current one it queues `take_facts`; a version
+replaced meanwhile is cleaned for the record but gets no facts (the newer save queued its own steps). When the job gives
 up, the failure hook shows the raw text as the body and marks the version, so the take page offers Try again.
 
 Follows the loop's handler contract: read and commit, call the model holding no transaction, then lock and write.
@@ -35,7 +35,7 @@ class _CleanRun:
 
 
 def handle(db: sqlalchemy.orm.Session, job: models.Job) -> None:
-    """Clean the version's raw text into its body, then queue the take's cards if it is still current."""
+    """Clean the version's raw text into its body, then queue the take's facts if it is still current."""
     run = _prepare(db, job)
     if run is None:
         return
@@ -66,7 +66,7 @@ def handle(db: sqlalchemy.orm.Session, job: models.Job) -> None:
 
 
 def mark_failed(db: sqlalchemy.orm.Session, job: models.Job, reason: str) -> None:
-    """Failure hook: the raw text becomes the body and the page offers Try again; the take still gets its cards."""
+    """Failure hook: the raw text becomes the body and the page offers Try again; the take still gets its facts."""
     del reason
     version = db.get(models.TakeVersion, uuid.UUID(job.payload[jobs.TAKE_VERSION_ID_KEY]))
     if version is None:
@@ -103,7 +103,7 @@ def _prepare(db: sqlalchemy.orm.Session, job: models.Job) -> _CleanRun | None:
 
 
 def _write_body(db: sqlalchemy.orm.Session, *, version: models.TakeVersion, body: str, failed: bool) -> None:
-    """Store the shown body; the current version of a live take then gets its cards."""
+    """Store the shown body; the current version of a live take then gets its facts."""
     version.body = body
     version.clean_failed = failed
     takes.mark_changed(version)
@@ -111,4 +111,4 @@ def _write_body(db: sqlalchemy.orm.Session, *, version: models.TakeVersion, body
     take = db.get_one(models.Take, version.take_id)
     db.refresh(take)
     if takes.is_current(take, version):
-        takes.enqueue_step(db, version=version, kind=models.JobKind.TAKE_CARDS)
+        takes.enqueue_step(db, version=version, kind=models.JobKind.TAKE_FACTS)

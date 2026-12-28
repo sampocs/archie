@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import textwrap
 import uuid
 import zoneinfo
 from collections.abc import Sequence
@@ -17,6 +18,8 @@ from archie_api.ask import card_change_tools, card_set_tools
 
 HISTORY_MESSAGES = 20
 ABOUT_PRIMER_CHARACTERS = 2000
+LISTED_TAKES = 60
+LISTED_TAKE_CHARACTERS = 300
 _EDIT_STATUS_NOTES: dict[models.EditStatus, str] = {
     models.EditStatus.PROPOSED: "waiting for the owner to apply it",
     models.EditStatus.APPLIED: "the owner applied it",
@@ -82,15 +85,25 @@ class History:
 
 @dataclass(frozen=True)
 class CardSetChoice:
-    """The Keep ticks a question was sent with: the open set's kept card indices (sorted) out of its `card_count`."""
+    """The Keep ticks a question was sent with: the open set's kept card and take indices (sorted), out of its
+    `card_count` and `take_count`."""
 
     proposal_id: uuid.UUID
     kept: tuple[int, ...]
     card_count: int
+    # None when the phone sent no take ticks (one from before a set had takes).
+    kept_takes: tuple[int, ...] | None = None
+    take_count: int = 0
 
     def to_segments(self) -> list[dict[str, Any]]:
-        """The question's stored `segments`; the phone reads `kept` and `card_count` for its "Kept 3 of 5" line."""
-        choice = {"proposal_id": str(self.proposal_id), "kept": list(self.kept), "card_count": self.card_count}
+        """The question's stored `segments`; the phone reads the ticks and counts for its "Kept 3 of 5" line."""
+        choice: dict[str, Any] = {
+            "proposal_id": str(self.proposal_id),
+            "kept": list(self.kept),
+            "card_count": self.card_count,
+        }
+        if self.kept_takes is not None:
+            choice |= {"kept_takes": list(self.kept_takes), "take_count": self.take_count}
         return [{CARD_SET_CHOICE_KEY: choice}]
 
 
@@ -249,13 +262,14 @@ def _card_change_line(number: int, row: dict[str, Any]) -> str:
 
 
 def card_set_note(card_set: models.CardSetProposal) -> str:
-    """A `[cards proposed: …]` line with what the owner did with it, then its numbered cards with their detail lines, so
-    the model can re-propose it with one change or bring back a replaced set's cards word for word. An open, saved or
+    """A `[cards proposed: …]` line with what the owner did with it, then its numbered cards with their detail lines and
+    its numbered takes, so the model can re-propose it with one change or bring back a replaced set's cards word for
+    word. A saved set also says which cards and takes were kept when some weren't. An open, saved or
     discarded set also carries its cheat sheet (a note's set has none); a replaced one's is left out, as no longer
     in play.
     """
     status = models.CardSetStatus(card_set.status)
-    note = f"[cards proposed: {card_set.title} — {_CARD_SET_STATUS_NOTES[status]}]"
+    note = f"[cards proposed: {card_set.title} — {_CARD_SET_STATUS_NOTES[status]}{_saved_part(card_set)}]"
     cards = [
         "\n".join(
             [
@@ -268,7 +282,40 @@ def card_set_note(card_set: models.CardSetProposal) -> str:
     ]
     has_cheat_sheet = card_set.cheat_sheet and status != models.CardSetStatus.REPLACED
     cheat_sheet = ["<cheat_sheet>", card_set.cheat_sheet, "</cheat_sheet>"] if has_cheat_sheet else []
-    return "\n".join([note, *cheat_sheet, *cards])
+    takes_lines = [
+        _proposed_take_line(number, take) for number, take in enumerate(card_set_tools.stored_takes(card_set), start=1)
+    ]
+    return "\n".join([note, *cheat_sheet, *cards, *takes_lines])
+
+
+def _saved_part(card_set: models.CardSetProposal) -> str:
+    """Which of a saved set's cards and takes the owner kept, or nothing when they kept all of them (or the set isn't
+    saved)."""
+    if card_set.kept is None:
+        return ""
+    kept_takes = card_set.kept_takes or []
+    if len(card_set.kept) == len(card_set.cards) and len(kept_takes) == len(card_set.takes):
+        return ""
+    parts = [_numbered("card", card_set.kept)]
+    if card_set.takes:
+        parts.append(_numbered("take", kept_takes))
+    return f", keeping {' and '.join(parts)}"
+
+
+def _proposed_take_line(number: int, take: card_set_tools.TakeIn) -> str:
+    """One proposed take of a card-set note: its claim, how it stood, its reasons and its counterpoint."""
+    marks = [
+        "ticked" if take.ticked else "a suggestion",
+        *([f"adds to take id {take.adds_to_take_id}"] if take.adds_to_take_id is not None else []),
+        *([f"flag: {take.flag}"] if take.flag else []),
+    ]
+    return "\n".join(
+        [
+            f"Take {number} ({', '.join(marks)}): {take.title}",
+            *(f"   - {reason}" for reason in take.reasons),
+            *([f"   Counterpoint: {take.counterpoint}"] if take.counterpoint else []),
+        ]
+    )
 
 
 def question_content(
@@ -280,23 +327,39 @@ def question_content(
     return _with_app_record("\n\n".join([*lead, text]), notes=notes)
 
 
-def choice_line(*, kept: Sequence[int], card_set: models.CardSetProposal) -> str:
-    """The sentence the model reads before a question sent with Keep ticks, from the 0-based kept indices.
+def choice_line(
+    *, kept: Sequence[int], card_set: models.CardSetProposal, kept_takes: Sequence[int] | None = None
+) -> str:
+    """The sentences the model reads before a question sent with Keep ticks, from the 0-based kept indices.
 
-    For example: The owner kept cards 1 and 3 of the proposed set and dropped 2 (“…”).
+    For example: The owner kept cards 1 and 3 of the proposed set and dropped 2 (“…”). An unticked take isn't dropped:
+    it is a suggestion the owner hasn't taken up.
     """
+    lines = [_cards_choice(kept=kept, card_set=card_set)] if card_set.cards else []
+    if card_set.takes and kept_takes is not None:
+        lines.append(f"Of the proposed takes the owner has ticked {_numbered('take', kept_takes)}.")
+    return " ".join(lines)
+
+
+def _cards_choice(*, kept: Sequence[int], card_set: models.CardSetProposal) -> str:
+    """The sentence of `choice_line` about the cards."""
     kept_numbers = [index + 1 for index in sorted(kept)]
     dropped = [
         f"{number} (“{card['question']}”)"
         for number, card in enumerate(card_set.cards, start=1)
         if number not in kept_numbers
     ]
-    if not kept_numbers:
-        kept_part = "none of the cards"
-    else:
-        cards_word = "card" if len(kept_numbers) == 1 else "cards"
-        kept_part = f"{cards_word} {_spoken_list([str(number) for number in kept_numbers])}"
+    if not dropped:
+        return "The owner kept every card of the proposed set."
+    kept_part = _numbered("card", kept) if kept_numbers else "none of the cards"
     return f"The owner kept {kept_part} of the proposed set and dropped {_spoken_list(dropped)}."
+
+
+def _numbered(noun: str, indices: Sequence[int]) -> str:
+    """0-based indices as the owner counts them: `card 2`, `cards 1 and 3`, `no takes`."""
+    if not indices:
+        return f"no {noun}s"
+    return f"{noun}{'' if len(indices) == 1 else 's'} {_spoken_list([str(index + 1) for index in sorted(indices)])}"
 
 
 def pick_lines(*, pick: CardPick, cards_by_id: dict[uuid.UUID, models.Card]) -> str:
@@ -340,8 +403,13 @@ def stored_choice(segments: list[dict[str, Any]] | None) -> CardSetChoice | None
     choice = next((segment[CARD_SET_CHOICE_KEY] for segment in segments or [] if CARD_SET_CHOICE_KEY in segment), None)
     if choice is None:
         return None
+    kept_takes = choice.get("kept_takes")
     return CardSetChoice(
-        proposal_id=uuid.UUID(choice["proposal_id"]), kept=tuple(choice["kept"]), card_count=choice["card_count"]
+        proposal_id=uuid.UUID(choice["proposal_id"]),
+        kept=tuple(choice["kept"]),
+        card_count=choice["card_count"],
+        kept_takes=tuple(kept_takes) if kept_takes is not None else None,
+        take_count=choice.get("take_count", 0),
     )
 
 
@@ -390,11 +458,24 @@ def about_text(db: orm.Session, *, conversation: models.Conversation) -> str | N
         take = db.get_one(models.Take, conversation.about_take_id)
         version = takes.current_version(db, take=take)
         body = (version.body or version.raw_body) if version is not None else ""
-        kind_name = takes.KIND_NAMES[models.TakeKind(take.kind)]
-        return f"The owner's own {kind_name}: {take.title} (take id {take.id})\n\n{body}"
+        return f"The owner's own take: {take.title} (take id {take.id})\n\n{body}"
     if conversation.about_card_id is not None:
         return _card_text(db, card_id=conversation.about_card_id)
     return None
+
+
+def takes_text(db: orm.Session, *, user_id: int) -> str | None:
+    """The takes the owner holds with their reasons, last changed first, so a proposed take can add what one lacks
+    instead of repeating it; None when they have none."""
+    held = takes.live_takes(db, user_id=user_id, limit=LISTED_TAKES)
+    bodies = takes.current_bodies(db, held=held)
+    return "\n".join(_held_take_line(take, body=bodies.get(take.id, "")) for take in held) or None
+
+
+def _held_take_line(take: models.Take, *, body: str) -> str:
+    """A take on one line; a long one is cut, since only enough to tell what's new is needed."""
+    reasons = textwrap.shorten(body, width=LISTED_TAKE_CHARACTERS, placeholder=" …")
+    return f"- {take.title} (take id {take.id}). Their reasons: {reasons}"
 
 
 def boost(db: orm.Session, *, conversation: models.Conversation) -> search.ItemRef | None:
@@ -529,7 +610,11 @@ def _stored_question(
 
     choice = stored_choice(row.segments)
     card_set = card_sets_by_id.get(choice.proposal_id) if choice is not None else None
-    line = choice_line(kept=choice.kept, card_set=card_set) if choice is not None and card_set is not None else None
+    line = (
+        choice_line(kept=choice.kept, card_set=card_set, kept_takes=choice.kept_takes)
+        if choice is not None and card_set is not None
+        else None
+    )
     pick = stored_pick(row.segments)
     picked = pick_lines(pick=pick, cards_by_id=cards_by_id) if pick is not None else None
     if line is None and picked is None:

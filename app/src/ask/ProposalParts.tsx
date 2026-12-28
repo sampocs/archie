@@ -5,8 +5,6 @@ import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
 import { CheckBox } from "@/ui/CheckBox";
 
-import { pageLabel, stepPage, type CardSetMode } from "./cardSets";
-
 // Shared by the multi-card proposals in a chat (CardSetProposal, CardChangesProposal): each passes its own testIDs.
 
 /** How faded an unkept card is. */
@@ -69,39 +67,6 @@ export function Tick({
   );
 }
 
-/** The tick with its "Keep" word, as a pager card's top-right shows it. */
-export function KeepMark({
-  testID,
-  label,
-  kept,
-}: {
-  testID: string;
-  label: string;
-  kept: boolean;
-}) {
-  const theme = useTheme();
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.xs,
-      }}
-    >
-      <Tick testID={testID} label={label} kept={kept} />
-      <Text
-        variant="secondary"
-        style={{
-          fontFamily: fontFamily.semibold,
-          color: kept ? theme.colors.ink : theme.colors.ink3,
-        }}
-      >
-        Keep
-      </Text>
-    </View>
-  );
-}
-
 // iOS draws a dashed border only around a whole box, so the rule is a one-point-high dashed box.
 export function DashedRule() {
   const theme = useTheme();
@@ -118,105 +83,6 @@ export function DashedRule() {
   );
 }
 
-export function FooterLink({
-  testID,
-  label,
-  onPress,
-}: {
-  testID: string;
-  label: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable testID={testID} hitSlop={8} onPress={onPress}>
-      <Text
-        variant="secondary"
-        tone="ink2"
-        style={{ fontFamily: fontFamily.semibold }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-type PagerToggleProps = {
-  // testIDs are `<idPrefix>-prev`, `-page`, `-next`, `-see-all` and `-one-at-a-time`.
-  idPrefix: string;
-  mode: CardSetMode;
-  page: number;
-  total: number;
-  onPage: (page: number) => void;
-  onMode: (mode: CardSetMode) => void;
-};
-
-/** The footer's left side: ‹ 2 / 5 › and See all in the pager, One at a time in the list. */
-export function PagerToggle({
-  idPrefix,
-  mode,
-  page,
-  total,
-  onPage,
-  onMode,
-}: PagerToggleProps) {
-  const theme = useTheme();
-  if (mode === "list") {
-    return (
-      <FooterLink
-        testID={`${idPrefix}-one-at-a-time`}
-        label="One at a time"
-        onPress={() => onMode("pager")}
-      />
-    );
-  }
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: theme.spacing.md,
-      }}
-    >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.spacing.xs,
-        }}
-      >
-        <Pressable
-          testID={`${idPrefix}-prev`}
-          hitSlop={8}
-          disabled={page === 0}
-          onPress={() => onPage(stepPage(page, -1, total))}
-        >
-          <Text variant="monoLabel" tone={page === 0 ? "ink3" : "ink2"}>
-            ‹
-          </Text>
-        </Pressable>
-        <Text testID={`${idPrefix}-page`} variant="monoLabel" tone="ink2">
-          {pageLabel(page, total)}
-        </Text>
-        <Pressable
-          testID={`${idPrefix}-next`}
-          hitSlop={8}
-          disabled={page >= total - 1}
-          onPress={() => onPage(stepPage(page, 1, total))}
-        >
-          <Text variant="monoLabel" tone={page >= total - 1 ? "ink3" : "ink2"}>
-            ›
-          </Text>
-        </Pressable>
-      </View>
-      <FooterLink
-        testID={`${idPrefix}-see-all`}
-        label="See all"
-        onPress={() => onMode("list")}
-      />
-    </View>
-  );
-}
-
 type DecideButtonsProps = {
   online: boolean;
   // testIDs: `<idPrefix>-<action>` for the chrome button, `-discard` and `-offline`.
@@ -230,7 +96,7 @@ type DecideButtonsProps = {
   onDiscard: () => void;
 };
 
-/** The footer's right side: × to discard, then the chrome action (Save 3, Apply 2), or "Needs a connection" offline. */
+/** A proposal's footer, at its right: × to discard, then the chrome action (Save 3, Apply 2), or "Needs a connection" offline. */
 export function DecideButtons({
   online,
   idPrefix,

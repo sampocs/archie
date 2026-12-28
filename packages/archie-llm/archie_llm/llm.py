@@ -73,9 +73,9 @@ CARE_MODELS = ModelPair(primary=HAIKU, fallback=SONNET)
 # No fallback: when Haiku gives no usable name, the chat gets the fallback name instead.
 NAME_CHAT_MODELS = ModelPair(primary=HAIKU)
 
-# Writing quality matters for a cleaned-up take; its cards are short and checked against the owner's own text.
+# Writing quality matters for a cleaned-up take, and judging what counts for and against one is careful work.
 CLEAN_TAKE_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
-TAKE_CARDS_MODELS = ModelPair(primary=HAIKU, fallback=SONNET)
+TAKE_FACTS_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
 NOTE_CARDS_MODELS = ModelPair(primary=HAIKU, fallback=SONNET)
 
 # A note's write-up is the whole reading experience of an imported note, so it gets the writing-quality tier.
@@ -83,9 +83,12 @@ NOTE_WRITE_UP_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
 # Choosing a whole book's few core ideas is judgment work, so its cards get the writing-quality tier too.
 BOOK_CARDS_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
 
-# Anthropic's web search server tool for worker calls that research a book; Ask keeps its own (fewer searches, direct
-# callers only, so its answers can cite them).
+# Anthropic's web search server tool for worker calls that research a book or a topic; Ask keeps its own (fewer
+# searches, direct callers only, so its answers can cite them).
 WEB_SEARCH_TOOL: dict[str, Any] = {"type": "web_search_20260209", "name": "web_search", "max_uses": 5}
+# The same for a take's facts, but only called directly: searching from inside a script, the model often used up its
+# searches without being able to read what they returned, and answered with no facts.
+DIRECT_WEB_SEARCH_TOOL: dict[str, Any] = {**WEB_SEARCH_TOOL, "allowed_callers": ["direct"]}
 
 # For short, latency-sensitive calls where reasoning would only add delay.
 THINKING_DISABLED: dict[str, str] = {"type": "disabled"}
@@ -148,6 +151,8 @@ class Completion:
 
     model: str
     text: str
+    # The pages the call's web searches returned, so an answer that names its sources can be checked against them.
+    searched_urls: frozenset[str] = frozenset()
 
 
 class ModelOutputError(Exception):
@@ -234,7 +239,7 @@ def complete(
 
         if response.stop_reason not in _UNUSABLE_STOP_REASONS:
             text = _final_text_of(response) if tools else _text_of(response)
-            return Completion(model=model, text=text)
+            return Completion(model=model, text=text, searched_urls=_searched_urls_of(response))
 
         _logger.warning("%s stopped on %s for %s", model, response.stop_reason, context.step)
 
@@ -329,6 +334,16 @@ def _is_service_failure(error: anthropic.APIStatusError | anthropic.APIConnectio
 
 def _text_of(response: anthropic.types.Message) -> str:
     return "".join(block.text for block in response.content if block.type == "text")
+
+
+def _searched_urls_of(response: anthropic.types.Message) -> frozenset[str]:
+    """Every page the response's web searches returned; a search that errored holds no list of results."""
+    return frozenset(
+        result.url
+        for block in response.content
+        if block.type == "web_search_tool_result" and isinstance(block.content, list)
+        for result in block.content
+    )
 
 
 def _final_text_of(response: anthropic.types.Message) -> str:

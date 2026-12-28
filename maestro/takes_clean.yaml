@@ -1,5 +1,6 @@
-# Clean it up: a rambling dictation becomes a cleaned take with "See what you said", and the take gets cards.
-# Needs the owner's keys in .env (a few cents: Sonnet cleanup + Haiku cards); local backend only;
+# Clean it up: a rambling dictation becomes a cleaned take with "See what you said", and the take gets
+# facts for and against it.
+# Needs the owner's keys in .env (a few cents: a Sonnet cleanup, then a web search for facts); local backend only;
 # run it through `make maestro-takes-clean`.
 appId: com.sampocs.archie
 ---
@@ -66,8 +67,11 @@ appId: com.sampocs.archie
     notVisible:
       id: "take-raw-sheet"
     timeout: 5000
-# Then take_cards (Haiku) writes its cards, which arrive with a later pull.
-- extendedWaitUntil:
-    visible:
-      id: "cards-section"
-    timeout: 150000
+# Then take_facts searches the web; its facts, each with the page it came from, arrive with a later pull.
+- scrollUntilVisible:
+    element:
+      id: "take-fact-0"
+    direction: DOWN
+    timeout: 180000
+- assertVisible:
+    id: "take-counterpoint"

@@ -273,7 +273,7 @@ def test_card_and_take_edits_apply_with_their_side_effects(live_stack: LiveStack
         (1, "owner", "Rates stay high."),
         (2, "chat_edit", "Rates stay high into 2027."),
     ]
-    assert models.JobKind.TAKE_CARDS.value in _jobs(live_stack)
+    assert models.JobKind.TAKE_FACTS.value in _jobs(live_stack)
 
 
 def test_restore_copies_a_version_and_refuses_the_current_one_or_a_missing_one(

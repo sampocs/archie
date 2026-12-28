@@ -589,7 +589,11 @@ def error_text(error: ToolInputError | pydantic.ValidationError) -> str:
     """A tool error the model can act on: the message, or the first three validation problems."""
     if isinstance(error, ToolInputError):
         return str(error)
-    problems = [f"{'.'.join(str(part) for part in problem['loc'])}: {problem['msg']}" for problem in error.errors()]
+    # A problem with the input as a whole has no field to name.
+    problems = [
+        ": ".join(part for part in (".".join(str(step) for step in problem["loc"]), problem["msg"]) if part)
+        for problem in error.errors()
+    ]
     return "Invalid input: " + "; ".join(problems[:3])
 
 

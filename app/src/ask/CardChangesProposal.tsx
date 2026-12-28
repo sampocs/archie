@@ -25,7 +25,6 @@ import {
   rowNumber,
   setEntries,
   skippedLine,
-  unchangedLine,
   unchangedRunLine,
   type CardChange,
   type CardChangeView,
@@ -38,7 +37,6 @@ import {
   DecideButtons,
   HeaderLine,
   InlineAction,
-  PagerToggle,
 } from "./ProposalParts";
 import { ChangesBarContext } from "./useChangesBar";
 import {
@@ -46,7 +44,6 @@ import {
   useItemCards,
   useTopicIdOfPrimer,
 } from "./useCardChanges";
-import { useCardSetMode } from "./useCardSets";
 
 type CardChangesProposalProps = {
   changes: CardChangesView;
@@ -67,8 +64,8 @@ const GONE = "These card changes are gone";
 const UNDO_CONFLICT = "These cards changed since, so Undo can't put them back.";
 
 /**
- * Card changes Ask proposed on one item (a split, a merge, an added card): the item's line, the rows one at a time (or
- * all in a list) with an EDITED / NEW / REMOVED badge and a Skip link each, then Apply K and Discard. A skipped row
+ * Card changes Ask proposed on one item (a split, a merge, an added card): the item's line, the rows among the
+ * item's untouched cards, with an EDITED / NEW / REMOVED badge and a Skip link each, then Apply K and Discard. A skipped row
  * folds to one line saying what happens to its card instead, with Undo. Apply and Undo each do every kept row or
  * nothing. Once applied it shows what changed with Undo and Open; discarded, replaced or changed-since ones shrink to
  * one line whose Show opens their rows read-only, never to be applied. Nothing here writes the phone's cards: the
@@ -93,8 +90,6 @@ export function CardChangesProposal({
     proposal.itemKind === "topic_primer" ? proposal.itemId : null,
   );
   const itemCards = useItemCards(proposal.itemKind, proposal.itemId, topicId);
-  const [page, setPage] = useState(0);
-  const [mode, setMode] = useCardSetMode();
   const [shown, setShown] = useState(false);
   const { busy, act } = useCardChangesActions(onToast, onApplied);
   // The open proposal reports where it is, so the page's bar can tell when it's scrolled out of view.
@@ -238,16 +233,7 @@ export function CardChangesProposal({
     );
   }
 
-  const total = proposal.changes.length;
   const keptCount = keptIndices(kept).length;
-  // One at a time shows only the changes, so a line names the rest; See all shows them in place, dimmed.
-  const unchanged =
-    mode === "pager"
-      ? unchangedLine(
-          proposal.changes,
-          itemCards.map((card) => card.id),
-        )
-      : null;
   const toggle = (index: number) => {
     haptic("selection");
     onToggle(index);
@@ -263,68 +249,37 @@ export function CardChangesProposal({
       <Text variant="secondary" tone="ink2">
         {proposal.description}
       </Text>
-      {mode === "pager" && total > 0 ? (
-        // Keyed by page, so an open See change closes on the next row.
-        <ChangeFace
-          key={page}
-          row={proposal.changes[page]}
-          index={page}
-          kept={kept[page]}
-          onToggle={() => toggle(page)}
-        />
-      ) : null}
-      {mode === "list" ? (
-        <View testID="card-changes-list" style={{ gap: theme.spacing.md }}>
-          {setEntries(proposal.changes, itemCards).map((entry) => {
-            if (entry.kind === "unchanged") {
-              return (
-                <UnchangedRow
-                  key={`card-${entry.number}`}
-                  text={`${entry.number}  ${entry.question}`}
-                />
-              );
-            }
-            if (entry.kind === "unchanged-run") {
-              return (
-                <UnchangedRow
-                  key={`run-${entry.from}`}
-                  text={unchangedRunLine(entry.from, entry.to)}
-                />
-              );
-            }
-            const row = proposal.changes[entry.index];
+      <View testID="card-changes-list" style={{ gap: theme.spacing.md }}>
+        {setEntries(proposal.changes, itemCards).map((entry) => {
+          if (entry.kind === "unchanged") {
             return (
-              <ChangeListRow
-                key={entry.index}
-                row={row}
-                index={entry.index}
-                kept={kept[entry.index]}
-                onToggle={() => toggle(entry.index)}
+              <UnchangedRow
+                key={`card-${entry.number}`}
+                text={`${entry.number}  ${entry.question}`}
               />
             );
-          })}
-        </View>
-      ) : null}
-      {unchanged ? (
-        <Text testID="card-changes-unchanged" variant="secondary" tone="ink3">
-          {unchanged}
-        </Text>
-      ) : null}
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <PagerToggle
-          idPrefix="card-changes"
-          mode={mode}
-          page={page}
-          total={total}
-          onPage={setPage}
-          onMode={setMode}
-        />
+          }
+          if (entry.kind === "unchanged-run") {
+            return (
+              <UnchangedRow
+                key={`run-${entry.from}`}
+                text={unchangedRunLine(entry.from, entry.to)}
+              />
+            );
+          }
+          const row = proposal.changes[entry.index];
+          return (
+            <ChangeListRow
+              key={entry.index}
+              row={row}
+              index={entry.index}
+              kept={kept[entry.index]}
+              onToggle={() => toggle(entry.index)}
+            />
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
         <DecideButtons
           online={online}
           idPrefix="card-changes"
@@ -362,48 +317,7 @@ type RowProps = {
   onToggle: () => void;
 };
 
-/** One row of the pager: its badge and Skip, then the card as it will be (or as it is now, for a removal). */
-function ChangeFace({ row, index, kept, onToggle }: RowProps) {
-  const theme = useTheme();
-  const number = rowNumber(row, index);
-  if (!kept)
-    return (
-      <SkippedRow
-        change={row.change}
-        index={index}
-        number={number}
-        onUndo={onToggle}
-      />
-    );
-  return (
-    <View
-      testID="card-changes-row"
-      style={{
-        borderWidth: 1,
-        borderColor: theme.colors.line,
-        borderRadius: theme.radii.chip,
-        padding: theme.spacing.md,
-        gap: theme.spacing.sm,
-      }}
-    >
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: theme.spacing.sm,
-        }}
-      >
-        <Text variant="monoLabel" tone="ink3">{`Card ${number}`}</Text>
-        <Badge change={row.change} index={index} />
-        <View style={{ flex: 1 }} />
-        <SkipLink index={index} number={number} onPress={onToggle} />
-      </View>
-      <CardText row={row} />
-    </View>
-  );
-}
-
-/** One numbered row of See all: number, badge and Skip, then the card; a skipped one is a single line. */
+/** One row: number, badge and Skip, then the card; a skipped one is a single line. */
 function ChangeListRow({ row, index, kept, onToggle }: RowProps) {
   const theme = useTheme();
   const number = rowNumber(row, index);
@@ -435,7 +349,7 @@ function ChangeListRow({ row, index, kept, onToggle }: RowProps) {
   );
 }
 
-/** An untouched card of See all, dimmed to one line ("2  Why is solar…  UNCHANGED"), or a fold of several. */
+/** An untouched card, dimmed to one line ("2  Why is solar…  UNCHANGED"), or a fold of several. */
 function UnchangedRow({ text }: { text: string }) {
   const theme = useTheme();
   return (
@@ -604,7 +518,7 @@ function useChangeColor(change: CardChange): string {
   return change === "removed" ? theme.signals.missed : theme.signals.partly;
 }
 
-// How faded an untouched card is in an open proposal's See all.
+// How faded an untouched card is in an open proposal.
 const UNCHANGED_OPACITY = 0.55;
 
 // How faded a replaced, discarded or changed-since proposal's rows are once Show opens them.

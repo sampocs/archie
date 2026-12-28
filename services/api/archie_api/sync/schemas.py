@@ -52,6 +52,7 @@ class ActionType(StrEnum):
     UPDATE_TAKE = "update_take"
     RESTORE_TAKE_VERSION = "restore_take_version"
     RETRY_TAKE_CLEANUP = "retry_take_cleanup"
+    RETRY_TAKE_FACTS = "retry_take_facts"
     RENAME_CONVERSATION = "rename_conversation"
     DELETE_CONVERSATION = "delete_conversation"
     # Notes
@@ -296,6 +297,10 @@ class TakeOut(pydantic.BaseModel):
     kind: str
     title: str
     current_version: int
+    counterpoint: str | None
+    facts: list[dict[str, Any]]
+    facts_status: str | None
+    source_ids: list[str]
     created_at: datetime.datetime
     updated_at: datetime.datetime
     deleted_at: datetime.datetime | None
@@ -405,9 +410,11 @@ class CardSetProposalOut(pydantic.BaseModel):
     title: str
     cheat_sheet: str
     cards: list[dict[str, Any]]
+    takes: list[dict[str, Any]]
     status: str
     saved_source_id: uuid.UUID | None
     kept: list[int] | None
+    kept_takes: list[int] | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
     change_seq: int

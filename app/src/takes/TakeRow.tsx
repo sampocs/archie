@@ -8,15 +8,14 @@ import { Kicker } from "@/ui/Kicker";
 import { TAKE_MONOGRAM } from "@/ui/monogram";
 import { RowPressable } from "@/ui/RowPressable";
 
-import { asTakeKind, TAKE_KIND_DOMAIN, TAKE_KIND_LABELS, takeListMeta, type TakeWithVersions } from "./takes";
+import { TAKE_DOMAIN, TAKE_KICKER, takeListMeta, type TakeWithVersions } from "./takes";
 
 const TILE_SIZE = 46;
 
-/** One take in Library's Takes list: a quote tile, its kind, title and date line. Opens the take page. */
+/** One take in Library's Takes list: a quote tile, its title and date line. Opens the take page. */
 export function TakeRow({ take, now }: { take: TakeWithVersions; now: Date }) {
   const theme = useTheme();
   const router = useRouter();
-  const kind = asTakeKind(take.kind);
 
   function open(): void {
     router.push({ pathname: "/take/[id]", params: { id: take.id } });
@@ -28,9 +27,9 @@ export function TakeRow({ take, now }: { take: TakeWithVersions; now: Date }) {
       onPress={open}
       style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
     >
-      <ArtworkTile imageUrl={null} domain={TAKE_KIND_DOMAIN[kind]} monogram={TAKE_MONOGRAM} size={TILE_SIZE} />
+      <ArtworkTile imageUrl={null} domain={TAKE_DOMAIN} monogram={TAKE_MONOGRAM} size={TILE_SIZE} />
       <View style={{ flex: 1, gap: 2 }}>
-        <Kicker domain={TAKE_KIND_DOMAIN[kind]} label={TAKE_KIND_LABELS[kind]} />
+        <Kicker domain={TAKE_DOMAIN} label={TAKE_KICKER} />
         <Text variant="headline" numberOfLines={2}>
           {take.title}
         </Text>

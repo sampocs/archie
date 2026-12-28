@@ -6,18 +6,19 @@ import { retryTakeCleanup } from "@/db/actions";
 import { db } from "@/db/client";
 import { originLabel } from "@/edits/versions";
 import { CardsSection } from "@/item/CardsSection";
+import { FactsSection } from "@/takes/FactsSection";
 import { RawTextSheet } from "@/takes/RawTextSheet";
 import { TakeBody } from "@/takes/TakeBody";
+import { TakeFrom } from "@/takes/TakeFrom";
 import { TakeMenus } from "@/takes/TakeMenus";
 import {
-  asTakeKind,
   cleanState,
   earlierVersions,
   shownBody,
   takeDate,
   takePageMeta,
-  TAKE_KIND_DOMAIN,
-  TAKE_KIND_LABELS,
+  TAKE_DOMAIN,
+  TAKE_KICKER,
   type TakeWithVersions,
 } from "@/takes/takes";
 import { useTakesState } from "@/takes/useTakesData";
@@ -47,7 +48,6 @@ export default function TakeScreen() {
   if (!loaded || !take || !take.current) return null;
 
   const current = take.current;
-  const kind = asTakeKind(take.kind);
   const state = cleanState(current);
 
   return (
@@ -74,7 +74,7 @@ export default function TakeScreen() {
       }
     >
       <View testID="take-page" style={{ gap: theme.spacing.md }}>
-        <Kicker testID="take-kicker" domain={TAKE_KIND_DOMAIN[kind]} label={TAKE_KIND_LABELS[kind]} />
+        <Kicker testID="take-kicker" domain={TAKE_DOMAIN} label={TAKE_KICKER} />
         <Text testID="take-title" variant="articleTitle">
           {take.title}
         </Text>
@@ -120,6 +120,14 @@ export default function TakeScreen() {
         ) : null}
 
         <TakeBody testID="take-body" markdown={shownBody(current)} />
+        {take.counterpoint ? (
+          <View testID="take-counterpoint" style={{ gap: theme.spacing.xs }}>
+            <Text variant="headline">Counterpoint</Text>
+            <Text variant="readingBody">{take.counterpoint}</Text>
+          </View>
+        ) : null}
+        <FactsSection take={take} />
+        <TakeFrom take={take} />
         <CardsSection of={{ kind: "take", id: take.id }} />
 
         {take.versions.length > 1 ? (

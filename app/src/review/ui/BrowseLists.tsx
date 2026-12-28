@@ -17,7 +17,7 @@ import { cardDueLabel } from "@/review/summary";
 import type { CardRow } from "@/review/types";
 import { CardListRow } from "@/review/ui/CardListRow";
 import { CountTag } from "@/review/ui/CountTag";
-import { asTakeKind, TAKE_KIND_DOMAIN, TAKE_KIND_LABELS } from "@/takes/takes";
+import { TAKE_DOMAIN, TAKE_KICKER } from "@/takes/takes";
 import { Button } from "@/theme/components/Button";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
@@ -91,13 +91,12 @@ export function ItemsList({ rows }: { rows: ItemBrowseRow[] }) {
       {rows.map((row) => {
         const end = <DueTag due={row.due} />;
         if (row.kind === "take") {
-          const kind = asTakeKind(row.take.kind);
           return (
             <ItemRow
               key={`take-${row.take.id}`}
               testID={`review-item-${row.take.id}`}
-              artwork={{ imageUrl: null, domain: TAKE_KIND_DOMAIN[kind], monogram: TAKE_MONOGRAM }}
-              kicker={{ domain: TAKE_KIND_DOMAIN[kind], label: TAKE_KIND_LABELS[kind] }}
+              artwork={{ imageUrl: null, domain: TAKE_DOMAIN, monogram: TAKE_MONOGRAM }}
+              kicker={{ domain: TAKE_DOMAIN, label: TAKE_KICKER }}
               title={itemTitle(row)}
               meta={cardsWord(row.count)}
               end={end}

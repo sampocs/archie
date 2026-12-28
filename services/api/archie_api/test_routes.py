@@ -10,7 +10,7 @@ import fastapi
 import fastapi.responses
 import pydantic
 import sqlalchemy
-from archie_db import changes, models, pipeline, user_topics
+from archie_db import changes, models, pipeline, takes, user_topics
 from sqlalchemy import orm
 
 from archie_api import deps
@@ -159,11 +159,10 @@ class SeedCardSetRequest(card_set_tools.CardSetIn):
     about_source_id: uuid.UUID | None = None
     follow_up: str | None = None
 
-    @pydantic.field_validator("cheat_sheet")
-    @classmethod
-    def _cheat_sheet(cls, text: str, info: pydantic.ValidationInfo) -> str:
+    @pydantic.model_validator(mode="after")
+    def _has_cheat_sheet(self) -> SeedCardSetRequest:
         # Replaces the tool's check: whether it may be empty depends on the chat, which the route checks.
-        return text.strip()
+        return self
 
 
 @router.post("/card-sets")
@@ -175,7 +174,7 @@ def seed_card_set(
     """Add a `Make cards` question and an answer carrying the card set to the chat, as a real answer would."""
     changes.lock_user_writes(db, user.id)
     conversation = _seed_conversation(db, user=user, request=request)
-    if not request.cheat_sheet and context.card_source_title(db, conversation=conversation) is None:
+    if request.cards and not request.cheat_sheet and context.card_source_title(db, conversation=conversation) is None:
         raise fastapi.HTTPException(status_code=422, detail="cheat_sheet: must not be blank outside an item's chat")
 
     _seed_message(db, user=user, conversation=conversation, role=models.MessageRole.USER, text=MAKE_CARDS_MESSAGE)
@@ -183,6 +182,7 @@ def seed_card_set(
         db, user=user, conversation=conversation, role=models.MessageRole.ASSISTANT,
         text=f"Here are cards on {request.title}.",
     )  # fmt: skip
+    held_titles = card_set_tools.held_take_titles(db, user_id=user.id, card_set=request)
     proposal = card_set_tools.add_proposal(
         db,
         user_id=user.id,
@@ -190,6 +190,7 @@ def seed_card_set(
         message_id=answer.id,
         proposal_id=uuid.uuid4(),
         card_set=request,
+        held_titles=held_titles,
         created_at=datetime.datetime.now(tz=datetime.UTC),
     )
     if request.follow_up:
@@ -203,6 +204,33 @@ def seed_card_set(
     db.commit()
     db.refresh(proposal)
     return schemas.CardSetProposalOut.model_validate(proposal)
+
+
+class SeedTakeFactsRequest(pydantic.BaseModel):
+    """Facts for one of the user's takes, as the worker's look-up writes them, so Maestro needs no model or search."""
+
+    __test__ = False
+
+    title: str
+    facts: list[dict[str, str]]
+
+
+@router.post("/take-facts", status_code=204)
+def seed_take_facts(
+    request: SeedTakeFactsRequest,
+    db: Annotated[orm.Session, fastapi.Depends(deps.get_db)],
+    user: Annotated[models.User, fastapi.Depends(deps.current_user)],
+) -> None:
+    """Finish the look-up of the live take with this title; 404 when there is none."""
+    changes.lock_user_writes(db, user.id)
+    take = next((held for held in takes.live_takes(db, user_id=user.id) if held.title == request.title), None)
+    if take is None:
+        raise fastapi.HTTPException(status_code=404, detail="take not found")
+
+    take.facts = [dict(fact) for fact in request.facts]
+    take.facts_status = models.TakeFactsStatus.READY.value
+    changes.touch(take)
+    db.commit()
 
 
 class SeedCardChangesRequest(pydantic.BaseModel):

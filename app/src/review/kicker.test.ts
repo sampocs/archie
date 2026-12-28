@@ -1,18 +1,10 @@
 import { cardKicker, chatItemLine } from "./kicker";
-import { cardRow, conversationRow, reviewData, sourceRow, takeRow } from "./testCards";
+import { cardRow, conversationRow, reviewData, sourceRow } from "./testCards";
 
 describe("cardKicker", () => {
-  const data = reviewData([], { takes: [takeRow({ id: "k1", kind: "opinion" }), takeRow({ id: "k2" })] });
-  const takeCard = (takeId: string) => cardRow({ sourceId: null, takeId, kind: "take" });
-
-  it("reads Your take · <kind> in the kind's colour for a take card", () => {
-    expect(cardKicker(takeCard("k1"), data)).toEqual({ label: "Your take", suffix: "Opinion", domain: "History" });
-    expect(cardKicker(takeCard("k2"), data)).toEqual({ label: "Your take", suffix: "Talking point", domain: "Startups" });
-    expect(cardKicker(takeCard("gone"), data)).toEqual({
-      label: "Your take",
-      suffix: "Talking point",
-      domain: "Startups",
-    });
+  it("reads Your take in the takes' colour for a take card", () => {
+    const card = cardRow({ sourceId: null, takeId: "k1", kind: "take" });
+    expect(cardKicker(card, reviewData([]))).toEqual({ label: "Your take", suffix: undefined, domain: "History" });
   });
 
   it("reads From Ask in the about item's colour for a chat card, else Other", () => {
@@ -33,7 +25,7 @@ describe("cardKicker", () => {
   });
 
   it("reads the kind in the source's domain colour for a source card", () => {
-    expect(cardKicker(cardRow({}), data)).toEqual({ label: undefined, suffix: "Concept", domain: "AI" });
+    expect(cardKicker(cardRow({}), reviewData([]))).toEqual({ label: undefined, suffix: "Concept", domain: "AI" });
   });
 });
 

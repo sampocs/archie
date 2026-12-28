@@ -314,8 +314,8 @@ def test_the_system_prompt_keeps_its_replay_prefix_and_states_the_owners_today()
     """Cassettes replay by the first 60 characters, so the date must come after them; the day is the owner's."""
     # 02:00 UTC on Sunday is still Saturday evening in New York.
     sunday_utc = datetime.datetime(2026, 11, 8, 2, tzinfo=datetime.UTC)
-    in_new_york = prompts.system_prompt(about=None, web_required=False, now=sunday_utc.astimezone(NEW_YORK))
-    in_utc = prompts.system_prompt(about=None, web_required=False, now=sunday_utc)
+    in_new_york = prompts.system_prompt(about=None, takes=None, web_required=False, now=sunday_utc.astimezone(NEW_YORK))
+    in_utc = prompts.system_prompt(about=None, takes=None, web_required=False, now=sunday_utc)
 
     assert in_new_york[:60] == in_utc[:60] == prompts.ASK_SYSTEM[:60]
     assert "Today is Saturday 7 November 2026 (America/New_York)." in in_new_york

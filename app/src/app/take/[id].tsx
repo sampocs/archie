@@ -123,7 +123,7 @@ export default function TakeScreen() {
         {take.counterpoint ? (
           <View testID="take-counterpoint" style={{ gap: theme.spacing.xs }}>
             <Text variant="headline">Counterpoint</Text>
-            <Text>{take.counterpoint}</Text>
+            <Text variant="readingBody">{take.counterpoint}</Text>
           </View>
         ) : null}
         <FactsSection take={take} />

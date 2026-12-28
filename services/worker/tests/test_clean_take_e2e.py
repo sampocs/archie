@@ -144,6 +144,8 @@ def test_a_rambling_dictation_becomes_a_short_take_in_its_own_words(engine: sqla
     version = _version(engine, version_id)
     assert version.body is not None
     assert "## Main points" in version.body
+    # The notes answer an objection; the answer is a point like the others, as the page has its own counterpoint.
+    assert version.body.count("## ") == 1
     assert len([line for line in version.body.splitlines() if line.startswith("- ")]) >= 2
     assert "stablecoin" in version.body.lower()
     assert "bank" in version.body.lower()

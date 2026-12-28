@@ -371,6 +371,43 @@ function ProposedRow({
   );
 }
 
+/** A row's number and its question or claim, whose wrapped lines keep clear of the number. */
+function NumberedTitle({
+  number,
+  text,
+  tone,
+  struck = false,
+}: {
+  number: number;
+  text: string;
+  tone: "ink" | "ink3";
+  struck?: boolean;
+}) {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "baseline",
+        gap: theme.spacing.sm,
+      }}
+    >
+      <Text variant="monoLabel" tone="ink3">{`${number}`}</Text>
+      <Text
+        variant="secondary"
+        tone={tone}
+        style={{
+          flex: 1,
+          fontFamily: fontFamily.semibold,
+          textDecorationLine: struck ? "line-through" : "none",
+        }}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 /** A proposed card: struck through once unticked. */
 function CardRow({
   card,
@@ -403,22 +440,16 @@ function CardRow({
         ) : null
       }
     >
-      <Text variant="secondary" tone={tone}>
-        <Text variant="monoLabel" tone="ink3">{`${index + 1}  `}</Text>
-        <Text
-          style={{
-            fontFamily: fontFamily.semibold,
-            textDecorationLine: kept ? "none" : "line-through",
-          }}
-          tone={tone}
-        >
-          {card.question}
-        </Text>
-      </Text>
+      <NumberedTitle
+        number={index + 1}
+        text={card.question}
+        tone={tone}
+        struck={!kept}
+      />
       <Text variant="secondary" tone={tone}>
         {card.answer}
       </Text>
-      <DetailBullets lines={card.detail} tone="ink3" />
+      <DetailBullets lines={card.detail} tone={kept ? "ink2" : "ink3"} />
     </ProposedRow>
   );
 }
@@ -479,10 +510,7 @@ function TakeRow({
           {joins ? `Adds to your take: ${held.title}` : "New take"}
         </Text>
       ) : null}
-      <Text variant="secondary">
-        <Text variant="monoLabel" tone="ink3">{`${index + 1}  `}</Text>
-        <Text style={{ fontFamily: fontFamily.semibold }}>{take.title}</Text>
-      </Text>
+      <NumberedTitle number={index + 1} text={take.title} tone="ink" />
       <DetailBullets lines={take.reasons} tone="ink2" />
       {take.flag ? (
         <Text

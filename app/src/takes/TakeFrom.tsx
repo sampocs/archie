@@ -27,23 +27,25 @@ export function TakeFrom({ take }: { take: TakeRow }) {
   if (sources.length === 0) return null;
 
   return (
-    <GroupedList testID="take-from" title="From">
-      {sources.map((source) => (
-        <RowPressable
-          key={source.id}
-          testID={`take-from-${source.id}`}
-          onPress={() => router.push({ pathname: "/source/[id]", params: { id: source.id } })}
-          style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
-        >
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text numberOfLines={2}>{source.title ?? source.url}</Text>
-            <Text variant="secondary" tone="ink3" numberOfLines={1}>
-              {[kindLabel(source.kind), source.author].filter(Boolean).join(" · ")}
-            </Text>
-          </View>
-          <Text tone="ink3">›</Text>
-        </RowPressable>
-      ))}
-    </GroupedList>
+    <View style={{ marginTop: theme.spacing.sm }}>
+      <GroupedList testID="take-from" title="From">
+        {sources.map((source) => (
+          <RowPressable
+            key={source.id}
+            testID={`take-from-${source.id}`}
+            onPress={() => router.push({ pathname: "/source/[id]", params: { id: source.id } })}
+            style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.md, paddingVertical: theme.spacing.md }}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text numberOfLines={2}>{source.title ?? source.url}</Text>
+              <Text variant="secondary" tone="ink3" numberOfLines={1}>
+                {[kindLabel(source.kind), source.author].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+            <Text tone="ink3">›</Text>
+          </RowPressable>
+        ))}
+      </GroupedList>
+    </View>
   );
 }

@@ -357,9 +357,9 @@ own words.
 
 Rewrite the notes as markdown:
 - First the thesis, in one plain sentence with no heading.
-- Then a "## Main points" heading and 2-5 bullets, one per point the user makes.
-- Only when the notes answer an objection, end with a heading naming it (for example ## When they say "it's just a \
-casino") and the user's answer in a short paragraph.
+- Then a "## Main points" heading and 2-5 bullets, one per point the user makes. When the notes answer an objection, \
+the user's answer is one of those points, stated as their own reason; never give the objection a heading or a section, \
+since the take's page has its own counterpoint.
 
 Keep only what the user said. Never add a fact, number, name, example or argument that isn't in the notes, never \
 define a term they didn't define, and never make a claim stronger or weaker than they made it: keep their hedges ("I \
@@ -551,7 +551,8 @@ found, not what it means for the take, and never stretch a source past what it s
 with its most telling finding, and never list how one source qualifies another as a fact of its own.
   - source: who says so, in a few words ("Tax Foundation", "Brookings, 2016").
   - url: the page you found it on, copied exactly from your search results. Leave out a fact you have no page for.
-  Prefer official statistics, studies and established outlets over blogs, and recent figures over old ones.
+  Prefer the study, report or statistics themselves over an article about them, established outlets over blogs, and \
+recent figures over old ones. Use a page for one fact only.
 - counterpoint: the strongest honest answer a well-informed person who disagrees would give, in one or two short \
 sentences. Write it to the user in plain words; no "critics say" and no "you might hear".
 

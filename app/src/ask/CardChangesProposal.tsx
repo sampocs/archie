@@ -249,36 +249,36 @@ export function CardChangesProposal({
       <Text variant="secondary" tone="ink2">
         {proposal.description}
       </Text>
-        <View testID="card-changes-list" style={{ gap: theme.spacing.md }}>
-          {setEntries(proposal.changes, itemCards).map((entry) => {
-            if (entry.kind === "unchanged") {
-              return (
-                <UnchangedRow
-                  key={`card-${entry.number}`}
-                  text={`${entry.number}  ${entry.question}`}
-                />
-              );
-            }
-            if (entry.kind === "unchanged-run") {
-              return (
-                <UnchangedRow
-                  key={`run-${entry.from}`}
-                  text={unchangedRunLine(entry.from, entry.to)}
-                />
-              );
-            }
-            const row = proposal.changes[entry.index];
+      <View testID="card-changes-list" style={{ gap: theme.spacing.md }}>
+        {setEntries(proposal.changes, itemCards).map((entry) => {
+          if (entry.kind === "unchanged") {
             return (
-              <ChangeListRow
-                key={entry.index}
-                row={row}
-                index={entry.index}
-                kept={kept[entry.index]}
-                onToggle={() => toggle(entry.index)}
+              <UnchangedRow
+                key={`card-${entry.number}`}
+                text={`${entry.number}  ${entry.question}`}
               />
             );
-          })}
-        </View>
+          }
+          if (entry.kind === "unchanged-run") {
+            return (
+              <UnchangedRow
+                key={`run-${entry.from}`}
+                text={unchangedRunLine(entry.from, entry.to)}
+              />
+            );
+          }
+          const row = proposal.changes[entry.index];
+          return (
+            <ChangeListRow
+              key={entry.index}
+              row={row}
+              index={entry.index}
+              kept={kept[entry.index]}
+              onToggle={() => toggle(entry.index)}
+            />
+          );
+        })}
+      </View>
       <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
         <DecideButtons
           online={online}

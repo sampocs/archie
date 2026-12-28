@@ -25,5 +25,23 @@
       "answer": "Short access tokens without constant logins.",
       "detail": []
     }
+  ],
+  "takes": [
+    {
+      "title": "Most apps should use plain sessions",
+      "reasons": [
+        "Logging someone out has to work at once.",
+        "A store lookup is cheap at most sizes."
+      ],
+      "counterpoint": "A service split over many servers pays for that lookup on every call.",
+      "flag": "Depends on scale"
+    },
+    {
+      "title": "Browsers should drop local storage for secrets",
+      "reasons": [
+        "Any script on the page can read it."
+      ],
+      "counterpoint": "Plenty of apps keep nothing there worth stealing."
+    }
   ]
 }

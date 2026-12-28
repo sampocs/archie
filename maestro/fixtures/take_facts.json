@@ -1,0 +1,17 @@
+{
+  "title": "Most apps should use plain sessions",
+  "facts": [
+    {
+      "side": "for",
+      "fact": "Most web apps run on one database.",
+      "source": "Example survey, 2025",
+      "url": "https://example.org/survey"
+    },
+    {
+      "side": "against",
+      "fact": "Large services check tokens without a lookup.",
+      "source": "Example handbook",
+      "url": "https://example.org/handbook"
+    }
+  ]
+}

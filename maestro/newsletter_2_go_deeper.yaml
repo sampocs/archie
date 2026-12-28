@@ -53,7 +53,7 @@ appId: com.sampocs.archie
 - tapOn:
     id: "card-set-save"
 - extendedWaitUntil:
-    visible: ".*review cards? added from.*"
+    visible: ".*cards?.* saved"
     timeout: 15000
 - tapOn:
     id: "library-narrow"
@@ -71,21 +71,9 @@ appId: com.sampocs.archie
     visible:
       id: "source-cards"
     timeout: 15000
-- assertVisible:
-    id: "source-cards-card"
 - assertVisible: "Your .* cards? on this.*"
 - assertVisible: "What should change?"
 - assertNotVisible:
     id: "chat-user-0"
-- tapOn:
-    id: "source-cards-see-all"
 - assertVisible:
     id: "source-cards-list"
-# The list-or-pager choice is shared with card sets, so put it back for later flows. Its link sits under the list,
-# off-screen when the model wrote more than a few cards.
-- scrollUntilVisible:
-    element:
-      id: "source-cards-one-at-a-time"
-    direction: DOWN
-- tapOn:
-    id: "source-cards-one-at-a-time"

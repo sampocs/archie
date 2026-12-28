@@ -320,9 +320,7 @@ export function cardSetChoice(
 }
 
 /** "Kept 3 of 5 cards · 1 of 2 takes": the muted line under a question that carried Keep ticks. */
-export function choiceLine(
-  choice: Omit<CardSetChoice, "proposal_id">,
-): string {
+export function choiceLine(choice: Omit<CardSetChoice, "proposal_id">): string {
   const parts = [
     ...(choice.card_count > 0
       ? [`${choice.kept.length} of ${cardsWord(choice.card_count)}`]

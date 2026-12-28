@@ -1,0 +1,42 @@
+appId: com.sampocs.archie
+---
+# Run after chat_cards.yaml has saved a take from a chat and run_chat_cards.sh has seeded its facts. Spends nothing on
+# models. The take is in Library → Takes with its reasons, counterpoint, facts and the item it came from, and that
+# item's page lists the take.
+- launchApp
+- tapOn:
+    id: "tab-library"
+- tapOn:
+    id: "filter-takes"
+- assertNotVisible: ".*Browsers should drop local storage for secrets.*"
+- tapOn: ".*Most apps should use plain sessions.*"
+- assertVisible:
+    id: "take-page"
+- assertVisible: ".*Logging someone out has to work at once\\..*"
+- assertVisible:
+    id: "take-counterpoint"
+- assertVisible: "A service split over many servers pays for that lookup on every call."
+# The seeded facts arrive with the next sync.
+- scrollUntilVisible:
+    element:
+      id: "take-fact-1"
+    direction: DOWN
+    timeout: 60000
+- assertVisible: "For: Most web apps run on one database\\. Example survey, 2025"
+- assertVisible: "Against: Large services check tokens without a lookup\\. Example handbook"
+- scrollUntilVisible:
+    element:
+      id: "take-from"
+    direction: DOWN
+    timeout: 10000
+- tapOn: ".*JWT vs session tokens.*"
+- extendedWaitUntil:
+    visible:
+      id: "item-title"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "takes-section"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: ".*Most apps should use plain sessions.*"

@@ -1,7 +1,7 @@
 appId: com.sampocs.archie
 ---
 # Write a take from the add sheet, open it from Library → Takes, edit it into version 2, see Earlier versions and
-# version 1, change its kind, then delete the take.
+# version 1, then delete the take.
 - runFlow: login.yaml
 - tapOn:
     id: "library-add"
@@ -24,8 +24,6 @@ appId: com.sampocs.archie
       id: "take-editor"
     timeout: 5000
 - tapOn:
-    id: "editor-kind-opinion"
-- tapOn:
     id: "editor-title"
 # A title no other flow uses: `make maestro` keeps one user's data across flows.
 - inputText: "Maestro takes flow"
@@ -34,7 +32,7 @@ appId: com.sampocs.archie
 - inputText: "Juniors learn by overhearing. Remote work takes that away."
 - assertVisible:
     id: "editor-hint"
-    text: "Saving makes version 1 and writes this take's cards."
+    text: "Archie looks up facts for and against it after you save."
 - tapOn:
     id: "editor-save"
 - extendedWaitUntil:
@@ -46,6 +44,9 @@ appId: com.sampocs.archie
 - tapOn: ".*Maestro takes flow.*"
 - assertVisible:
     id: "take-page"
+- assertVisible:
+    id: "take-kicker"
+    text: "(?i)your take"
 - assertVisible:
     id: "take-meta"
     text: "(?i).*version 1.*"
@@ -81,14 +82,6 @@ appId: com.sampocs.archie
     id: "version-restore"
 - tapOn:
     id: "screen-back"
-# Change kind is a submenu of the kinds, opened in place.
-- tapOn:
-    id: "take-more"
-- tapOn: "Change kind"
-- tapOn: "Talking point"
-- assertVisible:
-    id: "take-kicker"
-    text: "(?i).*talking point.*"
 - tapOn:
     id: "take-more"
 - tapOn: "Delete take"

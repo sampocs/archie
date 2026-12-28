@@ -85,11 +85,7 @@ export function CardSetProposal({
   const cardSet = useCardSetRow(streamed.id) ?? streamed;
   const block = cardSetBlock(cardSet, replacedLive);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const { busy, save, discard } = useCardSetDecision(
-    cardSet,
-    picks,
-    onToast,
-  );
+  const { busy, save, discard } = useCardSetDecision(cardSet, picks, onToast);
   const id = cardSet.id;
 
   // A set that is over without a save: "Earlier proposal · Replaced" or "Cheat sheet · … · Discarded" ("Cards · … ·
@@ -189,7 +185,9 @@ export function CardSetProposal({
             index={index}
             kept={picks.cards[index]}
             onToggle={() => toggle("cards", index)}
-            onSwitch={canAsk ? () => onAsk(switchMessage("cards", index)) : null}
+            onSwitch={
+              canAsk ? () => onAsk(switchMessage("cards", index)) : null
+            }
           />
         ))}
         {cardSet.cards.length > 0 && cardSet.takes.length > 0 ? (
@@ -207,7 +205,9 @@ export function CardSetProposal({
             asNew={picks.asNew[index]}
             onToggle={() => toggle("takes", index)}
             onToggleNew={() => toggle("asNew", index)}
-            onSwitch={canAsk ? () => onAsk(switchMessage("takes", index)) : null}
+            onSwitch={
+              canAsk ? () => onAsk(switchMessage("takes", index)) : null
+            }
           />
         ))}
       </View>

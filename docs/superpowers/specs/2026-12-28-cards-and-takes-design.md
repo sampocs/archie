@@ -13,7 +13,7 @@ cards, and the owner ticks. There is no separate step for it and no box to type 
 
 - One list, everything visible and editable at once, in two sections: **Cards** ("Untick what you don't need") and
   **Takes** ("Tick what you agree with"). The one-at-a-time view is gone here, in card changes and in Edit cards.
-- Suggested cards start ticked. Suggested takes start unticked, three at most and none when the piece argues nothing; a
+- Suggested cards start ticked. Suggested takes start unticked, four at most and none when the piece argues nothing; a
   take the owner asked for starts ticked.
 - A shaky claim carries a few words of warning ("Evidence is mixed"), from what the model already knows.
 - **Make it a take / Make it a card** on a row sends that request to the chat, since the wording has to change with the

@@ -36,7 +36,7 @@ TOOL_NAMES = frozenset({PROPOSE_CARDS})
 MAX_TITLE_CHARACTERS = 120
 MAX_CHEAT_SHEET_CHARACTERS = 20_000
 MAX_CARDS = 10
-# The prompt asks for about three suggestions; the rest is room for ones the owner asks for.
+# The prompt asks for up to four suggestions; the rest is room for ones the owner asks for.
 MAX_TAKES = 6
 MAX_TAKE_REASONS = 5
 MAX_REASON_CHARACTERS = 400

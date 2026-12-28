@@ -131,7 +131,7 @@ def test_analyze_and_primer_together_make_the_source_ready(engine: sqlalchemy.En
     [primer] = _artifacts(engine, source_id, models.ArtifactKind.PRIMER)
     assert primer.is_current
     assert primer.model == llm.SONNET
-    assert primer.prompt_version == prompts.PRIMER_PROMPT_VERSION == "primer-v4"
+    assert primer.prompt_version == prompts.PRIMER_PROMPT_VERSION == "primer-v5"
     assert primer.content["markdown"].strip().startswith("#")
     assert "<foundation_cards>" not in primer.content["markdown"]
 

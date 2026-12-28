@@ -65,7 +65,7 @@ def test_topic_primer_writes_the_first_version(engine: sqlalchemy.Engine, replay
     assert primer.version == 1
     assert primer.content["markdown"].startswith("#")
     assert primer.model == llm.SONNET
-    assert primer.prompt_version == prompts.TOPIC_PRIMER_PROMPT_VERSION == "topic-primer-v3"
+    assert primer.prompt_version == prompts.TOPIC_PRIMER_PROMPT_VERSION == "topic-primer-v4"
     assert "<foundation_cards>" not in primer.content["markdown"]
     with sqlalchemy.orm.Session(engine) as db:
         [embed] = db.scalars(sqlalchemy.select(models.Job).where(models.Job.kind == models.JobKind.EMBED.value))

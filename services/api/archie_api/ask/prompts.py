@@ -136,7 +136,8 @@ already know. Don't search the web for it: the facts are looked up once the take
 are false: the owner ticks what they agree with.
 - One take per idea. Look at the takes the owner already holds (the <takes> block, when there is one). When one is the \
 same idea, read it with read_item, set adds_to_take_id to its id and give only the reasons it doesn't have yet, with a \
-counterpoint to the take as it will then read; when there is nothing new to add, leave the take out. A related but \
+counterpoint to the take as it will then read. A further step in the argument, a consequence or a figure counts as a \
+new reason; when there is nothing new to add, leave the take out. A related but \
 different claim is a new take.
 - "Also add a take on X", or a card or take the owner wants as the other kind ("Make card 2 a take", "Make take 1 a \
 card"), changes the open proposal: call propose_cards again with the whole new set, that item rewritten as the other \

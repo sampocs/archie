@@ -1,6 +1,5 @@
 import {
   allKept,
-  asCardSetMode,
   cardSetBlock,
   cardSetChoice,
   cardSetValues,
@@ -8,18 +7,19 @@ import {
   hasCheatSheet,
   keptIndices,
   opensByGoingBack,
-  pageLabel,
+  pickRows,
+  picksOf,
   saveLabel,
   savedToast,
-  seededTicks,
   shownCardSetStatus,
-  stepPage,
+  startingPicks,
   storedChoice,
   ticksOf,
   toggleKept,
   viewOfCardSetRow,
   viewOfCardSetWire,
   type CardSetView,
+  type ProposedTake,
 } from "./cardSets";
 
 const cards = [
@@ -48,33 +48,58 @@ const view = (overrides: Partial<CardSetView>): CardSetView => ({
   title: "JWT vs session tokens",
   cheatSheet: "## The difference",
   cards,
+  takes: [],
   status: "proposed",
   savedSourceId: null,
   kept: null,
+  keptTakes: null,
   ...overrides,
 });
 
-describe("keeping cards and the Save count", () => {
-  it("starts with every card kept, and Save counts them all", () => {
-    const kept = allKept(cards.length);
-    expect(keptIndices(kept)).toEqual([0, 1, 2]);
-    expect(saveLabel(keptIndices(kept).length, false)).toBe("Save 3");
-  });
+const suggested: ProposedTake = {
+  title: "Student loans pushed up tuition",
+  reasons: ["Lenders carry no risk."],
+  counterpoint: "State funding fell too.",
+  flag: "Evidence is mixed",
+  ticked: false,
+  adds_to: null,
+};
+const askedFor: ProposedTake = {
+  ...suggested,
+  title: "Rules lock young people out",
+  flag: "",
+  ticked: true,
+  adds_to: { id: "k1", title: "The ladder is broken" },
+};
+const picks = (cardTicks: boolean[], takeTicks: boolean[] = []) => ({
+  cards: cardTicks,
+  takes: takeTicks,
+  asNew: takeTicks.map(() => false),
+});
 
+describe("keeping cards and takes, and the Save count", () => {
   it("unticking a card drops it from what Save sends, and ticking it again brings it back", () => {
     const unticked = toggleKept(allKept(cards.length), 1);
     expect(keptIndices(unticked)).toEqual([0, 2]);
-    expect(saveLabel(keptIndices(unticked).length, false)).toBe("Save 2");
     expect(keptIndices(toggleKept(unticked, 1))).toEqual([0, 1, 2]);
   });
 
-  it("reads Update when the chat already saved its item", () => {
-    expect(saveLabel(2, true)).toBe("Update 2");
+  it("names what Save keeps, leaving out a part with nothing ticked", () => {
+    expect(saveLabel(picks([true, true, true], [false, true]), false)).toBe(
+      "Save 3 cards, 1 take",
+    );
+    expect(saveLabel(picks([true, false], [false]), false)).toBe("Save 1 card");
+    expect(saveLabel(picks([false], [true, true]), true)).toBe(
+      "Update 2 takes",
+    );
+    expect(saveLabel(picks([false], [false]), false)).toBe("Save");
   });
 
-  it("keeps nothing once every card is unticked", () => {
-    const none = [0, 1, 2].reduce(toggleKept, allKept(cards.length));
-    expect(keptIndices(none)).toEqual([]);
+  it("toasts what was saved", () => {
+    expect(savedToast(picks([true, true, true], [true, true]))).toBe(
+      "3 cards and 2 takes saved",
+    );
+    expect(savedToast(picks([true], [false]))).toBe("1 card saved");
   });
 });
 
@@ -94,19 +119,41 @@ describe("the ticks the next question carries", () => {
     ).toEqual([true, false, true]);
   });
 
-  it("carries the kept indices out of the card count only when some card is unticked", () => {
-    expect(cardSetChoice(view({}), [true, false, true])).toEqual({
+  it("carries the kept indices only when a tick differs from how the set was proposed", () => {
+    expect(cardSetChoice(view({}), picks([true, false, true]))).toEqual({
       proposal_id: "cs1",
       kept: [0, 2],
       card_count: 3,
     });
-    expect(cardSetChoice(view({}), [false, false, false])).toEqual({
+    expect(cardSetChoice(view({}), picks([true, true, true]))).toBeNull();
+    expect(cardSetChoice(null, null)).toBeNull();
+
+    const set = view({ takes: [suggested, askedFor] });
+    const every = [true, true, true];
+    expect(cardSetChoice(set, picks(every, [false, true]))).toBeNull();
+    expect(cardSetChoice(set, picks(every, [true, true]))).toEqual({
       proposal_id: "cs1",
-      kept: [],
+      kept: [0, 1, 2],
       card_count: 3,
+      kept_takes: [0, 1],
+      take_count: 2,
     });
-    expect(cardSetChoice(view({}), [true, true, true])).toBeNull();
-    expect(cardSetChoice(null, [])).toBeNull();
+  });
+
+  it("reads stored take ticks back for the Kept line", () => {
+    const choice = {
+      proposal_id: "cs1",
+      kept: [0, 2],
+      card_count: 3,
+      kept_takes: [1],
+      take_count: 2,
+    };
+    const stored = storedChoice(JSON.stringify([{ card_set_choice: choice }]));
+    expect(stored).toEqual(choice);
+    expect(choiceLine(choice)).toBe("Kept 2 of 3 cards · 1 of 2 takes");
+    expect(
+      choiceLine({ kept: [], card_count: 0, kept_takes: [0], take_count: 1 }),
+    ).toBe("Kept 1 of 1 take");
   });
 
   it("reads a question's stored ticks back for its Kept line, and nothing from an answer or a plain question", () => {
@@ -142,27 +189,6 @@ describe("the ticks the next question carries", () => {
       ),
     ).toBeNull();
     expect(storedChoice("not json")).toBeNull();
-  });
-});
-
-describe("the pager", () => {
-  it("steps one card at a time, held to the first and last", () => {
-    expect(stepPage(0, 1, 5)).toBe(1);
-    expect(stepPage(4, 1, 5)).toBe(4);
-    expect(stepPage(0, -1, 5)).toBe(0);
-    expect(stepPage(3, -1, 5)).toBe(2);
-  });
-
-  it("labels the page one-based", () => {
-    expect(pageLabel(0, 5)).toBe("1 / 5");
-    expect(pageLabel(3, 5)).toBe("4 / 5");
-  });
-
-  it("remembers only a list choice; anything else is one at a time", () => {
-    expect(asCardSetMode("list")).toBe("list");
-    expect(asCardSetMode("pager")).toBe("pager");
-    expect(asCardSetMode(null)).toBe("pager");
-    expect(asCardSetMode("grid")).toBe("pager");
   });
 });
 
@@ -209,20 +235,20 @@ describe("cardSetBlock", () => {
     });
   });
 
-  it("says how many cards a saved set kept, and links its item", () => {
+  it("says what a saved set kept, and links its item", () => {
     expect(
       cardSetBlock(
         view({ status: "saved", kept: [0, 2], savedSourceId: "s9" }),
       ),
     ).toEqual({
       kind: "saved",
-      line: "✓ Saved · 2 cards in review",
+      line: "✓ Saved · 2 cards",
       itemId: "s9",
     });
     expect(
-      cardSetBlock(view({ status: "saved", kept: [1], savedSourceId: "s9" })),
+      cardSetBlock(view({ status: "saved", kept: [1], keptTakes: [0, 1] })),
     ).toMatchObject({
-      line: "✓ Saved · 1 card in review",
+      line: "✓ Saved · 1 card, 2 takes",
     });
   });
 });
@@ -232,11 +258,6 @@ describe("a note's set", () => {
     expect(hasCheatSheet(view({ cheatSheet: "" }))).toBe(false);
     expect(hasCheatSheet(view({ cheatSheet: "  \n" }))).toBe(false);
     expect(hasCheatSheet(view({}))).toBe(true);
-  });
-
-  it("toasts that its cards joined review, where a chat's set went to Library", () => {
-    expect(savedToast(view({ cheatSheet: "" }))).toBe("Added to review");
-    expect(savedToast(view({}))).toBe("Saved to Library");
   });
 });
 
@@ -251,6 +272,8 @@ describe("stored rows", () => {
     status: "saved",
     saved_source_id: "s9",
     kept: [0, 2],
+    takes: [suggested, askedFor],
+    kept_takes: [1],
     created_at: "2026-11-09T10:00:00Z",
     updated_at: "2026-11-09T10:05:00Z",
     change_seq: 7,
@@ -267,6 +290,18 @@ describe("stored rows", () => {
       status: "saved",
       savedSourceId: "s9",
       kept: [0, 2],
+      takes: [suggested, askedFor],
+      keptTakes: [1],
+    });
+  });
+
+  it("reads a set from a server that knows no takes as having none", () => {
+    const { takes: _takes, kept_takes: _kept, ...older } = pulled;
+    const row = { id: older.id, ...cardSetValues(older) };
+    expect(viewOfCardSetRow(row)).toMatchObject({ takes: [], keptTakes: null });
+    expect(viewOfCardSetWire(older)).toMatchObject({
+      takes: [],
+      keptTakes: null,
     });
   });
 
@@ -318,53 +353,77 @@ describe("opensByGoingBack", () => {
   });
 });
 
-describe("seededTicks", () => {
-  const asked = (proposalId: string, kept: number[], cardCount = 3) => ({
+describe("startingPicks", () => {
+  const asked = (choice: {
+    proposal_id: string;
+    kept: number[];
+    card_count?: number;
+    kept_takes?: number[];
+    take_count?: number;
+  }) => ({
     role: "user",
     segments: JSON.stringify([
-      {
-        card_set_choice: {
-          proposal_id: proposalId,
-          kept,
-          card_count: cardCount,
-        },
-      },
+      { card_set_choice: { card_count: 3, ...choice } },
     ]),
+  });
+  const answered = { role: "assistant", segments: null };
+
+  it("starts every card kept and only the takes the owner asked for", () => {
+    const set = view({ takes: [suggested, askedFor] });
+    expect(picksOf({}, [], set)).toEqual({
+      cards: [true, true, true],
+      takes: [false, true],
+      asNew: [false, false],
+    });
   });
 
   it("takes the latest question's choice for this set", () => {
+    const set = view({ takes: [suggested, askedFor] });
     const messages = [
-      asked("cs1", [0]),
-      { role: "assistant", segments: null },
-      asked("cs1", [0, 2]),
+      asked({ proposal_id: "cs1", kept: [0] }),
+      answered,
+      asked({
+        proposal_id: "cs1",
+        kept: [0, 2],
+        kept_takes: [0],
+        take_count: 2,
+      }),
     ];
-    expect(seededTicks(messages, view({}))).toEqual([true, false, true]);
+    expect(startingPicks(messages, set, "cards")).toEqual([true, false, true]);
+    expect(startingPicks(messages, set, "takes")).toEqual([true, false]);
   });
 
-  it("ignores a choice for another set or for a different card count", () => {
-    expect(
-      seededTicks([asked("cs1", [1]), asked("other", [0])], view({})),
-    ).toBeNull();
-    expect(
-      seededTicks([asked("cs1", [1]), asked("cs1", [0], 2)], view({})),
-    ).toBeNull();
+  it("ignores a choice for another set, or for other counts of cards or takes", () => {
+    const every = [true, true, true];
+    const choices = [
+      asked({ proposal_id: "other", kept: [0] }),
+      asked({ proposal_id: "cs1", kept: [0], card_count: 2 }),
+      asked({ proposal_id: "cs1", kept: [0], kept_takes: [], take_count: 1 }),
+    ];
+    for (const choice of choices)
+      expect(startingPicks([choice], view({}), "cards")).toEqual(every);
   });
 
   it("forgets older unticks once a later question went with every card ticked", () => {
     const messages = [
-      asked("cs1", [0, 2]),
-      { role: "assistant", segments: null },
+      asked({ proposal_id: "cs1", kept: [0, 2] }),
+      answered,
       { role: "user", segments: null },
     ];
-    expect(seededTicks(messages, view({}))).toBeNull();
+    expect(startingPicks(messages, view({}), "cards")).toEqual([
+      true,
+      true,
+      true,
+    ]);
   });
 
-  it("is null when no question carried ticks for the set", () => {
-    expect(
-      seededTicks(
-        [asked("other", [0]), { role: "user", segments: null }],
-        view({}),
-      ),
-    ).toBeNull();
+  it("keeps the ticks of a set's cards and takes apart", () => {
+    const set = view({ takes: [suggested, askedFor] });
+    const ticks = { [pickRows(set, "takes").id]: [true, true] };
+    expect(picksOf(ticks, [], set)).toEqual({
+      cards: [true, true, true],
+      takes: [true, true],
+      asNew: [false, false],
+    });
   });
 });

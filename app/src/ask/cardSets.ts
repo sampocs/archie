@@ -1,6 +1,7 @@
 import type * as schema from "@/db/schema";
 import { cardsWord } from "@/review/labels";
-import type { PulledCardSetProposal } from "@/sync/engine";
+import { takesWord } from "@/takes/takes";
+import type { ProposedTake, PulledCardSetProposal } from "@/sync/engine";
 
 import { segmentValue } from "./cardPick";
 
@@ -11,6 +12,7 @@ export type ProposedCard = {
   answer: string;
   detail: string[];
 };
+export type { ProposedTake };
 export type CardSetRow = typeof schema.cardSetProposals.$inferSelect;
 
 // The `cards` event's data is the row as the pull sends it.
@@ -22,13 +24,20 @@ export type CardSetView = {
   title: string;
   cheatSheet: string;
   cards: ProposedCard[];
+  takes: ProposedTake[];
   status: CardSetStatus;
   savedSourceId: string | null;
   kept: number[] | null;
+  keptTakes: number[] | null;
 };
 
-/** One card per page, or every card in a numbered list; the phone remembers the owner's choice. */
-export type CardSetMode = "pager" | "list";
+/** What the owner has ticked on a set: a tick per card and per take, and which takes to save as new ones. */
+export type CardSetPicks = {
+  cards: boolean[];
+  takes: boolean[];
+  asNew: boolean[];
+};
+export type PickPart = keyof CardSetPicks;
 
 /** Whether a saved set's Open should go back: the chat was opened from that same item's page, which is still below it. */
 export function opensByGoingBack(
@@ -59,9 +68,11 @@ export function viewOfCardSetRow(row: CardSetRow): CardSetView | null {
     title: row.title,
     cheatSheet: row.cheatSheet,
     cards: parseCards(row.cards),
+    takes: takesIn(parseJson(row.takes)),
     status: row.status as CardSetStatus,
     savedSourceId: row.savedSourceId,
     kept: parseKept(row.kept),
+    keptTakes: parseKept(row.keptTakes),
   };
 }
 
@@ -71,11 +82,13 @@ export function viewOfCardSetWire(wire: CardSetWire): CardSetView {
     title: wire.title,
     cheatSheet: wire.cheat_sheet,
     cards: wire.cards.map(withDetail),
+    takes: takesIn(wire.takes),
     status: STATUSES.has(wire.status)
       ? (wire.status as CardSetStatus)
       : "proposed",
     savedSourceId: wire.saved_source_id,
     kept: wire.kept,
+    keptTakes: wire.kept_takes ?? null,
   };
 }
 
@@ -89,9 +102,11 @@ export function cardSetValues(
     title: row.title,
     cheatSheet: row.cheat_sheet,
     cards: JSON.stringify(row.cards),
+    takes: JSON.stringify(row.takes ?? []),
     status: row.status,
     savedSourceId: row.saved_source_id,
     kept: row.kept === null ? null : JSON.stringify(row.kept),
+    keptTakes: row.kept_takes ? JSON.stringify(row.kept_takes) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -131,7 +146,11 @@ export function cardSetBlock(
     case "replaced":
       return { kind: "collapsed", left: "Earlier proposal", right: "Replaced" };
     case "discarded": {
-      const what = hasCheatSheet(view) ? "Cheat sheet" : "Cards";
+      const what = hasCheatSheet(view)
+        ? "Cheat sheet"
+        : view.cards.length > 0
+          ? "Cards"
+          : "Takes";
       return {
         kind: "collapsed",
         left: `${what} · ${view.title}`,
@@ -146,9 +165,24 @@ export function hasCheatSheet(view: Pick<CardSetView, "cheatSheet">): boolean {
   return view.cheatSheet.trim() !== "";
 }
 
-/** The toast after Save: a chat's set goes to Library as an item, a note's set only adds cards to the note. */
-export function savedToast(view: Pick<CardSetView, "cheatSheet">): string {
-  return hasCheatSheet(view) ? "Saved to Library" : "Added to review";
+/** "3 cards and 2 takes saved": the toast after Save. */
+export function savedToast(picks: CardSetPicks): string {
+  return `${keptParts(picks).join(" and ")} saved`;
+}
+
+/** What would be saved, in words, leaving out a part with nothing kept: ["3 cards", "2 takes"]. */
+function keptParts(picks: Pick<CardSetPicks, "cards" | "takes">): string[] {
+  const cards = keptIndices(picks.cards).length;
+  const takes = keptIndices(picks.takes).length;
+  return [
+    ...(cards > 0 ? [cardsWord(cards)] : []),
+    ...(takes > 0 ? [takesWord(takes)] : []),
+  ];
+}
+
+/** How many cards and takes would be saved; Save is off at none. */
+export function keptTotal(picks: CardSetPicks): number {
+  return keptIndices(picks.cards).length + keptIndices(picks.takes).length;
 }
 
 /** Every card starts kept; a new proposal has a new id, so its ticks start over. */
@@ -173,7 +207,7 @@ export type TickedSet = { id: string; cards: readonly unknown[] };
 
 /**
  * A set's ticks as the owner left them; one never touched this visit (or whose cards changed) falls back to the ticks
- * an earlier question stored (`seededTicks`), then to every card kept.
+ * an earlier question stored (`startingPicks`), then to every card kept.
  */
 export function ticksOf(
   ticks: CardSetTicks,
@@ -185,53 +219,119 @@ export function ticksOf(
   return seeded ?? allKept(view.cards.length);
 }
 
+/** One part of a set as rows with a tick each, under an id of its own: the parts' ticks live side by side. */
+export function pickRows(
+  view: Pick<CardSetView, "id" | "cards" | "takes">,
+  part: PickPart,
+): TickedSet {
+  return part === "cards"
+    ? { id: view.id, cards: view.cards }
+    : { id: `${view.id}:${part}`, cards: view.takes };
+}
+
 /**
- * The ticks the latest question carried for this set, for a screen that remounted and lost its own. Only the newest
- * question counts: one sent with every card ticked stores no choice, so an older question's unticks must not come back.
- * Null when the newest question carried no choice for this set and this many cards.
+ * How a part starts before the owner touches it this visit: the ticks the latest question stored, else every card kept
+ * and only the takes they asked for, since a suggested opinion is theirs only once they tick it.
  */
-export function seededTicks(
+export function startingPicks(
   messages: { role: string; segments: string | null }[],
-  view: Pick<CardSetView, "id" | "cards">,
-): boolean[] | null {
+  view: Pick<CardSetView, "id" | "cards" | "takes">,
+  part: PickPart,
+): boolean[] {
+  const choice = seededChoice(messages, view);
+  switch (part) {
+    case "cards":
+      return choice
+        ? view.cards.map((_, index) => choice.kept.includes(index))
+        : allKept(view.cards.length);
+    case "takes":
+      return view.takes.map((take, index) =>
+        choice?.kept_takes ? choice.kept_takes.includes(index) : take.ticked,
+      );
+    case "asNew":
+      return view.takes.map(() => false);
+  }
+}
+
+/** A set's ticks as they stand, part by part. */
+export function picksOf(
+  ticks: CardSetTicks,
+  messages: { role: string; segments: string | null }[],
+  view: Pick<CardSetView, "id" | "cards" | "takes">,
+): CardSetPicks {
+  const of = (part: PickPart) =>
+    ticksOf(ticks, pickRows(view, part), startingPicks(messages, view, part));
+  return { cards: of("cards"), takes: of("takes"), asNew: of("asNew") };
+}
+
+/**
+ * The choice the latest question carried for this set, for a screen that remounted and lost its own. Only the newest
+ * question counts: one sent with every card ticked stores no choice, so an older question's unticks must not come back.
+ * Null when the newest question carried no choice for this set and this many cards and takes.
+ */
+function seededChoice(
+  messages: { role: string; segments: string | null }[],
+  view: Pick<CardSetView, "id" | "cards" | "takes">,
+): CardSetChoice | null {
   const newest = messages.findLast((message) => message.role === "user");
   const choice = newest ? storedChoice(newest.segments) : null;
   if (
     choice?.proposal_id !== view.id ||
-    choice.card_count !== view.cards.length
+    choice.card_count !== view.cards.length ||
+    (choice.take_count ?? 0) !== view.takes.length
   )
     return null;
-  return view.cards.map((_, index) => choice.kept.includes(index));
+  return choice;
 }
 
 /**
  * The Keep ticks a question carries (`card_set_choice`, as a question's stored segment holds them): the open set's kept
- * indices out of its card count. The server takes `proposal_id` and `kept`.
+ * indices out of its card count, and out of its take count when it has takes. The server counts for itself.
  */
 export type CardSetChoice = {
   proposal_id: string;
   kept: number[];
   card_count: number;
+  kept_takes?: number[];
+  take_count?: number;
 };
 
-/** What the next question carries for the chat's open set: nothing when there is none or every card is still kept. */
+/** What the next question carries for the chat's open set: nothing when there is none or its ticks are as proposed. */
 export function cardSetChoice(
-  view: Pick<CardSetView, "id"> | null,
-  kept: boolean[],
+  view: Pick<CardSetView, "id" | "takes"> | null,
+  picks: CardSetPicks | null,
 ): CardSetChoice | null {
-  if (!view || kept.every(Boolean)) return null;
+  if (!view || !picks) return null;
+  const takesAsProposed = view.takes.every(
+    (take, index) => take.ticked === picks.takes[index],
+  );
+  if (picks.cards.every(Boolean) && takesAsProposed) return null;
   return {
     proposal_id: view.id,
-    kept: keptIndices(kept),
-    card_count: kept.length,
+    kept: keptIndices(picks.cards),
+    card_count: picks.cards.length,
+    ...(view.takes.length > 0
+      ? {
+          kept_takes: keptIndices(picks.takes),
+          take_count: view.takes.length,
+        }
+      : {}),
   };
 }
 
-/** "Kept 3 of 5 cards": the muted line under a question that carried Keep ticks. */
+/** "Kept 3 of 5 cards · 1 of 2 takes": the muted line under a question that carried Keep ticks. */
 export function choiceLine(
-  choice: Pick<CardSetChoice, "kept" | "card_count">,
+  choice: Omit<CardSetChoice, "proposal_id">,
 ): string {
-  return `Kept ${choice.kept.length} of ${cardsWord(choice.card_count)}`;
+  const parts = [
+    ...(choice.card_count > 0
+      ? [`${choice.kept.length} of ${cardsWord(choice.card_count)}`]
+      : []),
+    ...(choice.kept_takes && choice.take_count
+      ? [`${choice.kept_takes.length} of ${takesWord(choice.take_count)}`]
+      : []),
+  ];
+  return `Kept ${parts.join(" · ")}`;
 }
 
 /** The Keep ticks a stored question carried; null for one without them (or anything malformed). */
@@ -239,7 +339,8 @@ export function storedChoice(segments: string | null): CardSetChoice | null {
   // A question asked from review's card sheet also stores its picked cards beside the ticks.
   const choice = segmentValue(segments, "card_set_choice");
   if (typeof choice !== "object" || choice === null) return null;
-  const { proposal_id, kept, card_count } = choice as Record<string, unknown>;
+  const { proposal_id, kept, card_count, kept_takes, take_count } =
+    choice as Record<string, unknown>;
   if (
     typeof proposal_id !== "string" ||
     typeof card_count !== "number" ||
@@ -247,32 +348,53 @@ export function storedChoice(segments: string | null): CardSetChoice | null {
   )
     return null;
   if (!kept.every((index) => typeof index === "number")) return null;
-  return { proposal_id, kept: kept as number[], card_count };
+  const stored = { proposal_id, kept: kept as number[], card_count };
+  const hasTakes =
+    typeof take_count === "number" &&
+    Array.isArray(kept_takes) &&
+    kept_takes.every((index) => typeof index === "number");
+  return hasTakes
+    ? { ...stored, kept_takes: kept_takes as number[], take_count }
+    : stored;
 }
 
-/** "Save 4", or "Update 4" when this chat already saved its item (a save then updates that item). */
-export function saveLabel(keptCount: number, updating: boolean): string {
-  return `${updating ? "Update" : "Save"} ${keptCount}`;
+/** "Save 3 cards, 2 takes", or "Update …" when this chat already saved its item (a save then updates that item). */
+export function saveLabel(picks: CardSetPicks, updating: boolean): string {
+  return [updating ? "Update" : "Save", keptParts(picks).join(", ")]
+    .join(" ")
+    .trim();
 }
 
-/** The pager's next page, held to the first and last card. */
-export function stepPage(page: number, delta: number, total: number): number {
-  return Math.min(Math.max(page + delta, 0), Math.max(total - 1, 0));
+/** "✓ Saved · 3 cards, 2 takes": how many of its cards and takes the saved set kept. */
+export function savedLine(
+  view: Pick<CardSetView, "kept" | "keptTakes" | "cards">,
+): string {
+  const cards = view.kept?.length ?? view.cards.length;
+  const takes = view.keptTakes?.length ?? 0;
+  const parts = [
+    ...(cards > 0 ? [cardsWord(cards)] : []),
+    ...(takes > 0 ? [takesWord(takes)] : []),
+  ];
+  return `✓ Saved · ${parts.join(", ")}`;
 }
 
-/** "‹ 2 / 5 ›" without the arrows. */
-export function pageLabel(page: number, total: number): string {
-  return `${page + 1} / ${total}`;
+/** What a row's switch asks Ask for: the wording has to change with the kind, so it is rewritten rather than moved. */
+export function switchMessage(part: "cards" | "takes", index: number): string {
+  return part === "cards"
+    ? `Make card ${index + 1} a take`
+    : `Make take ${index + 1} a card`;
 }
 
-/** "✓ Saved · 4 cards in review": how many of its cards the saved set kept. */
-export function savedLine(view: Pick<CardSetView, "kept" | "cards">): string {
-  return `✓ Saved · ${cardsWord(view.kept?.length ?? view.cards.length)} in review`;
-}
-
-/** The view mode as stored on the phone; anything else (nothing stored yet) is one card at a time. */
-export function asCardSetMode(stored: string | null): CardSetMode {
-  return stored === "list" ? "list" : "pager";
+/** The takes of a stored or streamed set; anything that isn't one (or an older server's nothing) is left out. */
+function takesIn(value: unknown): ProposedTake[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (take): take is ProposedTake =>
+      typeof take === "object" &&
+      take !== null &&
+      typeof (take as ProposedTake).title === "string" &&
+      Array.isArray((take as ProposedTake).reasons),
+  );
 }
 
 function parseCards(json: string): ProposedCard[] {

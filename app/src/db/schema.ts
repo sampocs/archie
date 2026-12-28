@@ -241,14 +241,22 @@ export const collectionItems = sqliteTable("collection_items", {
   deletedAt: text("deleted_at"),
 });
 
-// Takes (Library → Takes): what the owner writes. Title and kind live on the take; only the body is versioned.
+// Takes (Library → Takes): what the owner thinks, a claim (the title) and their reasons (the body). Only the body is
+// versioned; the counterpoint and facts are Archie's, about the version shown.
 export const takes = sqliteTable("takes", {
   id: text("id").primaryKey(),
-  // opinion | talking_point
+  // No longer shown: an opinion and a talking point are the same thing to the owner.
   kind: text("kind").notNull(),
   title: text("title").notNull(),
   // The take_versions.version the take page shows.
   currentVersion: integer("current_version").notNull(),
+  counterpoint: text("counterpoint"),
+  // JSON-encoded `[{ side, fact, source, url }]` (see takes/facts.ts).
+  facts: text("facts").notNull().default("[]"),
+  // checking | ready | failed; null when no look-up was started.
+  factsStatus: text("facts_status"),
+  // JSON-encoded ids of the sources whose chats fed the take, oldest first.
+  sourceIds: text("source_ids").notNull().default("[]"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
   deletedAt: text("deleted_at"),
@@ -339,11 +347,15 @@ export const cardSetProposals = sqliteTable("card_set_proposals", {
   cheatSheet: text("cheat_sheet").notNull(),
   // JSON-encoded `[{ kind, question, answer }]`.
   cards: text("cards").notNull(),
+  // JSON-encoded `[{ title, reasons, counterpoint, flag, ticked, adds_to }]`.
+  takes: text("takes").notNull().default("[]"),
   // proposed | saved | replaced | discarded
   status: text("status").notNull(),
   savedSourceId: text("saved_source_id"),
   // JSON-encoded indices of the cards Save kept; null until saved.
   kept: text("kept"),
+  // Likewise for the takes.
+  keptTakes: text("kept_takes"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

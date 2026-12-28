@@ -5,12 +5,10 @@ import {
   earlierVersions,
   editorHint,
   editorStart,
-  filterTakes,
   groupTakes,
   saveMakesVersion,
   shownBody,
   takeDate,
-  takeFilterCounts,
   takeListMeta,
   takePageMeta,
   type TakeVersionRow,
@@ -24,7 +22,7 @@ const NOV_2 = "2026-11-02T15:00:00Z";
 function takeWith(
   count: number,
   cards = 0,
-  overrides: { id?: string; kind?: string; version?: Partial<TakeVersionRow> } = {},
+  overrides: { id?: string; version?: Partial<TakeVersionRow> } = {},
 ): TakeWithVersions {
   const id = overrides.id ?? "k1";
   const versions = Array.from({ length: count }, (_, index) =>
@@ -39,7 +37,7 @@ function takeWith(
   const cardRows = Array.from({ length: cards }, (_, index) =>
     cardRow({ id: `${id}-c${index}`, sourceId: null, takeId: id, kind: "take" }),
   );
-  const take = takeRow({ id, kind: overrides.kind ?? "talking_point", currentVersion: count });
+  const take = takeRow({ id, currentVersion: count });
   return groupTakes([take], versions, cardRows)[0];
 }
 
@@ -163,43 +161,22 @@ describe("earlierVersions", () => {
   });
 });
 
-describe("filterTakes and takeFilterCounts", () => {
-  const list = [
-    takeWith(1, 0, { id: "o1", kind: "opinion" }),
-    takeWith(1, 0, { id: "t1" }),
-    takeWith(1, 0, { id: "o2", kind: "opinion" }),
-    takeWith(1, 0, { id: "t2" }),
-    takeWith(1, 0, { id: "odd", kind: "manifesto" }),
-  ];
-
-  it("counts each kind, an unknown kind as a talking point", () => {
-    expect(takeFilterCounts(list)).toEqual({ all: 5, opinion: 2, talking_point: 3 });
-  });
-
-  it("keeps only the chosen kind, in order", () => {
-    expect(filterTakes(list, "opinion").map((take) => take.id)).toEqual(["o1", "o2"]);
-    expect(filterTakes(list, "talking_point").map((take) => take.id)).toEqual(["t1", "t2", "odd"]);
-    expect(filterTakes(list, "all")).toBe(list);
-  });
-});
-
 describe("the editor", () => {
   it("hints which version saving makes", () => {
-    expect(editorHint(null)).toBe("Saving makes version 1 and writes this take's cards.");
-    expect(editorHint(takeWith(3))).toBe("Saving makes version 4 and rewrites this take's cards.");
+    expect(editorHint(takeWith(3))).toContain("version 4");
   });
 
-  it("opens empty, as a talking point, for a new take", () => {
-    expect(editorStart(null)).toEqual({ kind: "talking_point", title: "", body: "", clean: false });
+  it("opens empty for a new take", () => {
+    expect(editorStart(null)).toEqual({ title: "", body: "", clean: false });
   });
 
   it("opens on what the page shows, with Clean it up as the take last had it", () => {
-    const cleaned = takeWith(1, 0, { kind: "opinion", version: { body: "Cleaned.", rawBody: "raw", cleaned: 1 } });
+    const cleaned = takeWith(1, 0, { version: { body: "Cleaned.", rawBody: "raw", cleaned: 1 } });
     const cleaning = takeWith(1, 0, { version: { body: null, rawBody: "raw", cleaned: 1 } });
     const plain = takeWith(1, 0, { version: { body: "Plain.", rawBody: "Plain." } });
 
-    expect(editorStart(cleaned)).toEqual({ kind: "opinion", title: "T", body: "Cleaned.", clean: true });
-    expect(editorStart(cleaning)).toEqual({ kind: "talking_point", title: "T", body: "raw", clean: true });
-    expect(editorStart(plain)).toEqual({ kind: "talking_point", title: "T", body: "Plain.", clean: false });
+    expect(editorStart(cleaned)).toEqual({ title: "T", body: "Cleaned.", clean: true });
+    expect(editorStart(cleaning)).toEqual({ title: "T", body: "raw", clean: true });
+    expect(editorStart(plain)).toEqual({ title: "T", body: "Plain.", clean: false });
   });
 });

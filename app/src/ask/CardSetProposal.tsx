@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 
 import { UnauthorizedError } from "@/api/client";
@@ -21,10 +21,15 @@ import {
   hasCheatSheet,
   keptIndices,
   opensByGoingBack,
+  keptTotal,
   saveLabel,
   savedToast,
+  switchMessage,
+  type CardSetPicks,
   type CardSetView,
+  type PickPart,
   type ProposedCard,
+  type ProposedTake,
 } from "./cardSets";
 import { CheatSheetSheet } from "./CheatSheetSheet";
 import {
@@ -33,12 +38,9 @@ import {
   DecideButtons,
   HeaderLine,
   InlineAction,
-  KeepMark,
-  PagerToggle,
-  STRUCK,
   Tick,
 } from "./ProposalParts";
-import { useCardSetMode, useCardSetRow } from "./useCardSets";
+import { useCardSetRow } from "./useCardSets";
 
 type CardSetProposalProps = {
   cardSet: CardSetView;
@@ -49,18 +51,21 @@ type CardSetProposalProps = {
   replacedLive?: boolean;
   // The chat already saved its Library item, so Save updates it.
   updating: boolean;
-  // The Keep ticks, held by the chat screen so the next question can carry them.
-  kept: boolean[];
-  onToggle: (index: number) => void;
+  // The ticks, held by the chat screen so the next question can carry them.
+  picks: CardSetPicks;
+  onToggle: (part: PickPart, index: number) => void;
+  // Sends a question for a row's switch between card and take; null while another question is being answered.
+  onAsk: ((message: string) => void) | null;
   onToast: (message: string) => void;
 };
 
 const CARD_SET_GONE = "This card set is gone";
 
 /**
- * A card set Ask proposed: the cheat-sheet line (none for a note's set), the cards one at a time (or all in a list) with a Keep tick each, and
- * one footer row with Save K / Update K and Discard. Tapping anywhere on a card flips its Keep, and a scroll that
- * starts over a card doesn't. Once it is decided it shrinks to how it ended.
+ * A card set Ask proposed: the cheat-sheet line (none for a note's set), every card and then every take with a tick each,
+ * and one footer row with Discard and one Save for both. Tapping anywhere on a row flips its tick, and a scroll that
+ * starts over a row doesn't. A row's switch asks Ask to rewrite it as the other kind. Once the set is decided it shrinks
+ * to how it ended.
  */
 export function CardSetProposal({
   cardSet: streamed,
@@ -68,8 +73,9 @@ export function CardSetProposal({
   online,
   replacedLive,
   updating,
-  kept,
+  picks,
   onToggle,
+  onAsk,
   onToast,
 }: CardSetProposalProps) {
   const theme = useTheme();
@@ -78,12 +84,10 @@ export function CardSetProposal({
   // The stored row wins once the phone has it: it carries what Save or Discard did.
   const cardSet = useCardSetRow(streamed.id) ?? streamed;
   const block = cardSetBlock(cardSet, replacedLive);
-  const [page, setPage] = useState(0);
-  const [mode, setMode] = useCardSetMode();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const { busy, keptCount, save, discard } = useCardSetDecision(
+  const { busy, save, discard } = useCardSetDecision(
     cardSet,
-    kept,
+    picks,
     onToast,
   );
   const id = cardSet.id;
@@ -162,10 +166,10 @@ export function CardSetProposal({
     );
   }
 
-  const total = cardSet.cards.length;
-  const toggle = (index: number) => {
+  const canAsk = ready && online && !busy && onAsk !== null;
+  const toggle = (part: PickPart, index: number) => {
     haptic("selection");
-    onToggle(index);
+    onToggle(part, index);
   };
 
   return (
@@ -174,48 +178,46 @@ export function CardSetProposal({
       style={{ gap: theme.spacing.sm, padding: theme.spacing.md }}
     >
       {cheatSheetLine}
-      {mode === "pager" && total > 0 ? (
-        <CardFace
-          card={cardSet.cards[page]}
-          index={page}
-          kept={kept[page]}
-          onToggle={() => toggle(page)}
-        />
-      ) : null}
-      {mode === "list" ? (
-        <View testID="card-set-list" style={{ gap: theme.spacing.sm }}>
-          {cardSet.cards.map((card, index) => (
-            <ListRow
-              key={index}
-              card={card}
-              index={index}
-              kept={kept[index]}
-              onToggle={() => toggle(index)}
-            />
-          ))}
-        </View>
-      ) : null}
-      <View
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <PagerToggle
-          idPrefix="card-set"
-          mode={mode}
-          page={page}
-          total={total}
-          onPage={setPage}
-          onMode={setMode}
-        />
+      <View testID="card-set-list" style={{ gap: theme.spacing.md }}>
+        {cardSet.cards.length > 0 ? (
+          <SectionHeader title="Cards" hint="Untick what you don't need" />
+        ) : null}
+        {cardSet.cards.map((card, index) => (
+          <CardRow
+            key={`card-${index}`}
+            card={card}
+            index={index}
+            kept={picks.cards[index]}
+            onToggle={() => toggle("cards", index)}
+            onSwitch={canAsk ? () => onAsk(switchMessage("cards", index)) : null}
+          />
+        ))}
+        {cardSet.cards.length > 0 && cardSet.takes.length > 0 ? (
+          <DashedRule />
+        ) : null}
+        {cardSet.takes.length > 0 ? (
+          <SectionHeader title="Takes" hint="Tick what you agree with" />
+        ) : null}
+        {cardSet.takes.map((take, index) => (
+          <TakeRow
+            key={`take-${index}`}
+            take={take}
+            index={index}
+            kept={picks.takes[index]}
+            asNew={picks.asNew[index]}
+            onToggle={() => toggle("takes", index)}
+            onToggleNew={() => toggle("asNew", index)}
+            onSwitch={canAsk ? () => onAsk(switchMessage("takes", index)) : null}
+          />
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
         <DecideButtons
           online={online}
           idPrefix="card-set"
           action="save"
-          label={saveLabel(keptCount, updating)}
-          actionDisabled={keptCount === 0}
+          label={saveLabel(picks, updating)}
+          actionDisabled={keptTotal(picks) === 0}
           disabled={!ready || busy}
           onAction={save}
           onDiscard={discard}
@@ -228,13 +230,13 @@ export function CardSetProposal({
 
 /**
  * Save and Discard for a proposed set, shared by its block and the Save beside Update cards at the end of the chat.
- * Save sends the kept cards; a chat opened by a note's Done closes with the note once its cards are saved.
+ * Save sends the kept cards and takes; a chat opened by an item's Done closes with the item once they are saved.
  */
 export function useCardSetDecision(
   cardSet: CardSetView,
-  kept: boolean[],
+  picks: CardSetPicks,
   onToast: (message: string) => void,
-): { busy: boolean; keptCount: number; save: () => void; discard: () => void } {
+): { busy: boolean; save: () => void; discard: () => void } {
   const router = useRouter();
   const navigation = useNavigation();
   const { fromNote, aboutTitle } = useLocalSearchParams<{
@@ -243,7 +245,6 @@ export function useCardSetDecision(
   }>();
   const { sessionKey } = useSession();
   const [busy, setBusy] = useState(false);
-  const keptCount = keptIndices(kept).length;
 
   function act(
     send: (sessionKey: string) => Promise<unknown>,
@@ -273,29 +274,31 @@ export function useCardSetDecision(
   // A chat opened by a note's Done exists to make that note's cards, so saving them closes the chat and the note
   // together and the app-wide toast follows to the screen below. If the owner left the chat while it saved, nothing
   // is closed under them, but the toast still shows wherever they are.
-  function afterSave(count: number): void {
-    if (!fromNote || hasCheatSheet(cardSet))
-      return onToast(savedToast(cardSet));
+  function afterSave(): void {
+    if (!fromNote || hasCheatSheet(cardSet)) return onToast(savedToast(picks));
     setPendingRefreshToast({
       sourceId: fromNote,
       title: aboutTitle ?? "your note",
-      cardCount: count,
+      message: savedToast(picks),
     });
     if (navigation.isFocused()) router.dismiss(2);
   }
 
   return {
     busy,
-    keptCount,
     save: () =>
       act(
         (key) =>
           saveCardSet({
             proposalId: cardSet.id,
-            kept: keptIndices(kept),
+            kept: keptIndices(picks.cards),
+            keptTakes: keptIndices(picks.takes),
+            newTakes: keptIndices(picks.asNew).filter(
+              (index) => picks.takes[index],
+            ),
             sessionKey: key,
           }),
-        () => afterSave(keptCount),
+        afterSave,
       ),
     discard: () =>
       act(
@@ -305,85 +308,50 @@ export function useCardSetDecision(
   };
 }
 
-/** One card of the pager, tappable as a whole to flip Keep: CARD n with its tick, the question, then the answer under a dashed rule. */
-function CardFace({
-  card,
-  index,
-  kept,
-  onToggle,
-}: {
-  card: ProposedCard;
-  index: number;
-  kept: boolean;
-  onToggle: () => void;
-}) {
+/** A section's name and what its ticks mean: a suggested card is in unless unticked, a suggested take out until ticked. */
+function SectionHeader({ title, hint }: { title: string; hint: string }) {
   const theme = useTheme();
   return (
-    <Tappable
-      // Not one accessible element: that would hide the card's text from VoiceOver. The tick carries the checkbox.
-      accessible={false}
-      onPress={onToggle}
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "baseline",
+        justifyContent: "space-between",
+        gap: theme.spacing.md,
+      }}
     >
-      <View
-        testID="card-set-card"
-        style={{
-          borderWidth: 1,
-          borderColor: theme.colors.line,
-          borderRadius: theme.radii.chip,
-          padding: theme.spacing.md,
-          gap: theme.spacing.sm,
-        }}
+      <Text variant="monoLabel">{title}</Text>
+      <Text
+        variant="secondary"
+        tone="ink3"
+        style={{ flexShrink: 1, textAlign: "right" }}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <Text variant="monoLabel" tone="ink3">{`Card ${index + 1}`}</Text>
-          <KeepMark
-            testID={`card-set-keep-${index}`}
-            label={`Keep card ${index + 1}`}
-            kept={kept}
-          />
-        </View>
-        <View style={{ gap: theme.spacing.sm, opacity: kept ? 1 : STRUCK }}>
-          <Text
-            style={{
-              fontFamily: fontFamily.semibold,
-              textDecorationLine: kept ? "none" : "line-through",
-            }}
-          >
-            {card.question}
-          </Text>
-          <DashedRule />
-          <Text variant="secondary" tone="ink2">
-            {card.answer}
-          </Text>
-          <DetailBullets lines={card.detail} tone="ink3" />
-        </View>
-      </View>
-    </Tappable>
+        {hint}
+      </Text>
+    </View>
   );
 }
 
-/** One numbered row of See all, tappable as a whole to flip Keep. */
-function ListRow({
-  card,
-  index,
+/** One row of the list, tappable as a whole to flip its tick; `action` sits under it with a tap of its own. */
+function ProposedRow({
+  tickTestID,
+  tickLabel,
   kept,
   onToggle,
+  action,
+  children,
 }: {
-  card: ProposedCard;
-  index: number;
+  tickTestID: string;
+  tickLabel: string;
   kept: boolean;
   onToggle: () => void;
+  action: ReactNode;
+  children: ReactNode;
 }) {
   const theme = useTheme();
   return (
     <Tappable
-      // Not one accessible element: that would hide the card's text from VoiceOver. The tick carries the checkbox.
+      // Not one accessible element: that would hide the row's text from VoiceOver. The tick carries the checkbox.
       accessible={false}
       onPress={onToggle}
       style={{
@@ -393,30 +361,141 @@ function ListRow({
       }}
     >
       <View style={{ paddingTop: 2 }}>
-        <Tick
-          testID={`card-set-keep-${index}`}
-          label={`Keep card ${index + 1}`}
-          kept={kept}
-        />
+        <Tick testID={tickTestID} label={tickLabel} kept={kept} />
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="secondary" tone={kept ? "ink" : "ink3"}>
-          <Text variant="monoLabel" tone="ink3">{`${index + 1}  `}</Text>
-          <Text
-            style={{
-              fontFamily: fontFamily.semibold,
-              textDecorationLine: kept ? "none" : "line-through",
-            }}
-            tone={kept ? "ink" : "ink3"}
-          >
-            {card.question}
-          </Text>
-        </Text>
-        <Text variant="secondary" tone={kept ? "ink" : "ink3"}>
-          {card.answer}
-        </Text>
-        <DetailBullets lines={card.detail} tone="ink3" />
+      <View style={{ flex: 1, gap: theme.spacing.xs }}>
+        {children}
+        {action ? <View style={{ flexDirection: "row" }}>{action}</View> : null}
       </View>
     </Tappable>
+  );
+}
+
+/** A proposed card: struck through once unticked. */
+function CardRow({
+  card,
+  index,
+  kept,
+  onToggle,
+  onSwitch,
+}: {
+  card: ProposedCard;
+  index: number;
+  kept: boolean;
+  onToggle: () => void;
+  onSwitch: (() => void) | null;
+}) {
+  const tone = kept ? "ink" : "ink3";
+  return (
+    <ProposedRow
+      tickTestID={`card-set-keep-${index}`}
+      tickLabel={`Keep card ${index + 1}`}
+      kept={kept}
+      onToggle={onToggle}
+      action={
+        onSwitch ? (
+          <InlineAction
+            testID={`card-set-make-take-${index}`}
+            label="Make it a take"
+            accessibilityLabel={`Make card ${index + 1} a take`}
+            onPress={onSwitch}
+          />
+        ) : null
+      }
+    >
+      <Text variant="secondary" tone={tone}>
+        <Text variant="monoLabel" tone="ink3">{`${index + 1}  `}</Text>
+        <Text
+          style={{
+            fontFamily: fontFamily.semibold,
+            textDecorationLine: kept ? "none" : "line-through",
+          }}
+          tone={tone}
+        >
+          {card.question}
+        </Text>
+      </Text>
+      <Text variant="secondary" tone={tone}>
+        {card.answer}
+      </Text>
+      <DetailBullets lines={card.detail} tone="ink3" />
+    </ProposedRow>
+  );
+}
+
+/**
+ * A proposed take: its claim, its reasons and any warning about them. Unticked it isn't struck through, since that is how
+ * a suggestion starts. One that belongs with a take they hold says so, and can be saved as a new one instead.
+ */
+function TakeRow({
+  take,
+  index,
+  kept,
+  asNew,
+  onToggle,
+  onToggleNew,
+  onSwitch,
+}: {
+  take: ProposedTake;
+  index: number;
+  kept: boolean;
+  asNew: boolean;
+  onToggle: () => void;
+  onToggleNew: () => void;
+  onSwitch: (() => void) | null;
+}) {
+  const theme = useTheme();
+  const held = take.adds_to;
+  const joins = held !== null && !asNew;
+  return (
+    <ProposedRow
+      tickTestID={`card-set-take-${index}`}
+      tickLabel={`Keep take ${index + 1}`}
+      kept={kept}
+      onToggle={onToggle}
+      action={
+        held ? (
+          <InlineAction
+            testID={`card-set-take-new-${index}`}
+            label={asNew ? "Add to mine instead" : "Make it new"}
+            onPress={onToggleNew}
+          />
+        ) : onSwitch ? (
+          <InlineAction
+            testID={`card-set-make-card-${index}`}
+            label="Make it a card"
+            accessibilityLabel={`Make take ${index + 1} a card`}
+            onPress={onSwitch}
+          />
+        ) : null
+      }
+    >
+      {held ? (
+        <Text
+          testID={`card-set-take-held-${index}`}
+          variant="secondary"
+          tone="ink2"
+        >
+          {joins ? `Adds to your take: ${held.title}` : "New take"}
+        </Text>
+      ) : null}
+      <Text variant="secondary">
+        <Text variant="monoLabel" tone="ink3">{`${index + 1}  `}</Text>
+        <Text style={{ fontFamily: fontFamily.semibold }}>{take.title}</Text>
+      </Text>
+      <DetailBullets lines={take.reasons} tone="ink2" />
+      {take.flag ? (
+        <Text
+          testID={`card-set-take-flag-${index}`}
+          variant="secondary"
+          style={{
+            color: theme.signals.partly,
+            fontFamily: fontFamily.semibold,
+          }}
+        >
+          {take.flag}
+        </Text>
+      ) : null}
+    </ProposedRow>
   );
 }

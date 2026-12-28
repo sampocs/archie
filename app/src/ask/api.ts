@@ -12,20 +12,27 @@ import { cardSetValues } from "./cardSets";
 import type { ImportedChat } from "./claudeShare";
 
 /**
- * Saves a proposed card set with the cards the owner kept (indices into its cards), into the chat's Library item. The
+ * Saves a proposed card set with the cards and takes the owner kept (indices into each), into the item it is about or the
+ * chat's Library item. `newTakes` are the kept takes to save on their own instead of adding to one they hold. The
  * server's answer is stored at once so the block shows Saved before a pull; the item and its cards arrive with the
  * pull that follows.
  */
 export async function saveCardSet(input: {
   proposalId: string;
   kept: number[];
+  keptTakes: number[];
+  newTakes: number[];
   sessionKey: string;
 }): Promise<PulledCardSetProposal> {
   return syncAfter(
     apiFetch(`/ask/card-sets/${input.proposalId}/save`, {
       method: "POST",
       sessionKey: input.sessionKey,
-      body: { kept: input.kept },
+      body: {
+        kept: input.kept,
+        kept_takes: input.keptTakes,
+        new_takes: input.newTakes,
+      },
     }).then(storeAnswer),
   );
 }

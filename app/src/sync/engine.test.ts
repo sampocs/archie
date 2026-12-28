@@ -4,7 +4,6 @@ import { eq, sql } from "drizzle-orm";
 import migrations from "../../drizzle/migrations";
 import {
   addCollectionItem,
-  changeTakeKind,
   createCollection,
   dropCard,
   editCollectionItemNote,
@@ -15,6 +14,7 @@ import {
   requestPrimer,
   restoreTakeVersion,
   retryTakeCleanup,
+  retryTakeFacts,
   returnToInbox,
   reviewCard,
   saveTake,
@@ -1882,21 +1882,38 @@ describe("database SyncStore: takes", () => {
     expect(await store.getPosition()).toBe(6);
   });
 
+  it("stores a take's counterpoint, facts and sources, and none from a server that sends none", async () => {
+    const { db, store } = makeDbStore();
+    const facts = [{ side: "for" as const, fact: "F.", source: "S", url: "https://example.org" }];
+    await store.applyPage(takePage());
+    expect(takeRow(db)).toMatchObject({ counterpoint: null, facts: "[]", factsStatus: null, sourceIds: "[]" });
+
+    const full = pulledTake({ counterpoint: "But.", facts, facts_status: "ready", source_ids: ["s1"] });
+    await store.applyPage(takePage({ takes: [full] }, 6));
+
+    expect(takeRow(db)).toMatchObject({
+      counterpoint: "But.",
+      facts: JSON.stringify(facts),
+      factsStatus: "ready",
+      sourceIds: '["s1"]',
+    });
+  });
+
   it("a re-pull of a take or version with an unsent edit keeps the local copy", async () => {
     const { db, store } = makeDbStore();
     await store.applyPage(takePage({ take_versions: [pulledVersion({ cleaned: true, clean_failed: true })] }));
-    changeTakeKind(db, "k1", "talking_point");
+    retryTakeFacts(db, "k1");
     retryTakeCleanup(db, "k1", "v1");
 
     await store.applyPage(takePage({ take_versions: [pulledVersion({ cleaned: true, clean_failed: true })] }, 6));
 
-    expect(takeRow(db)?.kind).toBe("talking_point");
+    expect(takeRow(db)?.factsStatus).toBe("checking");
     expect(db.select().from(schema.takeVersions).get()).toMatchObject({ body: null, cleanFailed: 0 });
   });
 
   it("a re-pull keeps an unsent optimistic version", async () => {
     const { db, store } = makeDbStore();
-    const id = saveTake(db, { id: null, kind: "opinion", title: "Mine", body: "Mine.", clean: false });
+    const id = saveTake(db, { id: null, title: "Mine", body: "Mine.", clean: false });
     const versionId = JSON.parse(outboxEntry(db, "save_take").payload).version_id;
 
     await store.applyPage(
@@ -1909,7 +1926,7 @@ describe("database SyncStore: takes", () => {
   it("a rejected save_take of a new take deletes it and its version and rewinds", async () => {
     const { db, store } = makeDbStore();
     await store.applyPage(takePage({ takes: [], take_versions: [] }));
-    const id = saveTake(db, { id: null, kind: "opinion", title: "Mine", body: "Mine.", clean: false });
+    const id = saveTake(db, { id: null, title: "Mine", body: "Mine.", clean: false });
 
     await store.rejectAction(outboxEntry(db, "save_take").id, "take is empty");
 
@@ -1922,7 +1939,7 @@ describe("database SyncStore: takes", () => {
   it("a rejected save_take on a pulled take deletes only the new version and points the take back", async () => {
     const { db, store } = makeDbStore();
     await store.applyPage(takePage());
-    saveTake(db, { id: "k1", kind: "opinion", title: "Remote work is worse for juniors", body: "Changed.", clean: false });
+    saveTake(db, { id: "k1", title: "Remote work is worse for juniors", body: "Changed.", clean: false });
     expect(takeRow(db)?.currentVersion).toBe(2);
 
     await store.rejectAction(outboxEntry(db, "save_take").id, "take is longer than 20000 characters");
@@ -1952,10 +1969,10 @@ describe("database SyncStore: takes", () => {
     expect(sourceRow(db)?.syncError).toBeNull();
   });
 
-  it.each(["update_take", "retry_take_cleanup"])("a rejected %s rewinds and touches no source", async (type) => {
+  it.each(["retry_take_facts", "retry_take_cleanup"])("a rejected %s rewinds and touches no source", async (type) => {
     const { db, store } = makeDbStore();
     await store.applyPage(takePage());
-    if (type === "update_take") changeTakeKind(db, "k1", "talking_point");
+    if (type === "retry_take_facts") retryTakeFacts(db, "k1");
     else retryTakeCleanup(db, "k1", "v1");
     const entry = db.select().from(schema.outbox).get()!;
 

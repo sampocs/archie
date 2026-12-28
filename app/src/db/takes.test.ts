@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 
-import { changeTakeKind, deleteTake, restoreTakeVersion, retryTakeCleanup, saveTake } from "./actions";
+import { deleteTake, restoreTakeVersion, retryTakeCleanup, retryTakeFacts, saveTake } from "./actions";
 import type { AppDb } from "./client";
 import * as schema from "./schema";
 import { makeTestDb } from "./testDb";
@@ -22,7 +22,7 @@ const versions = (db: AppDb, takeId: string) =>
 const BODY = "Stablecoins settle ~$10T a year.";
 
 function writeTake(db: AppDb, overrides: Partial<Parameters<typeof saveTake>[1]> = {}): string {
-  return saveTake(db, { id: null, kind: "talking_point", title: "The argument for crypto", body: BODY, clean: false, ...overrides });
+  return saveTake(db, { id: null, title: "The argument for crypto", body: BODY, clean: false, ...overrides });
 }
 
 function insertCard(db: AppDb, values: { id: string; sourceId?: string | null; takeId?: string | null }): void {
@@ -38,9 +38,9 @@ describe("saveTake", () => {
     const id = writeTake(db, { title: "  The argument   for crypto ", body: ` ${BODY} ` });
 
     expect(take(db, id)).toMatchObject({
-      kind: "talking_point",
       title: "The argument for crypto",
       currentVersion: 1,
+      factsStatus: "checking",
       deletedAt: null,
     });
     const [version] = versions(db, id);
@@ -52,7 +52,6 @@ describe("saveTake", () => {
         payload: {
           id,
           version_id: version.id,
-          kind: "talking_point",
           title: "The argument for crypto",
           body: BODY,
           clean: false,
@@ -69,6 +68,8 @@ describe("saveTake", () => {
     const id = writeTake(db, { clean: true });
 
     expect(versions(db, id)).toEqual([expect.objectContaining({ body: null, rawBody: BODY, cleaned: 1 })]);
+    // There is nothing to check until the clean text lands.
+    expect(take(db, id)?.factsStatus).toBeNull();
   });
 
   it("cuts a long title to 200 code points", () => {
@@ -83,9 +84,9 @@ describe("saveTake", () => {
     const db = makeTestDb();
     const id = writeTake(db);
 
-    saveTake(db, { id, kind: "opinion", title: "Crypto, actually", body: BODY, clean: false });
+    saveTake(db, { id, title: "Crypto, actually", body: BODY, clean: false });
 
-    expect(take(db, id)).toMatchObject({ kind: "opinion", title: "Crypto, actually", currentVersion: 1 });
+    expect(take(db, id)).toMatchObject({ title: "Crypto, actually", currentVersion: 1 });
     expect(versions(db, id)).toHaveLength(1);
     const saves = outbox(db);
     expect(saves.map((entry) => entry.type)).toEqual(["save_take", "save_take"]);
@@ -93,12 +94,12 @@ describe("saveTake", () => {
     expect(db.select().from(schema.takeVersions).where(eq(schema.takeVersions.id, saves[1].payload.version_id)).get()).toBeUndefined();
   });
 
-  it("makes version 2 for a changed body and keeps the take's cards until the server replaces them", () => {
+  it("makes version 2 for a changed body and keeps any cards it had", () => {
     const db = makeTestDb();
     const id = writeTake(db);
     insertCard(db, { id: "c1", takeId: id });
 
-    saveTake(db, { id, kind: "talking_point", title: "The argument for crypto", body: "Changed.", clean: false });
+    saveTake(db, { id, title: "The argument for crypto", body: "Changed.", clean: false });
 
     expect(take(db, id)?.currentVersion).toBe(2);
     expect(versions(db, id).map((version) => [version.version, version.body])).toEqual([
@@ -109,12 +110,28 @@ describe("saveTake", () => {
   });
 });
 
+describe("when a take's facts are checked again", () => {
+  const saved = (changes: Partial<Parameters<typeof saveTake>[1]>) => {
+    const db = makeTestDb();
+    const id = writeTake(db);
+    db.update(schema.takes).set({ factsStatus: "ready" }).run();
+    saveTake(db, { id, title: "The argument for crypto", body: BODY, clean: false, ...changes });
+    return take(db, id)?.factsStatus;
+  };
+
+  it("does for a new claim or new reasons, and not for a save that changed neither", () => {
+    expect(saved({ title: "Crypto, actually" })).toBe("checking");
+    expect(saved({ body: "Changed." })).toBe("checking");
+    expect(saved({})).toBe("ready");
+  });
+});
+
 describe("the other take actions", () => {
   it("restoreTakeVersion copies an earlier version as the newest", () => {
     const db = makeTestDb();
     const id = writeTake(db, { body: "raw", clean: true });
     db.update(schema.takeVersions).set({ body: "Cleaned." }).run();
-    saveTake(db, { id, kind: "talking_point", title: "T", body: "Second.", clean: false });
+    saveTake(db, { id, title: "T", body: "Second.", clean: false });
 
     restoreTakeVersion(db, id, 1);
 
@@ -146,14 +163,15 @@ describe("the other take actions", () => {
     expect(outbox(db)).toHaveLength(1);
   });
 
-  it("changeTakeKind queues update_take", () => {
+  it("retryTakeFacts shows the check running again and queues it", () => {
     const db = makeTestDb();
     const id = writeTake(db);
+    db.update(schema.takes).set({ factsStatus: "failed" }).run();
 
-    changeTakeKind(db, id, "opinion");
+    retryTakeFacts(db, id);
 
-    expect(take(db, id)?.kind).toBe("opinion");
-    expect(outbox(db).at(-1)).toEqual({ type: "update_take", payload: { id, kind: "opinion" } });
+    expect(take(db, id)?.factsStatus).toBe("checking");
+    expect(outbox(db).at(-1)).toEqual({ type: "retry_take_facts", payload: { id } });
   });
 
   it("deleteTake retires its live cards and leaves a source's alone", () => {

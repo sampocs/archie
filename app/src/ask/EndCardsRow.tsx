@@ -4,7 +4,7 @@ import { Button } from "@/theme/components/Button";
 import { useTheme } from "@/theme/useTheme";
 
 import { useCardSetDecision } from "./CardSetProposal";
-import { keptIndices, type CardSetView } from "./cardSets";
+import { keptTotal, type CardSetPicks, type CardSetView } from "./cardSets";
 
 /** Make cards under the chat's last answer, when no set is open. */
 export function MakeCardsButton({
@@ -32,21 +32,21 @@ export function MakeCardsButton({
 export function UpdateCardsRow({
   index,
   openSet,
-  kept,
+  picks,
   online,
   onUpdate,
   onToast,
 }: {
   index: number;
   openSet: CardSetView;
-  kept: boolean[];
+  picks: CardSetPicks;
   online: boolean;
   onUpdate: () => void;
   onToast: (message: string) => void;
 }) {
   const theme = useTheme();
-  const { busy, save } = useCardSetDecision(openSet, kept, onToast);
-  const keptCount = keptIndices(kept).length;
+  const { busy, save } = useCardSetDecision(openSet, picks, onToast);
+  const keptCount = keptTotal(picks);
   return (
     <View style={{ flexDirection: "row", gap: theme.spacing.sm }}>
       <View style={{ flex: 1 }}>

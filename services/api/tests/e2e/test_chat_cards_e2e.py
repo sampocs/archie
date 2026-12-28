@@ -829,7 +829,10 @@ ARGUMENT_WRITE_UP: dict[str, Any] = {
     },
 }
 HELD_TAKE = "Cheap money made the rich richer"
-HELD_REASONS = "- Low rates push up the price of everything rich people already own"
+# The article adds a reason to it: shares and homes rose, which only their owners gained from.
+HELD_REASONS = "- The Fed held rates near zero for years after 2008"
+# Fixed, since the recorded answer names the take by its id.
+HELD_TAKE_ID = "5b1f7c1e-6f0a-4c39-9d5e-2f6d1c9a7b40"
 
 
 def _seed_note(
@@ -892,7 +895,7 @@ def test_make_cards_about_an_argument_suggests_takes_the_owner_can_add_to(
     and the one the owner already holds is an addition to it. Then "also add a take" adds one, ticked, and keeps the
     rest."""
     note_id = _seed_note(owner, title=ARGUMENT_TITLE, write_up=ARGUMENT_WRITE_UP)
-    held = {"id": str(uuid.uuid4()), "version_id": str(uuid.uuid4()), "title": HELD_TAKE, "body": HELD_REASONS}
+    held = {"id": HELD_TAKE_ID, "version_id": str(uuid.uuid4()), "title": HELD_TAKE, "body": HELD_REASONS}
     owner.post("/sync/push", json={"actions": [_action("save_take", held)]}).raise_for_status()
     chat_id = uuid.uuid4()
 

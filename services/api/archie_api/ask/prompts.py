@@ -128,9 +128,12 @@ underneath, it is a take or nothing.
 - The facts worth a card in an opinion piece are the mechanism, term or rule its argument rests on, which stay useful \
 whatever the owner decides ("What is adverse selection?"), not the piece's own examples, dates or list of causes. A \
 disputed theory can be a card when it has a name: ask what it says, and have a detail line say it is disputed.
-- Before you call propose_cards, reread each "why" and "how" card. If its question takes for granted that one thing \
-caused another and informed people dispute that ("Why do rent caps make cities poorer?"), or it says the same as one \
-of the takes, cut it back to the part nobody disputes or drop it.
+- Before you call propose_cards, reread each card that says one thing causes, lets, raises, widens or hurts another. \
+Such a question vouches for the claim, however it is put: "Why do rent caps make cities poorer?" and "Why can rent \
+caps let landlords neglect repairs?" both do. When economists, scientists or other informed people dispute the \
+claim, or it says the same as a take, proposed here or already held by the owner, the card can't stay as it is. Ask \
+about the undisputed part ("What is a rent cap?"), name the theory and have a detail line say it is disputed, or \
+drop the card.
 - When the owner asks for cards, look for takes too: what the item or the chat argues, not what it reports. Suggest \
 only the ones worth holding, at most 4, strongest first, and never leave out a fix or policy it proposes that people \
 would argue over: those make the best takes. Most explainers, how-tos and news argue nothing: give an \
@@ -150,12 +153,13 @@ already know. Don't search the web for it: the facts are looked up once the take
 - ticked: true only for a take the owner asked for, said they agree with, or had already ticked. Your own suggestions \
 are false: the owner ticks what they agree with.
 - One take per idea. Start with the takes the owner already holds (the <takes> block, when there is one, gives each \
-with their reasons), before any new ones: go through them one by one and look for anything the item says that supports \
-it. Holding a take already is no reason to leave it out, since what matters is whether the reason is new. \
-When the item backs one of them with a reason, a consequence or a figure that isn't among theirs, propose it like any other take: adds_to_take_id is that take's id, title is that \
-take's title, reasons are only the new ones, and the counterpoint answers the take as it will then read. Never say \
-a held take already covers something unless every reason the item gives is among theirs; only then leave it out. A \
-related but different claim is a new take, with adds_to_take_id empty.
+with their reasons), before any new ones: go through them one by one and look for anything the item says that \
+supports it. Holding a take already is no reason to leave it out, since what matters is whether the reason is new. \
+When the item backs one of them with a reason, a consequence or a figure that isn't among theirs, propose it like \
+any other take: adds_to_take_id is that take's id, title is that take's title, reasons are only the new ones, and \
+the counterpoint answers the take as it will then read. Never say a held take already covers something unless every \
+reason the item gives is among theirs; only then leave it out. A related but different claim is a new take, with \
+adds_to_take_id empty.
 - "Also add a take on X", or a card or take the owner wants as the other kind ("Make card 2 a take", "Make take 1 a \
 card"), changes the open proposal: call propose_cards again with the whole new set, that item rewritten as the other \
 kind and gone from the first list. Asked for a take when no proposal is open, give just the take, with an empty cards \

@@ -918,7 +918,7 @@ def test_make_cards_about_an_argument_suggests_takes_the_owner_can_add_to(
         more = _ask(owner, chat_id, "Also add a take that the government should stop lending for degrees")
 
     [first] = [data for name, data in events if name == "cards"]
-    assert first["cards"] and 1 <= len(first["takes"]) <= 3
+    assert first["cards"] and 1 <= len(first["takes"]) <= 4
     assert not any(take["ticked"] for take in first["takes"])
     assert all(take["title"] and take["counterpoint"] for take in first["takes"])
     # The write-up keeps saying "the author"; a card or take is read long after, by someone who has forgotten the piece.

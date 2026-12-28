@@ -40,11 +40,11 @@ appId: com.sampocs.archie
     id: "add-save"
 # Saving lands on Library; open the queued source.
 - tapOn: ".*generate_204.*"
-# The page can't be read, so the item fails within seconds and its error line pushes the buttons down; wait for
-# that to settle so the tap doesn't land where the button used to be.
+# The page can't be read: the server fails within seconds, then the phone tries it for up to 30 seconds before the error
+# line and Retry show and push the buttons down. Wait for that so the tap doesn't land where the button used to be.
 - extendedWaitUntil:
     visible: "Retry"
-    timeout: 30000
+    timeout: 60000
 # Offline (the dev link forces it; the simulator never is), Make cards can't open its chat, so the cards will wait.
 - openLink: archie://dev/offline?on=1
 - extendedWaitUntil:

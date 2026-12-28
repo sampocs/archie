@@ -21,8 +21,7 @@ import { ConfirmPills, SenderPills } from "@/library/ConfirmCard";
 import { judgeNewsletterSender } from "@/library/senderActions";
 import { SENDER_EXPLANATION, SENDER_KICKER_SUFFIX, senderPrompt } from "@/library/senders";
 import { FullEmailSheet } from "@/item/FullEmailSheet";
-import { EndOfReadingDone } from "@/item/EndOfReadingDone";
-import { ItemActions, originalInActions } from "@/item/ItemActions";
+import { hasItemBar, ItemBar } from "@/item/ItemBar";
 import { ItemStatus } from "@/item/ItemBadgeLine";
 import { ItemHeader, REACTION_LABELS } from "@/item/ItemHeader";
 import { ItemMenu } from "@/item/ItemMenu";
@@ -200,6 +199,8 @@ export default function SourceScreen() {
               onDone={() => finishNote(null)}
               onMakeCards={() => finishNote(footerModel.makeCards)}
             />
+          ) : showsStatus && hasItemBar(source) ? (
+            <ItemBar source={source} onFinish={() => setFinishOpen(true)} />
           ) : undefined
         }
         headerRight={
@@ -225,6 +226,7 @@ export default function SourceScreen() {
                 cardCount={cards.length}
                 cardsPath={cardsPath}
                 primerWords={primerWords}
+                primerEntry={showsStatus}
                 summaryVersions={summaryVersions}
                 primerVersions={primerVersions}
                 onOpenVersions={setVersionsOf}
@@ -293,21 +295,14 @@ export default function SourceScreen() {
           </>
         ) : (
           <>
-            <ItemActions
-              source={source}
-              primerWords={primerWords}
-              hasSummary={summaryContent !== null}
-              onFinish={() => setFinishOpen(true)}
-            />
             {summaryContent ? <SummarySections summary={summaryContent} source={source} /> : null}
-            {summaryContent && source.state === "queued" ? (
-              <EndOfReadingDone testID="item-finish-end" onPress={() => setFinishOpen(true)} />
-            ) : null}
           </>
         )}
         {source.kind === "newsletter" ? (
-          <EmailLinks url={source.url} onOpenEmail={() => setEmailOpen(true)} />
-        ) : !isNotice && originalUrl(source.url) && !originalInActions(source, primerWords, summaryContent !== null) ? (
+          <Pressable testID="item-full-email" onPress={() => setEmailOpen(true)} hitSlop={8}>
+            <Text variant="headline">Open the full email ›</Text>
+          </Pressable>
+        ) : !isNotice && !showsStatus && originalUrl(source.url) ? (
           <OpenOriginal url={source.url} />
         ) : null}
         {isNotice ? null : (
@@ -322,7 +317,6 @@ export default function SourceScreen() {
             {isNote ? null : (
               <FinishSheet
                 sourceId={source.id}
-                primerWords={primerWords}
                 cardsOff={source.cardsOff === 1}
                 cardsPath={cardsPath}
                 onMakeCards={() => {
@@ -441,20 +435,6 @@ function SenderPrompt(props: { source: SourceRow; onBlocked: () => void }) {
         }}
       />
     </Card>
-  );
-}
-
-function EmailLinks({ url, onOpenEmail }: { url: string; onOpenEmail: () => void }) {
-  const theme = useTheme();
-
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.lg }}>
-      <Pressable testID="item-full-email" onPress={onOpenEmail} hitSlop={8}>
-        <Text variant="headline">Open the full email ›</Text>
-      </Pressable>
-      {/* A newsletter whose web version the parser found keeps its real url; the rest have a placeholder. */}
-      {originalUrl(url) ? <OpenOriginal url={url} /> : null}
-    </View>
   );
 }
 

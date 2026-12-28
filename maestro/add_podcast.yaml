@@ -49,7 +49,15 @@ appId: com.sampocs.archie
 # A transcribed episode carries timestamps on its key ideas.
 - assertVisible:
     id: "timestamp"
-# Queued: "Mark as done" beside the primer button, which shows the primer's reading time.
+# Queued: Open original and Mark as done pinned at the bottom; the primer, with its reading time, is in the ••• menu.
 - assertVisible:
     id: "item-finish"
-- assertVisible: "◆ Primer · .* min"
+- assertVisible:
+    id: "item-open-original"
+- tapOn:
+    id: "item-more"
+- tapOn: "Primer · .* min"
+- assertVisible:
+    id: "primer-body"
+- tapOn:
+    id: "screen-back"

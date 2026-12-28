@@ -1,7 +1,7 @@
-import { ReactNode, useEffect, useMemo } from "react";
-import { KeyboardAvoidingView, Modal, Pressable, View } from "react-native";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { KeyboardAvoidingView, Modal, Pressable, useWindowDimensions, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
@@ -14,7 +14,10 @@ import { ToastRoot } from "./ToastRoot";
 // A drag down the grabber past this distance, or a flick faster than this, closes the sheet; anything less springs back.
 const CLOSE_DISTANCE = 90;
 const CLOSE_VELOCITY = 800;
-const CLOSE_SLIDE_MS = 180;
+// The sheet slides in and out on its own while the dim behind it fades in place: a Modal's own "slide" would carry the
+// dim up with the sheet.
+const OPEN_MS = 300;
+const CLOSE_MS = 220;
 
 type BottomSheetProps = {
   visible: boolean;
@@ -33,12 +36,37 @@ type BottomSheetProps = {
 export function BottomSheet({ visible, onClose, onDismiss, title, children, testID }: BottomSheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const offsetY = useSharedValue(0);
+  const { height: screenHeight } = useWindowDimensions();
+  // The Modal stays up after `visible` turns false until the sheet has slid away, so closing animates too.
+  const [mounted, setMounted] = useState(visible);
+  const mountedRef = useRef(visible);
+  const offsetY = useSharedValue(visible ? 0 : screenHeight);
+  const dim = useSharedValue(visible ? 1 : 0);
 
-  // Each opening starts from rest, not from wherever the last drag-to-close left it.
   useEffect(() => {
-    if (visible) offsetY.value = 0;
-  }, [visible, offsetY]);
+    if (visible) {
+      // A sheet reopened mid-close comes back from where it is; one opened from nothing starts below the screen.
+      if (!mountedRef.current) offsetY.value = screenHeight;
+      mountedRef.current = true;
+      setMounted(true);
+      offsetY.value = withTiming(0, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) });
+      dim.value = withTiming(1, { duration: OPEN_MS });
+      return;
+    }
+    if (!mountedRef.current) return;
+
+    const unmount = (): void => {
+      mountedRef.current = false;
+      setMounted(false);
+    };
+    dim.value = withTiming(0, { duration: CLOSE_MS });
+    offsetY.value = withTiming(screenHeight, { duration: CLOSE_MS, easing: Easing.in(Easing.cubic) }, (finished) => {
+      "worklet";
+      if (finished) scheduleOnRN(unmount);
+    });
+    // `screenHeight` is read when `visible` changes, not followed: a rotation mid-open needn't restart the slide.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
 
   const panConfig = useMemo(
     () => ({
@@ -49,8 +77,8 @@ export function BottomSheet({ visible, onClose, onDismiss, title, children, test
       },
       onDeactivate: (event: { translationY: number; velocityY: number }) => {
         "worklet";
+        // Closing slides the rest of the way down from where the drag let go.
         if (event.translationY > CLOSE_DISTANCE || event.velocityY > CLOSE_VELOCITY) {
-          offsetY.value = withTiming(offsetY.value + 600, { duration: CLOSE_SLIDE_MS });
           scheduleOnRN(onClose);
           return;
         }
@@ -61,18 +89,21 @@ export function BottomSheet({ visible, onClose, onDismiss, title, children, test
   );
   const pan = usePanGesture(panConfig);
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: offsetY.value }] }));
+  const dimStyle = useAnimatedStyle(() => ({ opacity: dim.value }));
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
+    <Modal transparent visible={mounted} animationType="none" onRequestClose={onClose} onDismiss={onDismiss}>
       {/* A Modal is its own native root, so gestures inside it need their own handler root. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
         {/* Sheets with a text field (add or rename a topic, a note) must sit above the keyboard, not under it. */}
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
-          <Pressable
-            testID={testID ? `${testID}-backdrop` : undefined}
-            onPress={onClose}
-            style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: "rgba(0,0,0,0.6)" }}
-          />
+          <Animated.View style={[{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }, dimStyle]}>
+            <Pressable
+              testID={testID ? `${testID}-backdrop` : undefined}
+              onPress={onClose}
+              style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)" }}
+            />
+          </Animated.View>
           <Animated.View
             testID={testID}
             style={[

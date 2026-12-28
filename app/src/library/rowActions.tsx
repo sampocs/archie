@@ -57,7 +57,6 @@ export function useRowActions(sources: LibrarySource[]): { rowActions: RowAction
         <FinishSheet
           key={sheet.id}
           sourceId={sheet.id}
-          primerWords={finishing?.primerWords ?? null}
           cardsOff={finishing?.cardsOff === 1}
           cardsPath={cardsPath}
           onMakeCards={() => {

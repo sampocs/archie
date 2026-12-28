@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Linking } from "react-native";
 
 import { openChat } from "@/ask/openChat";
-import { goDeeper, queuePrimer, setCardsOff, setRead, setSourceTopic } from "@/db/actions";
+import { goDeeper, queuePrimer, requestPrimer, setCardsOff, setRead, setSourceTopic } from "@/db/actions";
 import { db } from "@/db/client";
 import type * as schema from "@/db/schema";
+import { readingMinutes } from "@/library/primer";
 import { deleteWithUndo } from "@/ui/deleteWithUndo";
 import { haptic } from "@/ui/haptics";
 import { MoreMenu, type MenuItem } from "@/ui/NativeMenu";
@@ -20,6 +21,7 @@ import { startSourceCards } from "./startSourceCards";
 import { originalUrl } from "./originalUrl";
 import { EpisodesSheet } from "./EpisodesSheet";
 import { queueEntries } from "./menuVisibility";
+import { primerButtonKind } from "./primerButtonKind";
 
 type SourceRow = typeof schema.sources.$inferSelect;
 type ItemMenuProps = {
@@ -28,6 +30,8 @@ type ItemMenuProps = {
   // Where Make cards goes on an item whose cards come from a chat; null without Ask on this account.
   cardsPath: SourceCardsPath | null;
   primerWords: number | null;
+  // Whether the item's primer is opened (or asked for) from here; books show theirs on the page.
+  primerEntry: boolean;
   summaryVersions: number;
   primerVersions: number;
   onOpenVersions: (kind: "summary" | "primer") => void;
@@ -37,7 +41,7 @@ type ItemMenuProps = {
 type Panel = "topic" | "snooze" | "episodes" | null;
 
 /**
- * The ••• button and its native menu, grouped by how often each is used: [Ask about this] [Snooze…, Mark as
+ * The ••• button and its native menu, grouped by how often each is used: [Ask about this, Primer, Open original] [Snooze…, Mark as
  * read/unread] [Queue the primer, Make cards, Edit cards, Remove cards, Change topic, Summary versions, Primer
  * versions, Wrong episode?] [Delete]; and the sheets its picker entries open once the menu has closed.
  */
@@ -46,6 +50,7 @@ export function ItemMenu({
   cardCount,
   cardsPath,
   primerWords,
+  primerEntry,
   summaryVersions,
   primerVersions,
   onOpenVersions,
@@ -67,6 +72,7 @@ export function ItemMenu({
       icon: "bubble.left.and.text.bubble.right",
       onPress: () => openChat(router, { kind: "source", id: source.id, title: source.title ?? source.url }),
     },
+    ...(primerEntry ? primerItems(router, source, primerWords) : []),
     ...(originalUrl(source.url)
       ? [{ testID: "menu-open-original", label: "Open original", icon: "safari", onPress: () => void Linking.openURL(source.url) }]
       : []),
@@ -186,4 +192,37 @@ function editCards(router: ReturnType<typeof useRouter>, source: SourceRow): voi
   openChat(router, { kind: "source", id: source.id, title: source.title ?? source.url }, undefined, false, {
     editCards: true,
   });
+}
+
+/**
+ * The item's primer: "Primer · N min" opens it ("Primer · read" once opened), "Create primer" asks for a newsletter's,
+ * and nothing shows while one is being written or when there's none.
+ */
+function primerItems(router: ReturnType<typeof useRouter>, source: SourceRow, primerWords: number | null): MenuItem[] {
+  const kind = primerButtonKind(source, primerWords);
+  if (kind === "open" && primerWords !== null) {
+    const opened = source.primerOpenedAt !== null;
+    return [
+      {
+        testID: "menu-primer",
+        label: opened ? "Primer · read" : `Primer · ${readingMinutes(primerWords)} min`,
+        icon: "book",
+        onPress: () => router.push({ pathname: "/primer/[id]", params: { id: source.id } }),
+      },
+    ];
+  }
+  if (kind === "create") {
+    return [
+      {
+        testID: "menu-primer",
+        label: "Create primer",
+        icon: "book",
+        onPress: () => {
+          requestPrimer(db, source.id);
+          haptic("success");
+        },
+      },
+    ];
+  }
+  return [];
 }

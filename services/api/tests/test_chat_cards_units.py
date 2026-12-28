@@ -249,3 +249,16 @@ def test_the_ticks_line_says_which_takes_are_ticked_without_calling_the_rest_dro
     card_set.cards = []
     line = context.choice_line(kept=[], card_set=card_set, kept_takes=[])
     assert line == "Of the proposed takes the owner has ticked no takes."
+
+
+def test_a_card_the_model_marks_disputed_is_refused_by_its_number() -> None:
+    """The model's own verdict sends the set back to be reworded, and is never stored."""
+    fact = {"kind": "concept", "question": "What is a rent cap?", "answer": "A legal limit on rent", "detail": []}
+    disputed = {**fact, "question": "Why do rent caps make cities poorer?", "disputed": True}
+
+    refused = _propose(cards=[{**fact, "disputed": False}, disputed])
+    assert refused.proposal is None and refused.result["is_error"]
+    assert "card 2 disputed" in refused.result["content"]
+
+    kept = _propose(cards=[{**fact, "disputed": False}]).proposal
+    assert kept is not None and card_set_tools.cards_of(kept.card_set) == [fact]

@@ -64,8 +64,9 @@ PROPOSE_CARDS_TOOL: dict[str, Any] = {
         f"{MAX_CHEAT_SHEET_CHARACTERS} characters, or empty in a chat about a library item or without cards. "
         f"cards: up to {MAX_CARDS}, each a question (at most "
         f"{edit_tools.MAX_QUESTION_CHARACTERS} characters), its short answer (at most "
-        f"{edit_tools.MAX_ANSWER_CHARACTERS}) and its detail lines (may be empty). takes: up to {MAX_TAKES}, may be "
-        f"empty; each a title (the claim, at most {take_actions.MAX_TAKE_TITLE_LENGTH} characters), up to "
+        f"{edit_tools.MAX_ANSWER_CHARACTERS}), its detail lines (may be empty) and disputed (true when the "
+        "question, answer or detail takes for granted something informed people dispute; such a card is refused). "
+        f"takes: up to {MAX_TAKES}, may be empty; each a title (the claim, at most {take_actions.MAX_TAKE_TITLE_LENGTH} characters), up to "
         f"{MAX_TAKE_REASONS} reasons, a counterpoint, a flag (at most {MAX_FLAG_CHARACTERS} characters, or empty), "
         "ticked, and adds_to_take_id (the id of the owner's take it adds to, or empty). Give at least one card or "
         "take. To change a proposal, call this again with the whole new set."
@@ -75,20 +76,7 @@ PROPOSE_CARDS_TOOL: dict[str, Any] = {
         "properties": {
             "title": {"type": "string"},
             "cheat_sheet": {"type": "string"},
-            "cards": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "kind": {"type": "string", "enum": [kind.value for kind in CARD_KINDS]},
-                        "question": {"type": "string"},
-                        "answer": {"type": "string"},
-                        "detail": cards.DETAIL_SCHEMA,
-                    },
-                    "required": ["kind", "question", "answer", "detail"],
-                    "additionalProperties": False,
-                },
-            },
+            # Takes come before cards, so the opinions are drafted first and the cards can leave them alone.
             "takes": {
                 "type": "array",
                 "items": {
@@ -105,8 +93,23 @@ PROPOSE_CARDS_TOOL: dict[str, Any] = {
                     "additionalProperties": False,
                 },
             },
+            "cards": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "kind": {"type": "string", "enum": [kind.value for kind in CARD_KINDS]},
+                        "question": {"type": "string"},
+                        "answer": {"type": "string"},
+                        "detail": cards.DETAIL_SCHEMA,
+                        "disputed": {"type": "boolean"},
+                    },
+                    "required": ["kind", "question", "answer", "detail", "disputed"],
+                    "additionalProperties": False,
+                },
+            },
         },
-        "required": ["title", "cheat_sheet", "cards", "takes"],
+        "required": ["title", "cheat_sheet", "takes", "cards"],
         "additionalProperties": False,
     },
     # Not strict: with takes in it, the request's strict tools compile to a grammar Anthropic refuses as too large. The
@@ -122,6 +125,8 @@ class CardIn(pydantic.BaseModel):
     question: str = pydantic.Field(min_length=1, max_length=edit_tools.MAX_QUESTION_CHARACTERS)
     answer: str = pydantic.Field(min_length=1, max_length=edit_tools.MAX_ANSWER_CHARACTERS)
     detail: list[str] = []
+    # The model's own verdict on the card it just wrote; `run` refuses a disputed one, and it is never stored.
+    disputed: bool = False
 
     @pydantic.field_validator("kind")
     @classmethod
@@ -279,6 +284,14 @@ def run(
         card_set = CardSetIn.model_validate(for_source, context={FOR_A_SOURCE: source_title is not None})
     except pydantic.ValidationError as error:
         return _error_outcome(tool_use_id=tool_use_id, text=edit_tools.error_text(error))
+
+    disputed = [str(number) for number, card in enumerate(card_set.cards, start=1) if card.disputed]
+    if disputed:
+        return _error_outcome(
+            tool_use_id=tool_use_id,
+            text=f"cards: you marked card {', '.join(disputed)} disputed. Call this again with the whole set, each of "
+            "those cut back to what nobody disputes, asking what a named theory says, or dropped",
+        )
 
     with sqlalchemy.orm.Session(engine) as db:
         held_titles = held_take_titles(db, user_id=user_id, card_set=card_set)

@@ -86,7 +86,7 @@ export default function PrimerScreen() {
         </View>
       )}
       {queued && markdown !== null ? (
-        <EndOfReadingDone label="End of primer" testID="primer-done-end" onPress={markDone} />
+        <EndOfReadingDone testID="primer-done-end" onPress={markDone} />
       ) : null}
     </Screen>
   );

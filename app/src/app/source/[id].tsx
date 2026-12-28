@@ -279,7 +279,7 @@ export default function SourceScreen() {
             />
             {summaryContent ? <SummarySections summary={summaryContent} source={source} /> : null}
             {summaryContent && source.state === "queued" ? (
-              <EndOfReadingDone label="End of summary" testID="item-finish-end" onPress={() => setFinishOpen(true)} />
+              <EndOfReadingDone testID="item-finish-end" onPress={() => setFinishOpen(true)} />
             ) : null}
           </>
         )}

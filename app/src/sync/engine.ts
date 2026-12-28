@@ -48,6 +48,9 @@ export type PulledSource = {
   chat_conversation_id?: string | null;
   // Absent when pulling from a server older than books.
   author?: string | null;
+  // Absent when pulling from a server older than reading times.
+  word_count?: number | null;
+  duration_seconds?: number | null;
 };
 export type PulledNewsletterSender = {
   id: string;

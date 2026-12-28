@@ -24,7 +24,9 @@ import { FullEmailSheet } from "@/item/FullEmailSheet";
 import { hasItemBar, ItemBar } from "@/item/ItemBar";
 import { ItemStatus } from "@/item/ItemBadgeLine";
 import { ItemHeader, REACTION_LABELS } from "@/item/ItemHeader";
+import { ItemLengths } from "@/item/ItemLengths";
 import { ItemMenu } from "@/item/ItemMenu";
+import { lengthLine } from "@/item/lengths";
 import { originalUrl } from "@/item/originalUrl";
 import { SectionTitle, SummarySections } from "@/item/SummarySections";
 import { useLibraryData } from "@/library/useLibraryData";
@@ -137,6 +139,8 @@ export default function SourceScreen() {
   const summary = artifacts.find((artifact) => artifact.kind === "summary");
   const primer = artifacts.find((artifact) => artifact.kind === "primer");
   const summaryContent = summary ? parseSummary(summary.content) : null;
+  // Notes, chats and books have no original to weigh against a summary.
+  const lengths = showsStatus ? lengthLine(source, summaryContent) : null;
   const primerWords = primer ? wordCount(primerMarkdown(primer.content)) : null;
 
   // Done and Make cards show while the note waits for its refresh: cards on, not refreshed, write-up written.
@@ -255,9 +259,12 @@ export default function SourceScreen() {
                       : undefined
           }
         />
-        <Text testID="item-title" variant="articleTitle">
-          {source.title ?? source.url}
-        </Text>
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text testID="item-title" variant="articleTitle">
+            {source.title ?? source.url}
+          </Text>
+          {lengths ? <ItemLengths text={lengths} /> : null}
+        </View>
         {isConfirmation ? (
           <ConfirmationPrompt source={source} onDone={router.back} />
         ) : isPendingSender ? (

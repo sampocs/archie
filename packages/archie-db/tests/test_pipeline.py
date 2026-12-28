@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 import sqlalchemy
@@ -63,6 +64,25 @@ def test_writing_an_artifact_again_adds_a_version_and_keeps_only_the_newest_curr
     assert first.change_seq > first_seq
     assert second.change_seq > first.change_seq
     assert pipeline.current_artifact(db, source_id=source.id, kind=models.ArtifactKind.SUMMARY) is second
+
+
+def test_a_new_current_text_sets_the_sources_length(db: sqlalchemy.orm.Session, source: models.Source) -> None:
+    """Timed text sets words and running time; plain text replacing it clears the time; a summary changes neither."""
+    db.refresh(source)
+    first_seq = source.change_seq
+    segments = [{"start": 0.0, "text": "one two"}, {"start": 61.7, "text": "three"}]
+
+    _write(db, source, kind=models.ArtifactKind.TEXT, content={"text": "one two three", "segments": segments})
+    db.refresh(source)
+    timed = (source.word_count, source.duration_seconds)
+    timed_seq = source.change_seq
+    _write(db, source, kind=models.ArtifactKind.SUMMARY, content={"text": "a b c d e"})
+    _write(db, source, kind=models.ArtifactKind.TEXT, content={"text": " one\n\ntwo "})
+    db.refresh(source)
+
+    assert timed == (3, 62)
+    assert (source.word_count, source.duration_seconds) == (2, None)
+    assert first_seq < timed_seq < source.change_seq
 
 
 def test_versions_are_counted_per_kind(db: sqlalchemy.orm.Session, source: models.Source) -> None:
@@ -125,7 +145,7 @@ def test_steps_to_retry_picks_the_earliest_missing_work(db: sqlalchemy.orm.Sessi
     """No text: fetch. Text only: both LLM steps. Text and summary: just the primer. Everything present: redo both."""
     assert pipeline.steps_to_retry(db, source_id=source.id) == [models.JobKind.FETCH_CONTENT]
 
-    _write(db, source, kind=models.ArtifactKind.TEXT, content={})
+    _write(db, source, kind=models.ArtifactKind.TEXT, content={"text": "one"})
     db.flush()
     assert pipeline.steps_to_retry(db, source_id=source.id) == [models.JobKind.ANALYZE, models.JobKind.PRIMER]
 
@@ -140,7 +160,7 @@ def test_steps_to_retry_picks_the_earliest_missing_work(db: sqlalchemy.orm.Sessi
 
 def test_steps_to_retry_without_a_summary_but_with_a_primer(db: sqlalchemy.orm.Session, source: models.Source) -> None:
     """Only the missing summary is redone."""
-    _write(db, source, kind=models.ArtifactKind.TEXT, content={})
+    _write(db, source, kind=models.ArtifactKind.TEXT, content={"text": "one"})
     _write(db, source, kind=models.ArtifactKind.PRIMER, content={})
     db.flush()
 
@@ -270,7 +290,7 @@ def test_enqueue_steps_adds_one_job_per_step_in_order(db: sqlalchemy.orm.Session
 
 
 def _write(
-    db: sqlalchemy.orm.Session, source: models.Source, *, kind: models.ArtifactKind, content: dict[str, str | bool]
+    db: sqlalchemy.orm.Session, source: models.Source, *, kind: models.ArtifactKind, content: dict[str, Any]
 ) -> models.SourceArtifact:
     return pipeline.write_artifact(
         db, source=source, kind=kind, content=content, model="test-model", prompt_version="v1"

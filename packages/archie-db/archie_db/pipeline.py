@@ -7,6 +7,7 @@ Every function that writes expects the caller to hold `changes.lock_user_writes`
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping
 from typing import Any
 
 import sqlalchemy
@@ -29,6 +30,10 @@ MAX_ATTEMPTS: dict[models.JobKind, int] = {
     models.JobKind.WRITE_BOOK: 2,
     models.JobKind.BOOK_CARDS: 2,
 }
+
+# Keys of a `text` artifact's content: the text and, for timed text, its lines as `{"start": seconds, "text": ...}`.
+TEXT_KEY = "text"
+SEGMENTS_KEY = "segments"
 
 # True in the content of a `text` artifact `clean_text` wrote (the text before cleaning stays an older version).
 CLEANED_KEY = "cleaned"
@@ -72,6 +77,8 @@ def write_artifact(
     Archie's rewrite of a version the owner chose is stored but not made current (`keeps_owner_version`), so an Ask
     edit or a restore is never silently replaced; the owner can still restore Archie's newer version. `hands_back` is
     Undo returning an item to Archie: the copy is written with origin `archie` but is current regardless.
+
+    A new current `text` also updates the source's length.
     """
     previous = current_artifact(db, source_id=source.id, kind=kind)
     becomes_current = hands_back or not keeps_owner_version(db, previous=previous, origin=origin)
@@ -102,8 +109,22 @@ def write_artifact(
         change_seq=changes.next_change_seq(),
     )
     db.add(artifact)
+    if kind == models.ArtifactKind.TEXT and becomes_current:
+        _set_length(source, text_content=content)
     db.flush()
     return artifact
+
+
+def _set_length(source: models.Source, *, text_content: Mapping[str, Any]) -> None:
+    segments = text_content.get(SEGMENTS_KEY)
+    word_count = len(text_content[TEXT_KEY].split())
+    duration_seconds = round(segments[-1]["start"]) if segments else None
+    if (source.word_count, source.duration_seconds) == (word_count, duration_seconds):
+        return
+
+    source.word_count = word_count
+    source.duration_seconds = duration_seconds
+    changes.touch(source)
 
 
 def keeps_owner_version(

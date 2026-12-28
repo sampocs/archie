@@ -36,6 +36,9 @@ export const sources = sqliteTable("sources", {
   favoritedAt: text("favorited_at"),
   // When an article or episode came out; null when unknown and for newsletters (sent and saved the same day).
   publishedAt: text("published_at"),
+  // How long the full text is: its words and, for an episode or video, its running time. Null until the text is read.
+  wordCount: integer("word_count"),
+  durationSeconds: integer("duration_seconds"),
   // The link a signup-confirmation email asks the owner to open; null for every other source.
   confirmUrl: text("confirm_url"),
   // A Bear note's Markdown body, and when it was last edited in Bear; null for every other source.

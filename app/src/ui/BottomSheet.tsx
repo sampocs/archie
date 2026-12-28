@@ -33,6 +33,7 @@ type BottomSheetProps = {
  * A modal sheet that slides up over a dimmed backdrop. Tapping the backdrop closes it, and so does dragging the grabber
  * strip at the top down. Only that strip drags, so a sheet's own scrolling content keeps scrolling. The sheet never rises
  * past the status bar: a ScrollView directly inside it shrinks to fit, so the grabber and Done stay in reach.
+ * Anything else too tall runs off the bottom, so put content that can grow in a ScrollView.
  */
 export function BottomSheet({ visible, onClose, onDismiss, title, children, testID }: BottomSheetProps) {
   const theme = useTheme();

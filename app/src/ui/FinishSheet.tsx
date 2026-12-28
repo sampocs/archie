@@ -12,6 +12,9 @@ import { TextField } from "@/theme/components/TextField";
 import { BottomSheet } from "./BottomSheet";
 import { haptic } from "./haptics";
 
+// A longer note scrolls inside its field, so the button under it stays above the keyboard.
+const NOTE_MAX_HEIGHT = 140;
+
 // `cardsOff` is the source's "Remove cards", which a ticked Make cards undoes. `cardsPath` is where Make cards goes (null hides the
 // row: no Ask on this account). `onMakeCards` runs once the sheet has finished closing after a Save with the row
 // ticked, so the chat it opens isn't pushed under a closing sheet. `onFinished` runs then too, after any other Save: the
@@ -75,6 +78,7 @@ export function FinishSheet(props: FinishSheetProps) {
           onChangeText={setNote}
           maxLength={2000}
           multiline
+          style={{ maxHeight: NOTE_MAX_HEIGHT }}
         />
         <Text variant="secondary" tone="ink3">
           Archie researches the book and writes a refresher and cards, focused on what you mention.
@@ -102,6 +106,7 @@ export function FinishSheet(props: FinishSheetProps) {
         value={note}
         onChangeText={setNote}
         multiline
+        style={{ maxHeight: NOTE_MAX_HEIGHT }}
       />
       <Button testID="finish-save" label="Save" onPress={save} />
     </BottomSheet>

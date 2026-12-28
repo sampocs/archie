@@ -1,6 +1,6 @@
 appId: com.sampocs.archie
 ---
-# A queued primer, end to end: finish an article with "Queue the primer" ticked, its primer lands in Up next, open
+# A queued primer, end to end: queue an article's primer from its ••• menu and finish it, the primer lands in Up next, open
 # it, Mark as done (the item from its pinned bar, the primer at its end). Needs the owner's keys: the worker calls Anthropic for this
 # article (a few cents). Run it only against `make start-local` with ANTHROPIC_API_KEY in .env (local backend only).
 - runFlow: login.yaml
@@ -49,6 +49,10 @@ appId: com.sampocs.archie
 - extendedWaitUntil:
     notVisible: "Processing…"
     timeout: 240000
+# Queue the primer from the ••• menu; the finish sheet doesn't offer it.
+- tapOn:
+    id: "item-more"
+- tapOn: "Queue the primer"
 # Read to the end of the summary; Mark as done stays pinned at the bottom the whole way.
 - scroll
 - scroll
@@ -56,10 +60,6 @@ appId: com.sampocs.archie
     id: "item-finish"
 - tapOn:
     id: "finish-skimmed"
-# Queue the primer starts unticked; tick it.
-- tapOn:
-    id: "finish-queue-primer"
-- assertVisible: "✓, Queue the primer, .*"
 # Make cards would open a chat (and spend on it); it starts unticked, and this flow leaves it so.
 - tapOn:
     id: "finish-save"

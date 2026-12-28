@@ -123,7 +123,7 @@ The ＋ in the Library header opens the add sheet: the same Done / Add to queue 
 ## Primers
 
 - **Always built** for every consumed or queued source, and always available on the item page.
-- **A resource, not a task.** Reached from the item, or queued as its own queue entry (when I said "Parts lost me" or "Queue the primer"). Newsletters get one on request. Topic primers live on their topic page, with an unread dot in Settings → Topics.
+- **A resource, not a task.** Reached from the item, or queued as its own queue entry (from "Queue the primer" in the item's ••• menu, or when adding it). Newsletters get one on request. Topic primers live on their topic page, with an unread dot in Settings → Topics.
 - Written for a smart beginner: friendly, short (~5–8 min), no assumed jargon, spoiler-free for books and shows.
 - v1 detects gaps from **my stated reaction plus what is or isn't already in my library**. There's no knowledge scoring yet.
 

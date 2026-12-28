@@ -317,7 +317,6 @@ export default function SourceScreen() {
             {isNote ? null : (
               <FinishSheet
                 sourceId={source.id}
-                primerWords={primerWords}
                 cardsOff={source.cardsOff === 1}
                 cardsPath={cardsPath}
                 onMakeCards={() => {

@@ -18,6 +18,8 @@ import sqlalchemy.orm
 from archie_db import changes, models, pipeline
 from archie_shared import logging
 
+from archie_worker.content import pdf
+
 SOURCE_ID_KEY = pipeline.SOURCE_ID_KEY
 
 _FETCH_TIMEOUT_SECONDS = 10
@@ -168,6 +170,24 @@ def fetch_page(*, url: str, timeout_seconds: float, max_bytes: int, headers: Map
     return body.decode(encoding or "utf-8", errors="replace")
 
 
+def fetch_page_or_pdf(*, url: str, timeout_seconds: float, max_bytes: int, max_pdf_bytes: int) -> str | bytes:
+    """Download `url` like `fetch_page`, but answer a PDF as its bytes.
+
+    A PDF may be larger than a page, and unlike one is useless cut short: past `max_pdf_bytes` it is returned empty.
+    """
+    body, encoding = _download(
+        url=url,
+        timeout_seconds=timeout_seconds,
+        max_bytes=max_bytes,
+        headers=None,
+        params=None,
+        max_pdf_bytes=max_pdf_bytes,
+    )
+    if pdf.is_pdf(body):
+        return body if len(body) < max_pdf_bytes else b""
+    return body.decode(encoding or "utf-8", errors="replace")
+
+
 def fetch_bytes(
     *,
     url: str,
@@ -188,6 +208,7 @@ def _download(
     max_bytes: int,
     headers: Mapping[str, str] | None,
     params: Mapping[str, str] | None,
+    max_pdf_bytes: int | None = None,
 ) -> tuple[bytes, str | None]:
     deadline = time.monotonic() + timeout_seconds
     with httpx.Client(timeout=timeout_seconds, follow_redirects=True, headers=headers) as client:
@@ -199,6 +220,8 @@ def _download(
                 if time.monotonic() > deadline:
                     raise TimeoutError(f"Fetching {url} took longer than {timeout_seconds}s")
                 body.extend(chunk)
-                if len(body) >= max_bytes:
+                limit = max_pdf_bytes if max_pdf_bytes is not None and pdf.is_pdf(body) else max_bytes
+                if len(body) >= limit:
+                    del body[limit:]
                     break
-            return bytes(body[:max_bytes]), response.encoding
+            return bytes(body), response.encoding

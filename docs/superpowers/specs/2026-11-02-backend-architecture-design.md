@@ -111,7 +111,7 @@ Every user-owned table has a `user_id`. The names below describe each table's jo
   - The cards step is skipped for entertainment-only content. Within long episodes, cards come only from the educational sections.
 - **Sources:** each source kind has its own fetcher.
   - fxtwitter, falling back to vxtwitter, for X; a post's own video is transcribed with audio + Groq, falling back to X's automatic captions, then to the post's text alone (Library posts only: a saved collection post isn't summarized)
-  - the Safari page capture for articles
+  - the Safari page capture for articles, else the fetched page; a link to a PDF is an article whose text is read from the file (pypdfium2, up to 30 MB; scanned pages have no text to read)
   - Supadata, falling back to a residential proxy or audio + Groq, for YouTube
   - the podcast feed or audio + Groq for podcasts
   - the email body for newsletters

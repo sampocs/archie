@@ -33,7 +33,8 @@ Opinion / Talking point split is gone: `takes.kind` stays in the database for ol
 
 `take_facts` replaces `take_cards`. It runs for a new version, or a new title, since the title is the claim. One call
 (Sonnet, then Opus) searches the web and answers with up to five facts, each for or against, and a counterpoint when the
-chat wrote none. A fact is stored only when its link is a page the call's searches returned. Until it finishes the page
+chat wrote none. A fact is stored only when its link is a page the call's searches returned. A look-up that ends with none counts as
+failed and runs again, unless the take is purely about values. Until it finishes the page
 says it is checking and keeps the earlier facts; when it gives up, the page offers Try again.
 
 The look-up runs after Save rather than while making cards, so a suggestion nobody ticks costs nothing and the chat stays

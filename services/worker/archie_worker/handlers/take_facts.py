@@ -35,6 +35,8 @@ class _Fact(pydantic.BaseModel):
 
 
 class _TakeFactsOutput(pydantic.BaseModel):
+    # False for a take purely about values, which no fact settles.
+    checkable: bool
     facts: list[_Fact]
     counterpoint: str
 
@@ -68,16 +70,19 @@ def handle(db: sqlalchemy.orm.Session, job: models.Job) -> None:
         user_message=run.user_message,
         max_tokens=MAX_OUTPUT_TOKENS,
         json_schema=prompts.TAKE_FACTS_SCHEMA,
-        tools=[llm.WEB_SEARCH_TOOL],
+        tools=[llm.DIRECT_WEB_SEARCH_TOOL],
     )
     found = _TakeFactsOutput.model_validate_json(completion.text)
+    sourced = [fact for fact in found.facts if fact.url in completion.searched_urls]
+    # The loop tries again, and the page offers Try again once it gives up: "no facts found" would be wrong here.
+    if found.checkable and not sourced:
+        raise ValueError(f"take_facts found no sourced facts for version {run.version_id}")
 
     changes.lock_user_writes(db, run.user_id)
     take = _checked_take(db, version_id=run.version_id, title=run.title)
     if take is None:
         return
 
-    sourced = [fact for fact in found.facts if fact.url in completion.searched_urls]
     take.facts = [fact.model_dump(mode="json") for fact in sourced[: prompts.MAX_TAKE_FACTS]]
     take.facts_status = models.TakeFactsStatus.READY.value
     take.counterpoint = take.counterpoint or found.counterpoint.strip() or None

@@ -83,9 +83,12 @@ NOTE_WRITE_UP_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
 # Choosing a whole book's few core ideas is judgment work, so its cards get the writing-quality tier too.
 BOOK_CARDS_MODELS = ModelPair(primary=SONNET, fallback=OPUS)
 
-# Anthropic's web search server tool for worker calls that research a book or a take; Ask keeps its own (fewer
+# Anthropic's web search server tool for worker calls that research a book or a topic; Ask keeps its own (fewer
 # searches, direct callers only, so its answers can cite them).
 WEB_SEARCH_TOOL: dict[str, Any] = {"type": "web_search_20260209", "name": "web_search", "max_uses": 5}
+# The same for a take's facts, but only called directly: searching from inside a script, the model often used up its
+# searches without being able to read what they returned, and answered with no facts.
+DIRECT_WEB_SEARCH_TOOL: dict[str, Any] = {**WEB_SEARCH_TOOL, "allowed_callers": ["direct"]}
 
 # For short, latency-sensitive calls where reasoning would only add delay.
 THINKING_DISABLED: dict[str, str] = {"type": "disabled"}

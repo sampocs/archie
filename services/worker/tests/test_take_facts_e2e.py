@@ -9,6 +9,7 @@ Re-record `take_facts_student_loans` by deleting it and running
 from __future__ import annotations
 
 import contextlib
+import json
 import pathlib
 import uuid
 from collections.abc import Callable, Iterator
@@ -136,6 +137,24 @@ def test_a_take_reworded_during_the_call_keeps_what_it_had(
 
     take = _take(engine, take_id)
     assert (take.facts, take.facts_status) == ([OLD_FACT], models.TakeFactsStatus.CHECKING)
+
+
+@pytest.mark.parametrize(
+    ("checkable", "status"), [(True, models.TakeFactsStatus.CHECKING), (False, models.TakeFactsStatus.READY)]
+)
+def test_only_a_take_about_values_may_end_without_facts(
+    engine: sqlalchemy.Engine, monkeypatch: pytest.MonkeyPatch, checkable: bool, status: models.TakeFactsStatus
+) -> None:
+    """For any other, facts from pages no search returned mean the look-up went wrong, so it runs again."""
+    take_id = _add_take(engine)
+    made_up = {**OLD_FACT, "url": "https://example.com/never-searched"}
+    answer = json.dumps({"facts": [made_up] if checkable else [], "counterpoint": "But.", "checkable": checkable})
+    monkeypatch.setattr(llm, "complete", lambda *_, **__: llm.Completion(model=llm.SONNET, text=answer))
+
+    loop.run_one(engine, handlers=handlers.HANDLERS)
+
+    take = _take(engine, take_id)
+    assert (take.facts, take.facts_status) == ([], status)
 
 
 def test_a_replaced_version_is_not_looked_up(engine: sqlalchemy.Engine) -> None:

@@ -542,10 +542,10 @@ thinks: a claim and their reasons for it. Its page shows, under their words, the
 for and against it, so they can hold it knowing what supports it and what doesn't.
 
 Search the web for evidence that bears on the claim and on the reasons, then produce:
-- facts: 2 to {MAX_TAKE_FACTS} facts, the ones that matter most to whether the take is right. Each has:
-  Every fact bears on the claim itself, not on its background: it would move a fair reader some way toward or away from it.
-  - side: "for" when what it found, taken as a whole, supports the take, "against" when it cuts the other way. Look equally hard for both, and never \
-pad a side: when the evidence is one-sided, the list is too.
+- facts: 2 to {MAX_TAKE_FACTS} facts, the ones that matter most to whether the take is right. Each \
+bears on the claim itself, not its background: it would move a fair reader toward the claim or away from it. Each has:
+  - side: "for" when what it found, taken as a whole, supports the take, "against" when it cuts the \
+other way. Look equally hard for both, and never pad a side: when the evidence is one-sided, the list is too.
   - fact: one plain sentence of at most 35 words, with the figure and the date or period it covers. State what was \
 found, not what it means for the take, and never stretch a source past what it says. Use each study or dataset once, \
 with its most telling finding, and never list how one source qualifies another as a fact of its own.

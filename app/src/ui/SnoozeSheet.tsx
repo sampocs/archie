@@ -1,6 +1,6 @@
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useState } from "react";
-import { View } from "react-native";
+import { ScrollView } from "react-native";
 
 import { snooze, type SnoozeTarget } from "@/db/actions";
 import { db } from "@/db/client";
@@ -36,7 +36,6 @@ function ChoiceRow({ testID, label, time, onPress }: { testID: string; label: st
 
 /** Snooze presets (resolved to a clock time on the right) plus a date picker. */
 export function SnoozeSheet({ target, id, visible, onClose }: SnoozeSheetProps) {
-  const theme = useTheme();
   const now = useNow();
   const [picking, setPicking] = useState(false);
   const [pickedDay, setPickedDay] = useState(() => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
@@ -61,20 +60,23 @@ export function SnoozeSheet({ target, id, visible, onClose }: SnoozeSheetProps) 
       ))}
       <ChoiceRow testID="snooze-pick" label="Pick a date…" onPress={() => setPicking(true)} />
       {picking ? (
-        <View style={{ gap: theme.spacing.md }}>
-          <DateTimePicker
-            value={pickedDay}
-            mode="date"
-            display="inline"
-            minimumDate={new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)}
-            onChange={(_, day) => day && setPickedDay(day)}
-          />
+        <>
+          {/* On a short screen the calendar scrolls, so the button under it stays in reach. */}
+          <ScrollView>
+            <DateTimePicker
+              value={pickedDay}
+              mode="date"
+              display="inline"
+              minimumDate={new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)}
+              onChange={(_, day) => day && setPickedDay(day)}
+            />
+          </ScrollView>
           <Button
             testID="snooze-pick-confirm"
             label={`Snooze until ${formatReturnTime(pickedDateUntil(pickedDay), now)}`}
             onPress={() => choose(pickedDateUntil(pickedDay))}
           />
-        </View>
+        </>
       ) : null}
     </BottomSheet>
   );

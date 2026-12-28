@@ -21,8 +21,8 @@ IDS=$(curl -fsS -X POST "$API/notes/import" \
   --data-binary @maestro/fixtures/notes.json \
   | python3 -c 'import json,sys; print(" ".join(row["id"] for row in json.load(sys.stdin)["results"]))')
 
-# A write-up without a model call: the domain, a gist with two key ideas, and one source link.
-WRITE_UP='{"domain": "Crypto", "summary": {"gist": "Liquid staking lets you stake and still hold a tradable receipt token.", "key_ideas": [{"timestamp": null, "idea": "You stake with a provider and get an LST back."}, {"timestamp": null, "idea": "The LST can be used elsewhere while it earns staking rewards."}], "numbers": []}, "sources": [{"url": "https://example.com/lido", "title": "Lido docs"}]}'
+# A write-up without a model call: the domain, a gist with key ideas enough to fill a sheet, and one source link.
+WRITE_UP='{"domain": "Crypto", "summary": {"gist": "Liquid staking lets you stake and still hold a tradable receipt token.", "key_ideas": [{"timestamp": null, "idea": "You stake with a provider and get an LST back."}, {"timestamp": null, "idea": "The LST can be used elsewhere while it earns staking rewards."}, {"timestamp": null, "idea": "The provider spreads deposits over many validators, so one validator failing costs each holder only a little."}, {"timestamp": null, "idea": "The LST’s price can drift from the staked token’s when many holders sell at once and withdrawals are queued."}, {"timestamp": null, "idea": "Rewards arrive either as a growing balance or as a rising exchange rate, depending on the provider."}, {"timestamp": null, "idea": "Lending markets accept an LST as collateral, which lets a holder borrow against a stake that is still earning."}, {"timestamp": null, "idea": "A bug in the provider’s contracts puts every deposit at risk, which plain staking avoids."}, {"timestamp": null, "idea": "One provider holding most of the stake would weaken the network it secures."}], "numbers": []}, "sources": [{"url": "https://example.com/lido", "title": "Lido docs"}]}'
 for ID in $IDS; do
   curl -fsS -X POST "$API/test/notes/$ID/write-up" -H 'content-type: application/json' -d "$WRITE_UP" >/dev/null
 done

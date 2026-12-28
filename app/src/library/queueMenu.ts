@@ -61,7 +61,8 @@ export function queueMenuItems(entry: QueueEntry, isFirst: boolean): QueueMenuIt
 
 // The measures of the item page's native "…" menu (iOS 26): rows, the space above the first and below the last, and
 // the gap between groups that holds their hairline divider.
-const MENU_WIDTH = 250;
+// Wider than the native menu's 250, so "Change to talking point" and "Remove from favorites" fit on one line.
+const MENU_WIDTH = 290;
 const ITEM_HEIGHT = 42;
 export const MENU_PADDING = 10;
 export const GROUP_GAP = 21;

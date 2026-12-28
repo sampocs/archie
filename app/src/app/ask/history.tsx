@@ -73,8 +73,11 @@ export default function HistoryScreen() {
 }
 
 function HistoryRow({ chat: { conversation, lastAnswer }, now }: { chat: ChatListItem; now: Date }) {
+  const theme = useTheme();
+
   return (
     <SwipeRow
+      background={theme.colors.bg}
       actions={[
         {
           key: "delete",

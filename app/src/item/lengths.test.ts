@@ -23,6 +23,7 @@ describe("lengthLine", () => {
 
   it("leaves out what isn't known yet", () => {
     expect(lengthLine({ kind: "article", wordCount: null, durationSeconds: null }, summary)).toBe("Summary 2 min");
+    expect(lengthLine({ kind: "podcast", wordCount: 24792, durationSeconds: null }, summary)).toBe("Summary 2 min");
     expect(lengthLine({ kind: "article", wordCount: 0, durationSeconds: null }, null)).toBeNull();
   });
 });

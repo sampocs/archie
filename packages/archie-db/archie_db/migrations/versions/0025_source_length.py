@@ -26,7 +26,10 @@ def upgrade() -> None:
         r"""
         UPDATE sources
         SET word_count = (SELECT count(*) FROM regexp_matches(artifact.content ->> 'text', '\S+', 'g')),
-            duration_seconds = round((artifact.content -> 'segments' -> -1 ->> 'start')::numeric),
+            duration_seconds = coalesce(
+                nullif((artifact.content -> 'episode' ->> 'duration_s')::integer, 0),
+                round((artifact.content -> 'segments' -> -1 ->> 'start')::numeric)
+            ),
             change_seq = nextval('change_seq')
         FROM source_artifacts AS artifact
         WHERE artifact.source_id = sources.id

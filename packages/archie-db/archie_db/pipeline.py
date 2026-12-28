@@ -12,7 +12,7 @@ from typing import Any
 
 import sqlalchemy
 import sqlalchemy.orm
-from archie_shared import config
+from archie_shared import config, podcast_feed
 
 from archie_db import briefs, changes, jobs, models
 
@@ -34,6 +34,8 @@ MAX_ATTEMPTS: dict[models.JobKind, int] = {
 # Keys of a `text` artifact's content: the text and, for timed text, its lines as `{"start": seconds, "text": ...}`.
 TEXT_KEY = "text"
 SEGMENTS_KEY = "segments"
+# In an episode's stored feed details: its running time in seconds, null when the feed gives none.
+EPISODE_DURATION_KEY = "duration_s"
 
 # True in the content of a `text` artifact `clean_text` wrote (the text before cleaning stays an older version).
 CLEANED_KEY = "cleaned"
@@ -116,9 +118,12 @@ def write_artifact(
 
 
 def _set_length(source: models.Source, *, text_content: Mapping[str, Any]) -> None:
+    # The feed's running time first: a published transcript may be untimed, and a last line's start falls short.
     segments = text_content.get(SEGMENTS_KEY)
     word_count = len(text_content[TEXT_KEY].split())
-    duration_seconds = round(segments[-1]["start"]) if segments else None
+    duration_seconds = text_content.get(podcast_feed.EPISODE_KEY, {}).get(EPISODE_DURATION_KEY) or (
+        round(segments[-1]["start"]) if segments else None
+    )
     if (source.word_count, source.duration_seconds) == (word_count, duration_seconds):
         return
 

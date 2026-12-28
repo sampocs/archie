@@ -15,9 +15,10 @@ export function lengthLine(source: SourceLength, summary: SummaryContent | null)
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** An episode or video takes as long as it runs; anything else, as long as it takes to read. */
+/** An episode or video takes as long as it runs (never its transcript's reading time); anything else, a read. */
 function originalMinutes(source: SourceLength): number | null {
   if (source.durationSeconds !== null) return Math.max(1, Math.ceil(source.durationSeconds / 60));
+  if (source.kind === "podcast" || source.kind === "youtube") return null;
   return source.wordCount ? readingMinutes(source.wordCount) : null;
 }
 

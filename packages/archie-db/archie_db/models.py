@@ -489,7 +489,7 @@ class Source(Base):
     # which are sent and saved the same day (`created_at`).
     published_at: Mapped[datetime.datetime | None] = mapped_column(TIMESTAMP)
     # How long the current text is (`pipeline.write_artifact` keeps both in step with it), for the item page's times:
-    # its words, and for timed text (episodes, videos) how far in its last line starts. Null until the text is stored.
+    # its words, and an episode's or video's running time (else null). Both are null until the text is stored.
     word_count: Mapped[int | None] = mapped_column(sqlalchemy.Integer)
     duration_seconds: Mapped[int | None] = mapped_column(sqlalchemy.Integer)
     # Set on a newsletter that is a signup confirmation: the https link that confirms it. Such a source is ready at

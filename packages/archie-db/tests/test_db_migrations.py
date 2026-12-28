@@ -675,12 +675,14 @@ def test_0025_fills_each_sources_length_from_its_current_text(test_database_url:
             "INSERT INTO users (apple_sub, ingest_token) VALUES ('sub', 'token')",
             "INSERT INTO sources (id, user_id, url, normalized_url, kind, state, intent, change_seq) "
             "SELECT gen_random_uuid(), users.id, name, name, 'link', 'inbox', 'queue', 0 "
-            "FROM users, unnest(ARRAY['plain', 'timed', 'none']) AS name",
+            "FROM users, unnest(ARRAY['plain', 'timed', 'episode', 'none']) AS name",
             "INSERT INTO source_artifacts (id, user_id, source_id, kind, version, content, is_current, change_seq) "
             "SELECT gen_random_uuid(), user_id, id, 'text', version, content::jsonb, version = 2, 0 "
             "FROM sources JOIN (VALUES "
             """('plain', 1, '{"text": "an older text"}'), """
             """('plain', 2, '{"text": " one\\n\\ntwo "}'), """
+            """('episode', 2, '{"text": "a", "episode": {"duration_s": 90}, """
+            """"segments": [{"start": 80, "text": "a"}]}'), """
             """('timed', 2, '{"text": "a b c", "segments": [{"start": 0, "text": "a b"}, """
             """{"start": 61.7, "text": "c"}]}')"""
             ") AS texts (name, version, content) ON texts.name = sources.url",
@@ -696,5 +698,6 @@ def test_0025_fills_each_sources_length_from_its_current_text(test_database_url:
     assert {tuple(row) for row in rows} == {
         ("plain", 2, None, True),
         ("timed", 3, 62, True),
+        ("episode", 1, 90, True),
         ("none", None, None, False),
     }

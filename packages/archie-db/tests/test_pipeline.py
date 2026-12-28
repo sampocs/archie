@@ -85,6 +85,17 @@ def test_a_new_current_text_sets_the_sources_length(db: sqlalchemy.orm.Session, 
     assert first_seq < timed_seq < source.change_seq
 
 
+def test_an_episodes_length_is_its_feeds_running_time(db: sqlalchemy.orm.Session, source: models.Source) -> None:
+    """The feed's running time is used even for an untimed transcript; without one, the last line's start is."""
+    _write(db, source, kind=models.ArtifactKind.TEXT, content={"text": "one", "episode": {"duration_s": 90}})
+    from_feed = source.duration_seconds
+    segments = [{"start": 80.0, "text": "one"}]
+    content = {"text": "one", "episode": {"duration_s": None}, "segments": segments}
+    _write(db, source, kind=models.ArtifactKind.TEXT, content=content)
+
+    assert (from_feed, source.duration_seconds) == (90, 80)
+
+
 def test_versions_are_counted_per_kind(db: sqlalchemy.orm.Session, source: models.Source) -> None:
     """A primer's first version is 1 even when the summary has several, and the summary stays current."""
     _write(db, source, kind=models.ArtifactKind.SUMMARY, content={})

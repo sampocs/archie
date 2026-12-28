@@ -10,6 +10,8 @@ class FailureReason(StrEnum):
 
     # The phone matches this text to know which failed pages to read itself: keep `app/src/reader/pageReads.ts` in step.
     TEXT_MISSING = "Couldn't read this page. Share it from Safari to capture it."
+    # Worded apart from TEXT_MISSING so the phone doesn't try: a PDF has no page text for it to read either.
+    PDF_UNREADABLE = "Couldn't read this PDF. It may be scanned, locked or too large."
     # Same text as the `models.UNREADABLE_EMAIL_ERROR`, which marks an email the API already found unreadable.
     NEWSLETTER_UNREADABLE = "Couldn't read this email."
     NEEDS_API_KEY = "Add your own API key in Settings (coming soon)."

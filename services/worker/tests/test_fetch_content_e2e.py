@@ -14,6 +14,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
 
+import httpx
 import pytest
 import sqlalchemy
 import sqlalchemy.orm
@@ -23,13 +24,18 @@ from archie_llm import llm
 from archie_testing import recording
 from archie_worker import errors, handlers, loop
 from archie_worker.content import x
-from archie_worker.handlers import fetch_title
+from archie_worker.handlers import fetch_content, fetch_title
 
 pytestmark = pytest.mark.postgres
 
 Replay = Callable[[str], contextlib.AbstractContextManager[vcr_module.cassette.Cassette]]
 
 CASSETTE_DIR = pathlib.Path(__file__).parent / "cassettes"
+
+# PDFs printed for these tests from invented text; no real document is stored in the repo.
+PDF_DIR = pathlib.Path(__file__).parent / "fixtures" / "pdf"
+PDF_URL = "https://files.example/lighthouses.pdf"
+_REAL_CLIENT = httpx.Client
 
 ARTICLE_URL = "https://www.paulgraham.com/greatwork.html"
 ARTICLE_TITLE = "How to Do Great Work"
@@ -165,6 +171,68 @@ def test_a_page_with_too_little_text_fails_the_job_once_and_the_source(
     assert source.processing_error == errors.FailureReason.TEXT_MISSING
     assert _artifacts(engine, source_id) == []
     assert _queued_kinds(engine) == []
+
+
+def test_a_pdf_link_becomes_a_text_artifact_and_queues_analysis(
+    engine: sqlalchemy.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A PDF's pages are read in order and its own title is used, though the host calls it a plain download."""
+    _serve_pdf(monkeypatch, body=(PDF_DIR / "titled.pdf").read_bytes())
+    source_id = _add_source(engine, url=PDF_URL, kind=models.SourceKind.ARTICLE)
+
+    loop.run_one(engine, handlers=handlers.HANDLERS)
+
+    text = _only_artifact(engine, source_id).content["text"]
+    assert text.index("Lighthouse keepers once wound") < text.index("Electric motors ended the winding")
+    assert _source(engine, source_id).title == "Lighthouses, 1850 to 2000"
+    assert _queued_kinds(engine) == [models.JobKind.EMBED, models.JobKind.ANALYZE, models.JobKind.PRIMER]
+
+
+def test_a_pdf_titled_by_its_writing_tool_gets_its_heading_instead(
+    engine: sqlalchemy.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A title like "Microsoft Word - draft3.docx" is not a title, so the largest text on the first page is used."""
+    _serve_pdf(monkeypatch, body=(PDF_DIR / "tool_title.pdf").read_bytes())
+    source_id = _add_source(engine, url=PDF_URL, kind=models.SourceKind.ARTICLE)
+
+    loop.run_one(engine, handlers=handlers.HANDLERS)
+
+    assert _source(engine, source_id).title == "How the Lighthouses Went Quiet"
+
+
+@pytest.mark.parametrize("problem", ["scanned", "damaged", "too large"])
+def test_a_pdf_without_readable_text_fails_once_with_its_own_reason(
+    engine: sqlalchemy.Engine, monkeypatch: pytest.MonkeyPatch, problem: str
+) -> None:
+    """Pages without words, a damaged file and one past the size cap: one attempt, and the row says it's the PDF."""
+    body = (PDF_DIR / ("scanned.pdf" if problem == "scanned" else "titled.pdf")).read_bytes()
+    if problem == "damaged":
+        body = body[:200]
+    if problem == "too large":
+        monkeypatch.setattr(fetch_content, "_PDF_MAX_BYTES", len(body) - 1)
+    _serve_pdf(monkeypatch, body=body)
+    source_id = _add_source(engine, url=PDF_URL, kind=models.SourceKind.ARTICLE)
+
+    loop.run_one(engine, handlers=handlers.HANDLERS)
+
+    job = _job(engine, models.JobKind.FETCH_CONTENT)
+    assert (job.attempts, job.status) == (1, models.JobStatus.FAILED)
+    assert _source(engine, source_id).processing_error == errors.FailureReason.PDF_UNREADABLE
+    assert _artifacts(engine, source_id) == []
+
+
+def test_a_pdf_larger_than_a_page_may_be_is_read_whole(
+    engine: sqlalchemy.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page size cap would cut a long PDF short, so a PDF has its own."""
+    body = (PDF_DIR / "titled.pdf").read_bytes()
+    monkeypatch.setattr(fetch_content, "_PAGE_MAX_BYTES", len(body) // 2)
+    _serve_pdf(monkeypatch, body=body)
+    source_id = _add_source(engine, url=PDF_URL, kind=models.SourceKind.ARTICLE)
+
+    loop.run_one(engine, handlers=handlers.HANDLERS)
+
+    assert "Electric motors ended the winding" in _only_artifact(engine, source_id).content["text"]
 
 
 def test_a_short_article_capture_falls_back_to_the_page(engine: sqlalchemy.Engine, replay: Replay) -> None:
@@ -506,14 +574,14 @@ def test_a_source_deleted_during_the_fetch_gets_no_artifact(
 ) -> None:
     """The user deletes the source while the page downloads: the fetched text is dropped and nothing is queued."""
     source_id = _add_source(engine, url=ARTICLE_URL, kind=models.SourceKind.ARTICLE)
-    real_fetch_page = fetch_title.fetch_page
+    real_fetch_page = fetch_title.fetch_page_or_pdf
 
-    def fetch_page_then_delete(*, url: str, timeout_seconds: float, max_bytes: int) -> str:
-        page = real_fetch_page(url=url, timeout_seconds=timeout_seconds, max_bytes=max_bytes)
+    def fetch_page_then_delete(**kwargs: Any) -> str | bytes:
+        page = real_fetch_page(**kwargs)
         _delete_source(engine, source_id)
         return page
 
-    monkeypatch.setattr(fetch_title, "fetch_page", fetch_page_then_delete)
+    monkeypatch.setattr(fetch_title, "fetch_page_or_pdf", fetch_page_then_delete)
 
     with replay("article_greatwork"):
         loop.run_one(engine, handlers=handlers.HANDLERS)
@@ -539,6 +607,17 @@ def test_a_second_run_adds_version_two_of_the_text(engine: sqlalchemy.Engine, re
 
     versions = sorted((artifact.version, artifact.is_current) for artifact in _artifacts(engine, source_id))
     assert versions == [(1, False), (2, True)]
+
+
+def _serve_pdf(monkeypatch: pytest.MonkeyPatch, *, body: bytes) -> None:
+    """Answer every page fetch with `body` in small chunks, labelled the way file hosts often label a PDF."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        chunks = (body[start : start + 1000] for start in range(0, len(body), 1000))
+        return httpx.Response(200, headers={"Content-Type": "binary/octet-stream"}, content=chunks)
+
+    transport = httpx.MockTransport(answer)
+    monkeypatch.setattr(fetch_title.httpx, "Client", lambda **kwargs: _REAL_CLIENT(transport=transport, **kwargs))
 
 
 def _add_source(

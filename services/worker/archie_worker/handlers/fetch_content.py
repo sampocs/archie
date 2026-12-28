@@ -4,10 +4,12 @@ The text comes from the X thread (for X posts), else from the Safari capture whe
 fetched page (for articles, and for an article whose capture is too short to use). Too little text, or a page that
 answers 401, 403, 404, 406, 410 or 451 (a paywall, block or missing page), fails the job at once as `TEXT_MISSING`,
 since fetching the same page again will not help; the phone then reads the page itself (`app/src/reader/`) and retries
-with what it read, and failing that the user is told to share it from Safari. The failed row still gets a title
-so it never shows a bare URL, from the first of: the title it already has, the captured title, the fetched page's own
-title, or a short one Haiku writes from the URL alone (a page that answered a blocked status has none). The model sees
-only the URL, is skipped for a user without a key, and a failed model call changes nothing: the title is a nicety.
+with what it read, and failing that the user is told to share it from Safari. A link to a PDF is read from the file
+itself; one with too little text (scanned pages), locked or too large fails at once as `PDF_UNREADABLE`. The failed row
+still gets a title so it never shows a bare URL, from the first of: the title it already has, the captured title, the
+fetched page's own title, or a short one Haiku writes from the URL alone (a page that answered a blocked status has
+none). The model sees only the URL, is skipped for a user without a key, and a failed model call changes nothing: the
+title is a nicety.
 An X post with a video of its own isn't stored here: `transcribe` is queued with the post's text and stores both.
 A newsletter has no page to fetch (its URL is `newsletter:<message-id>`), so one without a capture, or with too little
 text, fails as `NEWSLETTER_UNREADABLE`. Other failures are retried. Following the loop's handler contract, the source
@@ -33,13 +35,14 @@ from archie_llm import llm
 from archie_shared import config, logging, urls
 
 from archie_worker import content, errors, keys, prompts
-from archie_worker.content import article, podcast, transcripts, x, youtube
+from archie_worker.content import article, pdf, podcast, transcripts, x, youtube
 from archie_worker.content import episode as episode_content
 from archie_worker.content import post as post_content
 from archie_worker.handlers import _text, fetch_title
 
 _PAGE_TIMEOUT_SECONDS = 15
 _PAGE_MAX_BYTES = 5_000_000
+_PDF_MAX_BYTES = 30_000_000
 _MIN_ARTICLE_WORDS = 50
 _MIN_X_WORDS = 1
 _URL_TITLE_MAX_WORDS = 15
@@ -47,6 +50,9 @@ _URL_TITLE_MAX_TOKENS = 100
 # Page statuses that mean "paywalled, blocked or gone"; a retry cannot fix them, reading the page on the phone can.
 # 406 is how some sites (CBS News) turn away a client that is not a browser.
 _PERMANENT_PAGE_STATUSES = frozenset({401, 403, 404, 406, 410, 451})
+
+# Failures that leave the row with only its URL to show, so it gets a title.
+_UNREADABLE_PAGE_REASONS = frozenset({errors.FailureReason.TEXT_MISSING, errors.FailureReason.PDF_UNREADABLE})
 
 _logger = logging.get_logger(logging.LoggerName.WORKER, "fetch_content")
 
@@ -90,7 +96,7 @@ def handle(db: sqlalchemy.orm.Session, job: models.Job) -> None:
     try:
         extracted = _get_text(source_input)
     except errors.PermanentJobError as error:
-        if error.reason == errors.FailureReason.TEXT_MISSING and _is_page_kind(source_input):
+        if error.reason in _UNREADABLE_PAGE_REASONS and _is_page_kind(source_input):
             _title_failed_source(db, job=job, source_input=source_input, page_title=None)
         raise
 
@@ -303,8 +309,11 @@ def _fetch_x(source_input: _SourceInput) -> content.ExtractedText:
 def _fetch_article(source_input: _SourceInput) -> content.ExtractedText:
     """The fetched page's text, titled by the capture when the page has no title of its own."""
     try:
-        page = fetch_title.fetch_page(
-            url=source_input.url, timeout_seconds=_PAGE_TIMEOUT_SECONDS, max_bytes=_PAGE_MAX_BYTES
+        page = fetch_title.fetch_page_or_pdf(
+            url=source_input.url,
+            timeout_seconds=_PAGE_TIMEOUT_SECONDS,
+            max_bytes=_PAGE_MAX_BYTES,
+            max_pdf_bytes=_PDF_MAX_BYTES,
         )
     except httpx.HTTPStatusError as error:
         if error.response.status_code not in _PERMANENT_PAGE_STATUSES:
@@ -312,12 +321,25 @@ def _fetch_article(source_input: _SourceInput) -> content.ExtractedText:
         _logger.info("Source %s page answered %d", source_input.source_id, error.response.status_code)
         raise errors.PermanentJobError(errors.FailureReason.TEXT_MISSING) from error
 
+    if isinstance(page, bytes):
+        return _pdf_text(source_input, body=page)
+
     # A page with no main text still has a title worth keeping on the failed row.
     extracted = article.extract(html=page, url=source_input.url) or content.ExtractedText(
         title=fetch_title.extract_title(page=page), text=""
     )
     if not extracted.title and source_input.capture_title:
         return dataclasses.replace(extracted, title=source_input.capture_title)
+    return extracted
+
+
+def _pdf_text(source_input: _SourceInput, *, body: bytes) -> content.ExtractedText:
+    """The PDF's text; fails for good when it has too little, since neither a retry nor the phone could read more."""
+    extracted = pdf.extract(body=body, url=source_input.url)
+    word_count = len(extracted.text.split()) if extracted is not None else 0
+    if extracted is None or word_count < _MIN_ARTICLE_WORDS:
+        _logger.info("Source %s is a PDF with %d readable words", source_input.source_id, word_count)
+        raise errors.PermanentJobError(errors.FailureReason.PDF_UNREADABLE)
     return extracted
 
 

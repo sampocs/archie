@@ -5,6 +5,7 @@ import { Pressable, View } from "react-native";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { Button } from "@/theme/components/Button";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { bookBadge, READING_STATE } from "@/ui/sourceLabels";
@@ -56,9 +57,9 @@ export function BookBody({ source, summary, primerWords, onFinish, onOpenNotes }
       {source.note ? (
         <View style={{ gap: theme.spacing.sm }}>
           <SectionTitle>Your note</SectionTitle>
-          <Text testID="book-note" tone="ink2">
+          <SelectableText testID="book-note" tone="ink2">
             {source.note}
-          </Text>
+          </SelectableText>
         </View>
       ) : null}
       {source.noteMarkdown ? (

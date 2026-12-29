@@ -6,6 +6,7 @@ import type { ReviewGrade } from "@/review/types";
 import { DetailBullets } from "@/review/ui/DetailBullets";
 import { GRADE_SIGNALS, VerdictPill } from "@/review/ui/VerdictPill";
 import { Card } from "@/theme/components/Card";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
@@ -32,24 +33,22 @@ export function GradedCard(props: GradedCardProps) {
     <View style={{ gap: theme.spacing.md }}>
       <ResultCard>
         <Labelled label="You said">
-          <Text testID="review-you-said" tone="ink2">
+          <SelectableText testID="review-you-said" tone="ink2">
             {props.answer.trim()}
-          </Text>
+          </SelectableText>
         </Labelled>
         <VerdictPill grade={props.grade} />
         {props.grade !== "got_it" && props.missing !== "" ? (
-          <Text
-            testID="review-missing"
+          <View
             style={{
               backgroundColor: `${color}1A`,
               borderRadius: theme.radii.chip,
               paddingHorizontal: theme.spacing.md,
               paddingVertical: 10,
-              overflow: "hidden",
             }}
           >
-            {props.missing}
-          </Text>
+            <SelectableText testID="review-missing">{props.missing}</SelectableText>
+          </View>
         ) : null}
         <AcceptedAnswer answer={props.acceptedAnswer} detail={props.acceptedDetail} />
       </ResultCard>
@@ -88,9 +87,9 @@ export function GradingCard({
   return (
     <ResultCard>
       <Labelled label="You said">
-        <Text testID="review-you-said" tone="ink2">
+        <SelectableText testID="review-you-said" tone="ink2">
           {answer.trim()}
-        </Text>
+        </SelectableText>
       </Labelled>
       <Animated.View style={{ opacity }}>
         <Text testID="review-grading" variant="monoLabel" tone="ink3">
@@ -128,17 +127,17 @@ export function AcceptedAnswer({ answer, detail }: { answer: string; detail: str
   if (lines.length === 0) {
     return (
       <Labelled label="Answer">
-        <Text testID="review-accepted-answer" variant="readingBody">
+        <SelectableText testID="review-accepted-answer" variant="readingBody">
           {answer}
-        </Text>
+        </SelectableText>
       </Labelled>
     );
   }
   return (
     <Labelled label="Answer">
-      <Text testID="review-accepted-answer" variant="readingBody" style={{ fontFamily: fontFamily.semibold }}>
+      <SelectableText testID="review-accepted-answer" variant="readingBody" style={{ fontFamily: fontFamily.semibold }}>
         {answer}
-      </Text>
+      </SelectableText>
       <View
         style={{
           height: StyleSheet.hairlineWidth,
@@ -146,7 +145,7 @@ export function AcceptedAnswer({ answer, detail }: { answer: string; detail: str
           marginVertical: theme.spacing.xs,
         }}
       />
-      <DetailBullets testID="review-accepted-detail" lines={lines} tone="ink2" />
+      <DetailBullets testID="review-accepted-detail" lines={lines} tone="ink2" selectable />
     </Labelled>
   );
 }

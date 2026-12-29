@@ -5,6 +5,7 @@ import { EditProposalCard } from "@/edits/EditProposalCard";
 import { viewOfWire } from "@/edits/types";
 import { useConversationProposals } from "@/edits/useProposals";
 import { requestSync } from "@/sync/useSync";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
@@ -545,7 +546,7 @@ function UserBubble({
           paddingVertical: theme.spacing.sm,
         }}
       >
-        <Text>{text}</Text>
+        <SelectableText>{text}</SelectableText>
       </View>
       {choice ? (
         <Text

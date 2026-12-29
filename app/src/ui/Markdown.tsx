@@ -1,5 +1,6 @@
 import { Linking, StyleSheet, TextStyle, View } from "react-native";
 
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
@@ -136,9 +137,9 @@ function inlineSpan(match: RegExpMatchArray): Span {
  */
 export function InlineMarkdown({ text, testID, style }: { text: string; testID?: string; style?: TextStyle }) {
   return (
-    <Text testID={testID} variant="readingBody" style={style}>
+    <SelectableText testID={testID} variant="readingBody" style={style}>
       <Spans spans={parseSpans(text)} />
-    </Text>
+    </SelectableText>
   );
 }
 
@@ -159,16 +160,16 @@ function BlockView({ block }: { block: Block }) {
 
   if (block.type === "heading") {
     return (
-      <Text variant={block.level === 1 ? "articleTitle" : "headline"}>
+      <SelectableText variant={block.level === 1 ? "articleTitle" : "headline"}>
         <Spans spans={block.spans} />
-      </Text>
+      </SelectableText>
     );
   }
   if (block.type === "paragraph") {
     return (
-      <Text variant="readingBody">
+      <SelectableText variant="readingBody">
         <Spans spans={block.spans} />
-      </Text>
+      </SelectableText>
     );
   }
 
@@ -179,9 +180,9 @@ function BlockView({ block }: { block: Block }) {
       {block.items.map((item, index) => (
         <View key={index} style={{ flexDirection: "row", gap: theme.spacing.sm }}>
           <Text variant="readingBody">{block.ordered ? `${index + 1}.` : "•"}</Text>
-          <Text variant="readingBody" style={{ flex: 1 }}>
+          <SelectableText variant="readingBody" style={{ flex: 1 }}>
             <Spans spans={item} />
-          </Text>
+          </SelectableText>
         </View>
       ))}
     </View>
@@ -202,11 +203,17 @@ function TableView({ block }: { block: Extract<Block, { type: "table" }> }) {
         borderBottomColor: theme.colors.line,
       }}
     >
-      {cells.map((cell, index) => (
-        <Text key={index} variant={header ? "kicker" : "secondary"} tone={header ? "ink3" : "ink"} style={{ flex: 1 }}>
-          {header ? cell.map((span) => span.text).join("") : <Spans spans={cell} variant="secondary" />}
-        </Text>
-      ))}
+      {cells.map((cell, index) =>
+        header ? (
+          <Text key={index} variant="kicker" tone="ink3" style={{ flex: 1 }}>
+            {cell.map((span) => span.text).join("")}
+          </Text>
+        ) : (
+          <SelectableText key={index} variant="secondary" style={{ flex: 1 }}>
+            <Spans spans={cell} variant="secondary" />
+          </SelectableText>
+        ),
+      )}
     </View>
   );
 
@@ -223,7 +230,7 @@ function Spans({ spans, variant = "readingBody" }: { spans: Span[]; variant?: "r
   return (
     <>
       {spans.map((span, index) => (
-        <Text
+        <SelectableText
           key={index}
           variant={variant}
           style={{
@@ -234,7 +241,7 @@ function Spans({ spans, variant = "readingBody" }: { spans: Span[]; variant?: "r
           onPress={span.href ? () => void Linking.openURL(span.href!) : undefined}
         >
           {span.text}
-        </Text>
+        </SelectableText>
       ))}
     </>
   );

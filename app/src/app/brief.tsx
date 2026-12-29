@@ -28,6 +28,7 @@ import * as schema from "@/db/schema";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
@@ -150,13 +151,13 @@ export default function BriefScreen() {
               <Text variant="secondary" tone="ink2" style={styles.alsoLine}>
                 •
               </Text>
-              <Text
+              <SelectableText
                 variant="secondary"
                 tone="ink2"
                 style={[styles.alsoLine, { flex: 1 }]}
               >
                 {line.text}
-              </Text>
+              </SelectableText>
             </View>
           ))}
         </Card>
@@ -229,18 +230,18 @@ function DomainStories({
               },
             ]}
           >
-            <Text variant="headline" style={styles.storyHeadline}>
+            <SelectableText variant="headline" style={styles.storyHeadline}>
               {story.headline}
-            </Text>
-            <Text style={styles.storyBody}>
+            </SelectableText>
+            <SelectableText style={styles.storyBody}>
               {story.body}
               {story.why ? (
-                <Text
+                <SelectableText
                   tone="ink2"
                   style={styles.storyBody}
-                >{` ${story.why}`}</Text>
+                >{` ${story.why}`}</SelectableText>
               ) : null}
-            </Text>
+            </SelectableText>
             <Pressable
               testID={`brief-story-${index}-sources`}
               hitSlop={8}

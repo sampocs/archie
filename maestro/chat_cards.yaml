@@ -128,6 +128,10 @@ appId: com.sampocs.archie
     id: "item-title"
 - assertVisible: "JWT vs session tokens"
 - assertVisible: "The difference"
+# A hold on the text selects a word and offers Copy.
+- longPressOn: "A session token is a random ID.*"
+- tapOn: "Copy"
+- assertNotVisible: "Copy"
 - tapOn:
     id: "chat-item-original"
 - extendedWaitUntil:
@@ -162,7 +166,7 @@ appId: com.sampocs.archie
     visible:
       id: "card-page"
     timeout: 10000
-# The page's card reads as one element (question, answer and detail), so match each inside it.
+# Without a chat the page's card isn't a button, so its question, answer and detail read as their own elements.
 - assertVisible: ".*Why is a JWT hard to revoke before it expires\\?.*"
 - assertVisible: ".*It isn't looked up; the signature is trusted\\..*"
 - assertVisible: ".*Only a denylist could cut it short\\..*"

@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { GRADE_LABELS } from "@/review/labels";
 import type { ReviewGrade } from "@/review/types";
 import { GRADE_SIGNALS } from "@/review/ui/VerdictPill";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
@@ -30,9 +31,9 @@ export function SelfGradeCard({ answer, acceptedAnswer, acceptedDetail, reason, 
       <ResultCard>
         {answer.trim() === "" ? null : (
           <Labelled label="You said">
-            <Text testID="review-you-said" tone="ink2">
+            <SelectableText testID="review-you-said" tone="ink2">
               {answer.trim()}
-            </Text>
+            </SelectableText>
           </Labelled>
         )}
         <AcceptedAnswer answer={acceptedAnswer} detail={acceptedDetail} />

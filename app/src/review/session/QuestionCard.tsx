@@ -4,6 +4,7 @@ import { Pressable, View } from "react-native";
 import type { ReviewData } from "@/review/eligibility";
 import { cardKicker, chatItemLine } from "@/review/kicker";
 import type { CardRow } from "@/review/types";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { Kicker } from "@/ui/Kicker";
@@ -39,9 +40,9 @@ export function QuestionCard({ card, data }: QuestionCardProps) {
       ) : (
         <Kicker testID="review-kicker" domain={kicker.domain} label={kicker.label} suffix={kicker.suffix} />
       )}
-      <Text testID="review-question" variant="reviewQuestion">
+      <SelectableText testID="review-question" variant="reviewQuestion">
         {card.question}
-      </Text>
+      </SelectableText>
     </View>
   );
 }

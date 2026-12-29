@@ -1,6 +1,6 @@
 import { ScrollView } from "react-native";
 
-import { Text } from "@/theme/components/Text";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { BottomSheet } from "@/ui/BottomSheet";
 
 type RawTextSheetProps = { visible: boolean; rawBody: string; onClose: () => void };
@@ -10,9 +10,7 @@ export function RawTextSheet({ visible, rawBody, onClose }: RawTextSheetProps) {
   return (
     <BottomSheet visible={visible} onClose={onClose} testID="take-raw-sheet" title="What you said">
       <ScrollView style={{ maxHeight: 360 }}>
-        <Text testID="take-raw-text" selectable>
-          {rawBody}
-        </Text>
+        <SelectableText testID="take-raw-text">{rawBody}</SelectableText>
       </ScrollView>
     </BottomSheet>
   );

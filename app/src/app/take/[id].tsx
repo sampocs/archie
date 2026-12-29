@@ -24,6 +24,7 @@ import {
 import { useTakesState } from "@/takes/useTakesData";
 import { showsOrigin } from "@/takes/versionView";
 import { Screen } from "@/theme/components/Screen";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
@@ -75,9 +76,9 @@ export default function TakeScreen() {
     >
       <View testID="take-page" style={{ gap: theme.spacing.md }}>
         <Kicker testID="take-kicker" domain={TAKE_DOMAIN} label={TAKE_KICKER} />
-        <Text testID="take-title" variant="articleTitle">
+        <SelectableText testID="take-title" variant="articleTitle">
           {take.title}
-        </Text>
+        </SelectableText>
         <Text testID="take-meta" variant="monoLabel" tone="ink3">
           {takePageMeta(take, now)}
         </Text>
@@ -123,7 +124,7 @@ export default function TakeScreen() {
         {take.counterpoint ? (
           <View testID="take-counterpoint" style={{ gap: theme.spacing.xs }}>
             <Text variant="headline">Counterpoint</Text>
-            <Text variant="readingBody">{take.counterpoint}</Text>
+            <SelectableText variant="readingBody">{take.counterpoint}</SelectableText>
           </View>
         ) : null}
         <FactsSection take={take} />

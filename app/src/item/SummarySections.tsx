@@ -3,6 +3,7 @@ import { Linking, Pressable, StyleSheet, View } from "react-native";
 import type * as schema from "@/db/schema";
 import { splitFacts } from "@/summary/figures";
 import { Card } from "@/theme/components/Card";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
@@ -82,13 +83,13 @@ export function SummarySections({ summary, source }: { summary: SummaryContent; 
                   index > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.line } : null,
                 ]}
               >
-                <Text style={{ flex: 1 }}>
+                <SelectableText style={{ flex: 1 }}>
                   {splitFacts(item.fact).map((segment, segmentIndex) => (
-                    <Text key={segmentIndex} style={segment.figure ? { fontFamily: fontFamily.mono } : null}>
+                    <SelectableText key={segmentIndex} style={segment.figure ? { fontFamily: fontFamily.mono } : null}>
                       {segment.text}
-                    </Text>
+                    </SelectableText>
                   ))}
-                </Text>
+                </SelectableText>
                 <TimestampChip timestamp={item.timestamp} source={source} />
               </View>
             ))}

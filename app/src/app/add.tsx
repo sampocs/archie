@@ -18,6 +18,7 @@ import {
 } from "@/books/books";
 import { BookMatchCard, BookOptions } from "@/books/BookOptions";
 import { CaptureOptions } from "@/capture/CaptureOptions";
+import { CardsNowOrLater } from "@/capture/CardsNowOrLater";
 import { canSaveToCollection, resolveCollectionPick } from "@/capture/collectionChoice";
 import { CollectionDropdown } from "@/capture/CollectionDropdown";
 import { isHttpUrl } from "@/capture/extractUrl";
@@ -28,6 +29,9 @@ import { saveToCollection } from "@/collections/saveToCollection";
 import { useCollectionsData } from "@/collections/useCollectionsData";
 import { addBook, addSource, markNoteCardsWaiting } from "@/db/actions";
 import { db } from "@/db/client";
+import { sourceCardsPath } from "@/item/sourceCards";
+import { setPendingRefreshToast } from "@/notes/pendingToast";
+import { CARDS_LATER_MESSAGE } from "@/notes/refresher";
 import { Button } from "@/theme/components/Button";
 import { Screen } from "@/theme/components/Screen";
 import { Text } from "@/theme/components/Text";
@@ -35,6 +39,7 @@ import { TextField } from "@/theme/components/TextField";
 import { useTheme } from "@/theme/useTheme";
 import { isOffline } from "@/review/sessionFlow";
 import { haptic } from "@/ui/haptics";
+import { useOnline } from "@/ui/useOnline";
 
 // A typed title is looked up before it can be added; the match stays until the text changes.
 type BookLookup =
@@ -48,7 +53,10 @@ export default function AddScreen() {
   const theme = useTheme();
   const session = useSession();
   const network = Network.useNetworkState();
-  const offersCards = useAskAvailable() !== false;
+  const cardsPath = sourceCardsPath(useAskAvailable(), useOnline());
+  const offersCards = cardsPath !== null;
+  // Set once a link is saved with Make cards ticked: the sheet stays and asks when to make them.
+  const [savedForCards, setSavedForCards] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   // The text as last typed, so a lookup answering after an edit is dropped instead of showing a stale match.
   const latestText = useRef("");
@@ -152,10 +160,29 @@ export default function AddScreen() {
       note: choice.note.trim(),
       queuePrimer: choice.queuePrimer,
     });
-    if (choice.intent === "finished" && choice.makeCards && offersCards) markNoteCardsWaiting(db, sourceId);
+    if (choice.intent === "finished" && choice.makeCards && offersCards) {
+      markNoteCardsWaiting(db, sourceId);
+      if (cardsPath === "chat") {
+        haptic("success");
+        setSavedForCards(sourceId);
+        return;
+      }
+      setPendingRefreshToast({ sourceId, title: url.trim(), message: CARDS_LATER_MESSAGE });
+    }
 
     // Save closes the sheet and stays on whatever presented it (Library).
     router.back();
+  }
+
+  if (savedForCards) {
+    return (
+      <Screen title="Add" sheet>
+        <CardsNowOrLater
+          onNow={() => router.replace({ pathname: "/ask/make-cards", params: { source: savedForCards } })}
+          onLater={() => router.back()}
+        />
+      </Screen>
+    );
   }
 
   return (

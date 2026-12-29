@@ -24,8 +24,10 @@ owner's own wording) and topic primers (their foundation cards come with the top
   From the item's page, Save also goes back to the page before it (owner, 2026-12-27). With the chat, that happens
   when its cards are saved; leaving the chat without saving returns to the item.
 - **Adding as Finished** (share sheet or ＋) has the same **Make cards** choice, off by default. There's no summary to
-  work from yet, so ticked puts the item on Today's **Cards waiting** banner, which offers it once it has been processed;
-  unticked does nothing more. The share extension can't open the database, so it leaves the id in the shared Keychain
+  work from yet, so ticked puts the item on Today's **Cards waiting** banner, which offers it once it has been processed,
+  and the sheet then asks (owner, 2026-12-29): **Make cards now** opens `ask/make-cards`, which waits for the summary and
+  opens the chat, and **Later, on Today** (or closing the sheet) leaves it on the banner. Offline there is no question.
+  Unticked does nothing more. The share extension can't open the database, so it leaves the id in the shared Keychain
   for the app to pick up.
 - **••• → Make cards** on a ready item with no cards (or cards off): on a done item it opens the same chat
   (turning cards back on first); on an inbox or briefed one it goes deeper first (marks it done, writes its primer);

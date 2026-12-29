@@ -47,6 +47,7 @@ import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { TakesSection } from "@/takes/TakesSection";
 import { Screen } from "@/theme/components/Screen";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { sourceCardsPath } from "@/item/sourceCards";
@@ -261,9 +262,9 @@ export default function SourceScreen() {
           }
         />
         <View style={{ gap: theme.spacing.sm }}>
-          <Text testID="item-title" variant="articleTitle">
+          <SelectableText testID="item-title" variant="articleTitle">
             {source.title ?? source.url}
-          </Text>
+          </SelectableText>
           {lengths ? <ItemLengths text={lengths} /> : null}
         </View>
         {isConfirmation ? (
@@ -469,7 +470,7 @@ function NoteSection({ reaction, note }: { reaction: string | null; note: string
     <View style={{ gap: theme.spacing.sm }}>
       <SectionTitle>Your note</SectionTitle>
       {reaction ? <Text>{REACTION_LABELS[reaction] ?? reaction}</Text> : null}
-      {note ? <Text tone="ink2">{note}</Text> : null}
+      {note ? <SelectableText tone="ink2">{note}</SelectableText> : null}
     </View>
   );
 }

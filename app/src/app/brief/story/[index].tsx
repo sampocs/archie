@@ -7,6 +7,7 @@ import { parseBriefContent, storiesInOrder } from "@/brief/brief";
 import { db } from "@/db/client";
 import * as schema from "@/db/schema";
 import { Screen } from "@/theme/components/Screen";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { WEEKDAYS } from "@/today/todayLabels";
@@ -60,11 +61,11 @@ export default function BriefStoryScreen() {
     <Screen title="" onBack={router.back}>
       <View style={{ gap: theme.spacing.sm, paddingHorizontal: 6 }}>
         <Kicker domain={entry.domain} suffix="Story" />
-        <Text variant="articleTitle">{entry.story.headline}</Text>
+        <SelectableText variant="articleTitle">{entry.story.headline}</SelectableText>
       </View>
-      <Text variant="readingBody" style={{ paddingHorizontal: 6 }}>
-        {entry.story.detail}
-      </Text>
+      <View style={{ paddingHorizontal: 6 }}>
+        <SelectableText variant="readingBody">{entry.story.detail}</SelectableText>
+      </View>
       <GroupedList testID="story-covered-by" title="Covered by">
         {covering.map((source) => (
           <CoveringRow key={source.id} source={source} domain={entry.domain} />

@@ -7,7 +7,7 @@ import { useTheme } from "../useTheme";
 
 type Tone = "ink" | "ink2" | "ink3" | "onChrome";
 
-type TextProps = NativeTextProps & {
+export type TextProps = NativeTextProps & {
   variant?: TextVariant;
   tone?: Tone;
   // Kickers are colored text in the domain color.

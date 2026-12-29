@@ -28,6 +28,7 @@ import { useReviewData } from "@/review/useReviewData";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { Screen } from "@/theme/components/Screen";
+import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { deleteWithUndo } from "@/ui/deleteWithUndo";
@@ -259,20 +260,20 @@ function CardRecord({ card, data, now, collapsed }: CardRecordProps) {
         label={KIND_LABELS[card.kind] ?? card.kind}
         suffix={cardDueLabel(card, data, now)}
       />
-      <Text
+      <SelectableText
         testID="card-page-question"
         variant={collapsed ? "headline" : "reviewQuestion"}
         style={collapsed ? undefined : { fontSize: 22 }}
       >
         {card.question}
-      </Text>
+      </SelectableText>
       {collapsed ? null : (
         <>
           <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: theme.colors.line }} />
-          <Text testID="card-page-answer" variant="readingBody">
+          <SelectableText testID="card-page-answer" variant="readingBody">
             {card.answer}
-          </Text>
-          <DetailBullets testID="card-page-detail" lines={lines} tone="ink2" />
+          </SelectableText>
+          <DetailBullets testID="card-page-detail" lines={lines} tone="ink2" selectable />
         </>
       )}
     </Card>

@@ -72,7 +72,6 @@ jobs:
           all) python3 scripts/maestro_affected.py --all --free-only > plan.txt ;;
           *) echo "make maestro MAESTRO_FLOWS=\"$FLOWS\"" > plan.txt ;;
         esac
-        printf 'make maestro-chat-cards\nmake maestro-card-changes\n' > plan.txt
         cat plan.txt
         if grep -q '^make' plan.txt; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
 
@@ -233,15 +232,6 @@ jobs:
           echo "::error::These failed twice:$failed"
           exit 1
         fi
-
-    - name: Screenshots
-      if: always()
-      run: |
-        echo "PASTEBOARD: $(xcrun simctl pbpaste "$MAESTRO_DEVICE")"
-        for f in $(find . ~/.maestro/tests -name 'shot-*.png' -not -path './app/*' | sort -u); do
-          sips -s format jpeg -s formatOptions 70 -Z 1300 "$f" --out /tmp/s.jpg >/dev/null
-          echo "SHOT-BEGIN $(basename "$f")"; base64 -i /tmp/s.jpg | fold -w 2000; echo "SHOT-END"
-        done
 
     # The uploaded output needs a download to read; the screen and the logs' tails are usually enough to see why.
     - name: Show what the simulator and the backend were doing

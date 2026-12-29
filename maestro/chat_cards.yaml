@@ -63,7 +63,6 @@ appId: com.sampocs.archie
       id: "screen-nav-title"
       text: "Session tokens"
     timeout: 10000
-- takeScreenshot: shot-1-chat
 # The set is one list: the cards, ticked, then the takes, unticked, so its Save starts at the cards alone.
 - scrollUntilVisible:
     element:
@@ -131,9 +130,7 @@ appId: com.sampocs.archie
 - assertVisible: "The difference"
 # A hold on the text selects a word and offers Copy.
 - longPressOn: "A session token is a random ID.*"
-- takeScreenshot: shot-2-selection
 - tapOn: "Copy"
-- takeScreenshot: shot-3-item
 - assertNotVisible: "Copy"
 - tapOn:
     id: "chat-item-original"
@@ -173,13 +170,11 @@ appId: com.sampocs.archie
 - assertVisible: ".*Why is a JWT hard to revoke before it expires\\?.*"
 - assertVisible: ".*It isn't looked up; the signature is trusted\\..*"
 - assertVisible: ".*Only a denylist could cut it short\\..*"
-- takeScreenshot: shot-4-card
 # Practice starts a one-card session; closing it comes back to the card's page.
 - tapOn:
     id: "card-page-practice"
 - assertVisible:
     id: "review-question"
-- takeScreenshot: shot-5-review
 - tapOn:
     id: "review-close"
 - assertVisible:

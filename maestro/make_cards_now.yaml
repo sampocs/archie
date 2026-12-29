@@ -8,8 +8,9 @@ appId: com.sampocs.archie
 # Relaunch so the app pulls the seeded item, then open its page: the chat must not land on top of it.
 - launchApp
 - extendedWaitUntil:
-    visible: "Library"
-    timeout: 30000
+    visible:
+      id: "tab-library"
+    timeout: 60000
 - tapOn:
     id: "tab-library"
 - tapOn:

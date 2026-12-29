@@ -1,9 +1,7 @@
 import { Pressable } from "react-native";
 
-import { retrySource } from "@/db/actions";
 import { db } from "@/db/client";
-import { needsPageRead } from "@/reader/pageReads";
-import { readPageAgain, useReaderState } from "@/reader/readerState";
+import { retryFailedSource, useReaderState } from "@/reader/readerState";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 
@@ -47,21 +45,12 @@ export function ProcessingLine({ source }: ProcessingLineProps) {
     );
   }
 
-  async function retry(): Promise<void> {
-    // The server would be turned away again; the phone's reader retries the source with the text when it finds it.
-    if (needsPageRead(source)) {
-      readPageAgain(db, source.id);
-      return;
-    }
-    await retrySource(db, source.id);
-  }
-
   return (
     <>
       <Text variant="secondary" style={{ color: theme.signals.missed }}>
         {source.processingError ?? "Processing failed"}
       </Text>
-      <Pressable testID={`source-retry-${source.id}`} onPress={retry} hitSlop={8}>
+      <Pressable testID={`source-retry-${source.id}`} onPress={() => retryFailedSource(db, source.id)} hitSlop={8}>
         <Text variant="secondary" style={{ textDecorationLine: "underline" }}>
           Retry
         </Text>

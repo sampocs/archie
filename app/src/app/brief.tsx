@@ -32,7 +32,7 @@ import { SelectableText } from "@/theme/components/SelectableText";
 import { Text } from "@/theme/components/Text";
 import { fontFamily } from "@/theme/type";
 import { useTheme } from "@/theme/useTheme";
-import type { DomainName } from "@/topics/domains";
+import { domainLabel, type DomainName } from "@/topics/domains";
 import { GroupedList } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
 import { RowPressable } from "@/ui/RowPressable";
@@ -211,7 +211,7 @@ function DomainStories({
           ]}
         />
         <Text variant="headline" style={styles.domainLabel}>
-          {section.domain}
+          {domainLabel(section.domain)}
         </Text>
         <Text variant="monoLabel" tone="ink3" style={{ textTransform: "none" }}>
           {storyCountLabel(section.stories.length)}

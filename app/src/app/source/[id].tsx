@@ -42,7 +42,7 @@ import {
   type NoteDoneFooter,
 } from "@/notes/refresher";
 import { Markdown } from "@/ui/Markdown";
-import { asDomain } from "@/topics/domains";
+import { asDomain, domainLabel } from "@/topics/domains";
 import { Button } from "@/theme/components/Button";
 import { Card } from "@/theme/components/Card";
 import { TakesSection } from "@/takes/TakesSection";
@@ -252,12 +252,12 @@ export default function SourceScreen() {
               : isPendingSender
                 ? { label: "Newsletter", suffix: SENDER_KICKER_SUFFIX }
                 : isNote
-                  ? { label: "Notes", suffix: source.domain ? asDomain(source.domain) : undefined }
+                  ? { label: "Notes", suffix: source.domain ? domainLabel(asDomain(source.domain)) : undefined }
                   : isChat
                     ? { label: kindLabel(CHAT_KIND) }
                     : isBook
                       ? // A book's kicker is its domain once it's filed; its kind is in the byline.
-                        { label: source.domain ? asDomain(source.domain) : kindLabel(BOOK_KIND) }
+                        { label: source.domain ? domainLabel(asDomain(source.domain)) : kindLabel(BOOK_KIND) }
                       : undefined
           }
         />

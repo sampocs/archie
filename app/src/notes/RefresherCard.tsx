@@ -7,7 +7,7 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { ArtworkTile } from "@/ui/ArtworkTile";
 import { monogramFor } from "@/ui/monogram";
-import { asDomain } from "@/topics/domains";
+import { asDomain, domainLabel } from "@/topics/domains";
 
 type RefresherCardProps = {
   state: Extract<TodayRefresher, { kind: "pick" }>;
@@ -32,7 +32,7 @@ export function RefresherCard({ state, onOpen, onSkip }: RefresherCardProps) {
         <View style={{ flex: 1, gap: theme.spacing.xs }}>
           <Text variant="headline">{note.title ?? note.url}</Text>
           <Text variant="secondary" tone="ink2">
-            {`Notes · ${asDomain(note.domain)} · ${state.minutes} min read`}
+            {`Notes · ${domainLabel(asDomain(note.domain))} · ${state.minutes} min read`}
           </Text>
         </View>
         <Text tone="ink3">›</Text>

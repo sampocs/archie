@@ -205,11 +205,13 @@ function CardPage({
         <View ref={bar.rootRef} onLayout={bar.onRootLayout} testID="card-page" style={{ gap: theme.spacing.lg }}>
           <Pressable
             testID="card-page-card"
+            // One element only while it is a button; before the chat starts its text is there to select and copy.
+            accessible={hasChat}
             accessibilityRole={hasChat ? "button" : undefined}
             disabled={!hasChat}
             onPress={() => setExpanded((current) => !current)}
           >
-            <CardRecord card={card} data={data} now={now} collapsed={collapsed} />
+            <CardRecord card={card} data={data} now={now} collapsed={collapsed} selectable={!hasChat} />
           </Pressable>
           {collapsed ? null : (
             <CardFacts
@@ -245,11 +247,12 @@ function CardPage({
   );
 }
 
-type CardRecordProps = { card: CardRow; data: ReviewData; now: Date; collapsed: boolean };
+type CardRecordProps = { card: CardRow; data: ReviewData; now: Date; collapsed: boolean; selectable: boolean };
 
 /** The card: kicker (kind · due) and question, then (unless collapsed) a dashed rule, the answer and its detail. */
-function CardRecord({ card, data, now, collapsed }: CardRecordProps) {
+function CardRecord({ card, data, now, collapsed, selectable }: CardRecordProps) {
   const theme = useTheme();
+  const CardText = selectable ? SelectableText : Text;
   const lines = detailLines(card.detail).slice(0, MAX_DETAIL_LINES);
 
   return (
@@ -260,20 +263,20 @@ function CardRecord({ card, data, now, collapsed }: CardRecordProps) {
         label={KIND_LABELS[card.kind] ?? card.kind}
         suffix={cardDueLabel(card, data, now)}
       />
-      <SelectableText
+      <CardText
         testID="card-page-question"
         variant={collapsed ? "headline" : "reviewQuestion"}
         style={collapsed ? undefined : { fontSize: 22 }}
       >
         {card.question}
-      </SelectableText>
+      </CardText>
       {collapsed ? null : (
         <>
           <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: theme.colors.line }} />
-          <SelectableText testID="card-page-answer" variant="readingBody">
+          <CardText testID="card-page-answer" variant="readingBody">
             {card.answer}
-          </SelectableText>
-          <DetailBullets testID="card-page-detail" lines={lines} tone="ink2" selectable />
+          </CardText>
+          <DetailBullets testID="card-page-detail" lines={lines} tone="ink2" selectable={selectable} />
         </>
       )}
     </Card>

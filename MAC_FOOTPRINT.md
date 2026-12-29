@@ -8,7 +8,7 @@ PR.
 
 | What | Where | Cost | Remove |
 | --- | --- | --- | --- |
-| Phone installs, through the shared [phone-installer](https://github.com/sampocs/phone-installer) job (registered by `phone-install.conf`): installs main's latest app change on the iPhone | One launchd job shared by all of Sam's apps, `~/Library/LaunchAgents/com.sampocs.phone-installer.plist`. Its own [MAC_FOOTPRINT.md](https://github.com/sampocs/phone-installer/blob/main/MAC_FOOTPRINT.md) lists everything it keeps | Nothing stays running. Every 15 min while awake, a few seconds' check. Only on a new app change, with the Mac plugged in and the phone reachable: one Release build at a time, several minutes of full CPU and a few GB of memory | This app only: `~/.phone-installer/phone-installer unregister archie`. Everything: `~/.phone-installer/uninstall.sh`. Deleting the repo unregisters it on the next pass |
+| Phone installs, through the shared [phone-installer](https://github.com/sampocs/phone-installer) job (registered by `phone-install.conf`): installs main's latest app change on the iPhone | One launchd job shared by all of Sam's apps, `~/Library/LaunchAgents/com.sampocs.phone-installer.plist`. Its own [MAC_FOOTPRINT.md](https://github.com/sampocs/phone-installer/blob/main/MAC_FOOTPRINT.md) lists everything it keeps | Nothing stays running. Every 15 min while awake, a few seconds' check. Only on a new app change, with the phone reachable (the Mac can be on battery): one Release build at a time, several minutes of full CPU and a few GB of memory | This app only: `~/.phone-installer/phone-installer unregister archie`. Everything: `~/.phone-installer/uninstall.sh`. Deleting the repo unregisters it on the next pass |
 
 ## Files outside the repo
 

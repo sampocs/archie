@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { useSyncExternalStore } from "react";
 
+import { retrySource } from "@/db/actions";
 import type { AppDb } from "@/db/client";
 import * as schema from "@/db/schema";
 
@@ -45,8 +46,13 @@ export function markPageRead(db: AppDb, sourceId: string): void {
     .run();
 }
 
-/** Forgets that the page was tried, so the reader takes it up again. */
-export function readPageAgain(db: AppDb, sourceId: string): void {
+/**
+ * Retry, as the owner taps it: always asks the server, which may read now what it couldn't before (a page that is back,
+ * a kind of file it has since learned). If it is turned away again, the reader takes the page up afresh.
+ */
+export function retryFailedSource(db: AppDb, sourceId: string): void {
+  // First, so the source is no longer failed when its page counts as untried, and the reader waits for the server.
+  void retrySource(db, sourceId);
   setState({ unreachable: new Set([...state.unreachable].filter((id) => id !== sourceId)) });
   db.delete(schema.pageReads).where(eq(schema.pageReads.sourceId, sourceId)).run();
 }

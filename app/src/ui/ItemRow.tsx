@@ -20,6 +20,25 @@ type ItemRowProps = {
 
 const ARTWORK_SIZE = 44;
 
+/** Lines under an `ItemRow` that belong to it (a failure and its Retry), lined up with the row's text. */
+export function ItemRowNotes({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+
+  return (
+    <View
+      style={{
+        gap: theme.spacing.xs,
+        paddingLeft: ARTWORK_SIZE + theme.spacing.md,
+        paddingBottom: theme.spacing.md,
+        // The row above ends with its own padding, which would set these lines apart from it.
+        marginTop: -theme.spacing.sm,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
 /** The shared row: artwork, kicker, two-line title, one-line meta and an optional trailing view. */
 export function ItemRow({ artwork, kicker, title, meta, end, onPress, testID }: ItemRowProps) {
   const theme = useTheme();

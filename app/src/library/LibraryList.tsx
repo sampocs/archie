@@ -8,7 +8,7 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { FilterChips } from "@/ui/FilterChips";
 import { GroupedList } from "@/ui/GroupedList";
-import { ItemRow } from "@/ui/ItemRow";
+import { ItemRow, ItemRowNotes } from "@/ui/ItemRow";
 import { ProcessingLine } from "@/ui/ProcessingLine";
 import { QueuedPrimerRow } from "@/ui/QueuedPrimerRow";
 import { NoteMetaProvider, useNoteMeta } from "@/notes/NoteMetaContext";
@@ -303,6 +303,9 @@ function LibraryItem(props: { source: LibrarySource; trailing?: ReactNode; filte
   const asPrimer = props.filter === "primers";
   const noteMeta = useNoteMeta(source);
   const [expanded, setExpanded] = useState(false);
+  const showsSyncError = source.syncError !== null && expanded;
+  // The status tag already says Processing; the line below only adds a failure or an unsupported reason.
+  const showsProcessing = source.processing === "failed" || source.processing === "unsupported";
 
   return (
     <View testID={`source-${source.id}`}>
@@ -328,13 +331,16 @@ function LibraryItem(props: { source: LibrarySource; trailing?: ReactNode; filte
           </View>
         }
       />
-      {source.syncError && expanded ? (
-        <Text variant="secondary" tone="ink2">
-          {source.syncError}
-        </Text>
+      {showsSyncError || showsProcessing ? (
+        <ItemRowNotes>
+          {showsSyncError ? (
+            <Text variant="secondary" tone="ink2">
+              {source.syncError}
+            </Text>
+          ) : null}
+          {showsProcessing ? <ProcessingLine source={source} /> : null}
+        </ItemRowNotes>
       ) : null}
-      {/* The status tag already says Processing; the line below only adds a failure or an unsupported reason. */}
-      {statusTag(source) === "Processing" ? null : <ProcessingLine source={source} />}
     </View>
   );
 }

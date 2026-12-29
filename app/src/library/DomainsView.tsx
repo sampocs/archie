@@ -6,6 +6,7 @@ import { Card } from "@/theme/components/Card";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { AddTopicSheet } from "@/topics/AddTopicSheet";
+import { domainLabel } from "@/topics/domains";
 import { slugify } from "@/topics/topicName";
 import { TopicMenu } from "@/topics/TopicMenu";
 import { haptic } from "@/ui/haptics";
@@ -45,7 +46,7 @@ function DomainCardView({ card, topics }: { card: DomainCard; topics: TopicRow[]
       <View style={{ flexDirection: "row", alignItems: "center", gap: theme.spacing.sm }}>
         <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
         <Text variant="headline" style={{ flex: 1 }}>
-          {card.domain}
+          {domainLabel(card.domain)}
         </Text>
         <Text tone="ink3">{card.count}</Text>
       </View>

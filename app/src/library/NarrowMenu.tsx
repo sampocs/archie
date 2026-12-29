@@ -1,3 +1,4 @@
+import { domainLabel } from "@/topics/domains";
 import { slugify } from "@/topics/topicName";
 import { useTheme } from "@/theme/useTheme";
 import { haptic } from "@/ui/haptics";
@@ -55,7 +56,7 @@ export function NarrowMenu({ data, now, narrowing, onChange }: NarrowMenuProps) 
     ),
     ...group(
       "Domain",
-      domainCounts(data, now).map(({ domain, count }) => choice(domain, `${domain} · ${count}`)),
+      domainCounts(data, now).map(({ domain, count }) => choice(domain, `${domainLabel(domain)} · ${count}`)),
     ),
   ];
 
@@ -71,5 +72,5 @@ export function NarrowMenu({ data, now, narrowing, onChange }: NarrowMenuProps) 
 }
 
 function narrowingLabel(narrowing: Narrowing): string {
-  return isLibraryStatus(narrowing) ? STATUS_LABELS[narrowing] : narrowing;
+  return isLibraryStatus(narrowing) ? STATUS_LABELS[narrowing] : domainLabel(narrowing);
 }

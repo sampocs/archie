@@ -8,7 +8,7 @@ import * as schema from "@/db/schema";
 import { SummarySections } from "@/item/SummarySections";
 import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
-import { asDomain } from "@/topics/domains";
+import { asDomain, domainLabel } from "@/topics/domains";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Kicker } from "@/ui/Kicker";
 import { Markdown } from "@/ui/Markdown";
@@ -59,7 +59,7 @@ export function ItemSheet({ sourceId, visible, onClose }: ItemSheetProps) {
   const kicker = isNote
     ? {
         label: "Notes",
-        suffix: source.domain ? asDomain(source.domain) : undefined,
+        suffix: source.domain ? domainLabel(asDomain(source.domain)) : undefined,
       }
     : source.kind === CHAT_KIND
       ? { label: kindLabel(CHAT_KIND), suffix: undefined }

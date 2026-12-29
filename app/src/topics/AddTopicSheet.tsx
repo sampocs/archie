@@ -11,7 +11,7 @@ import { useTheme } from "@/theme/useTheme";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { haptic } from "@/ui/haptics";
 
-import { DOMAINS, type DomainName } from "./domains";
+import { DOMAINS, domainLabel, type DomainName } from "./domains";
 import { slugify, topicNameError } from "./topicName";
 
 // "Other" is the catch-all, so it goes last.
@@ -61,7 +61,7 @@ export function AddTopicSheet({ topics, visible, onClose }: AddTopicSheetProps) 
               }}
             >
               <Text variant="secondary" tone={selected ? "onChrome" : "ink"}>
-                {choice}
+                {domainLabel(choice)}
               </Text>
             </Pressable>
           );

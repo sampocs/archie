@@ -1,4 +1,5 @@
 import { UITextView } from "@bsky.app/react-native-uitextview";
+import { createContext, useContext } from "react";
 import { type StyleProp, StyleSheet, type TextStyle } from "react-native";
 
 import { useAllowFontScaling } from "../fontScaling";
@@ -16,17 +17,27 @@ export function SelectableText({ variant = "body", tone = "ink", domain, style, 
   const theme = useTheme();
   const color = domain ? theme.domains[domain] : theme.colors[tone];
   const allowFontScaling = useAllowFontScaling();
+  const isNested = useContext(NestedContext);
 
   return (
-    <UITextView
-      uiTextView
-      selectable
-      allowFontScaling={allowFontScaling}
-      {...rest}
-      style={definedOnly([textStyles[variant], { color }, style])}
-    />
+    <NestedContext.Provider value={true}>
+      <UITextView
+        uiTextView
+        selectable
+        allowFontScaling={allowFontScaling}
+        {...rest}
+        style={definedOnly([isNested ? null : FONT_KERNING, textStyles[variant], { color }, style])}
+      />
+    </NestedContext.Provider>
   );
 }
+
+// Whether this text sits inside another SelectableText, whose letter spacing it then keeps.
+const NestedContext = createContext(false);
+
+// UITextView's own default is 0, which iOS takes as "no kerning" and sets the text slightly wider than plain Text. NaN is
+// React Native's "not set", so the font's kerning applies.
+const FONT_KERNING: TextStyle = { letterSpacing: NaN };
 
 // In nested Text an undefined style value means "as the text around it" (a heading's plain spans keep its bold font);
 // UITextView merges the styles itself and would take it as "unset", which is the system font.

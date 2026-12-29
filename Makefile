@@ -191,6 +191,11 @@ maestro-ask: reset-local-data
 maestro-edit: reset-local-data
 	@$(MAESTRO) test maestro/edit.yaml
 
+# Make cards now: seeds a processed item (no model), then opens the chat for its cards twice, each sending one real question
+# (a cent or two).
+maestro-make-cards-now: reset-local-data
+	@$(MAESTRO) test -e ARCHIE_API_URL=$(ARCHIE_API_URL) maestro/make_cards_now.yaml
+
 # Cards from a chat: seeds a chat holding a card-set proposal (no model), saves it with one card unticked, opens the item.
 maestro-chat-cards: reset-local-data
 	@maestro/run_chat_cards.sh
@@ -249,4 +254,4 @@ app-ios: $(if $(DB_SUFFIX),sim)
 		XCODE_XCCONFIG_FILE="$(APP_XCCONFIG)" \
 		npx expo run:ios --port $(METRO_PORT) $(if $(DB_SUFFIX),--device "$(SIM_NAME)")
 
-.PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-chat-cards maestro-claude-import maestro-card-changes maestro-problems maestro-blocked-page maestro-offline db-create env-info maestro-affected sim app-ios
+.PHONY: install check check-types format lint tidy test db-up db-down test-db scaffold migrate-local reset-local-data start-api-local start-worker-local start-local maestro maestro-podcast maestro-newsletter maestro-confirm maestro-notes maestro-allowlist maestro-brief maestro-review maestro-books maestro-takes-clean maestro-ask maestro-edit maestro-make-cards-now maestro-chat-cards maestro-claude-import maestro-card-changes maestro-problems maestro-blocked-page maestro-offline db-create env-info maestro-affected sim app-ios

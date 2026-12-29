@@ -132,6 +132,11 @@ export function shareDeepLink(input: { url: string; choice: CaptureChoice }): st
   return `share?${params.join("&")}`;
 }
 
+/** The path that opens Archie on a just-shared source's cards (`ask/make-cards`). */
+export function makeCardsDeepLink(sourceId: string): string {
+  return `ask/make-cards?source=${sourceId}`;
+}
+
 /**
  * A book's fallback path (`archie://share?book=1&…`) when the extension can't reach the backend: the book's URL, title,
  * state and thoughts only (no author or cover). The route must run `decodeShareParam` on `url`, `title` and `note`.

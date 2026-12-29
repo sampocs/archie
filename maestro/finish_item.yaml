@@ -149,8 +149,18 @@ appId: com.sampocs.archie
 - assertVisible: "✓, Make cards"
 - tapOn:
     id: "add-save"
+# Saving asks when to make them. Now waits for the link to be read; this one can't be, so no chat opens (and nothing is
+# spent), and going back leaves it waiting on Today.
+- assertVisible:
+    id: "cards-later"
 - tapOn:
-    id: "tab-today"
+    id: "cards-now"
+- extendedWaitUntil:
+    visible:
+      id: "make-cards-unreadable"
+    timeout: 60000
+- tapOn:
+    id: "screen-back"
 - extendedWaitUntil:
     visible:
       id: "today-cards-waiting"

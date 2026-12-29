@@ -112,6 +112,7 @@ function AppStack() {
           <Stack.Screen name="take/version" />
           <Stack.Screen name="ask/history" />
           <Stack.Screen name="ask/import" />
+          <Stack.Screen name="ask/make-cards" />
           <Stack.Screen name="ask/[id]" />
           <Stack.Screen name="card/[id]" />
           <Stack.Screen name="brief" />

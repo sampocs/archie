@@ -1,0 +1,79 @@
+appId: com.sampocs.archie
+---
+# Make cards now, for an item that is already processed: the chat opens by itself over Today, whatever was open before,
+# and from a cold start. Each opening sends one real Ask question (a cent or two; without model keys the chat only shows
+# an error, which this flow doesn't look at).
+- runFlow: newsletter_1_login.yaml
+- runScript: scripts/seed_saved_item.js
+# Relaunch so the app pulls the seeded item, then open its page: the chat must not land on top of it.
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "tab-library"
+    timeout: 60000
+- tapOn:
+    id: "tab-library"
+- tapOn:
+    id: "filter-all"
+- extendedWaitUntil:
+    visible: ".*Seeded item.*"
+    timeout: 30000
+- tapOn: ".*Seeded item.*"
+- extendedWaitUntil:
+    visible:
+      id: "item-title"
+    timeout: 10000
+- openLink: archie://ask/make-cards?source=${output.itemId}
+# iOS asks to confirm opening the link; a tap while the prompt is still animating in leaves it up, so tap again.
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 5000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
+- runFlow:
+    when:
+      visible: "Open in .*Archie.*"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "chat-screen"
+    timeout: 30000
+- assertVisible: ".*Make cards.*"
+- tapOn:
+    id: "screen-back"
+- extendedWaitUntil:
+    visible:
+      id: "today-date"
+    timeout: 10000
+# Its chat has opened, so Today doesn't offer the item again.
+- assertNotVisible:
+    id: "today-cards-waiting"
+# From a cold start the link is the first screen, and going back still lands on Today.
+- stopApp
+- openLink: archie://ask/make-cards?source=${output.itemId}
+# iOS asks to confirm opening the link; a tap while the prompt is still animating in leaves it up, so tap again.
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 5000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
+- runFlow:
+    when:
+      visible: "Open in .*Archie.*"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "chat-screen"
+    timeout: 60000
+- tapOn:
+    id: "screen-back"
+- extendedWaitUntil:
+    visible:
+      id: "today-date"
+    timeout: 10000

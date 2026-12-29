@@ -25,7 +25,7 @@ export function CaptureOptions({ value, onChange, collectionPicker, offersCards 
     <View style={{ gap: 12 }}>
       <Button
         testID="intent-finished"
-        label="Done"
+        label="Mark as done"
         variant={value.intent === "finished" ? "primary" : "secondary"}
         onPress={() => selectIntent("finished")}
       />
@@ -38,7 +38,7 @@ export function CaptureOptions({ value, onChange, collectionPicker, offersCards 
       {collectionPicker && (
         <Button
           testID="intent-collection"
-          label="Save to a collection"
+          label="Add to collection"
           variant={value.intent === "collection" ? "primary" : "secondary"}
           onPress={() => selectIntent("collection")}
         />

@@ -17,6 +17,7 @@ import {
 import { BookMatchCard, BookOptions } from "@/books/BookOptions";
 import { canSaveToCollection, resolveCollectionPick } from "@/capture/collectionChoice";
 import { CaptureOptions } from "@/capture/CaptureOptions";
+import { CardsNowOrLater } from "@/capture/CardsNowOrLater";
 import { CollectionChips } from "@/capture/CollectionChips";
 import { CaptureChoice, CollectionPick, EMPTY_CHOICE } from "@/capture/types";
 import {
@@ -39,6 +40,7 @@ import {
   buildAddBookAction,
   buildCollectionShareActions,
   buildShareAction,
+  makeCardsDeepLink,
   shareBookDeepLink,
   shareDeepLink,
   submitShare,
@@ -48,6 +50,8 @@ type Phase =
   | { name: "editing" }
   | { name: "saving" }
   | { name: "saved" }
+  // Saved with Make cards ticked: the sheet stays and asks when to make them.
+  | { name: "savedForCards"; sourceId: string }
   | { name: "unreachable" }
   | { name: "rejected"; reason: string };
 
@@ -142,6 +146,8 @@ export function ShareSheet(props: InitialProps) {
       if (outcome === "saved" && choice.intent === "finished" && choice.makeCards) {
         // The source is saved either way; without this its cards can still be made from its ••• menu.
         await addSharedWaitingCards(sourceId).catch(() => undefined);
+        setPhase({ name: "savedForCards", sourceId });
+        return;
       }
       setPhase(outcome === "saved" ? { name: "saved" } : { name: "unreachable" });
     } catch (error) {
@@ -215,6 +221,9 @@ function ShareBody({
 }: ShareBodyProps) {
   const theme = useTheme();
 
+  if (phase.name === "savedForCards") {
+    return <CardsNowOrLater onNow={() => openHostApp(makeCardsDeepLink(phase.sourceId))} onLater={close} />;
+  }
   if (phase.name === "saved" || phase.name === "unreachable") {
     return <OutcomeView saved={phase.name === "saved"} onOpenArchie={onOpenArchie} />;
   }

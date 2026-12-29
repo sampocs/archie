@@ -37,8 +37,8 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
 - `make scaffold` — list remaining scaffold markers
 - `scripts/install_ios.sh [api-url]` — Release build against the Railway API, installed on the connected iPhone
 - `phone-install.conf` — registers the app with [phone-installer](https://github.com/sampocs/phone-installer), the
-  shared launchd job on the Mac that installs main's latest app change on the iPhone whenever the Mac is awake and
-  plugged in and the phone is reachable, one app build at a time, so a merge made while the Mac is away reaches the
+  shared launchd job on the Mac that installs main's latest app change on the iPhone whenever the Mac is awake
+  (on battery too) and the phone is reachable, one app build at a time, so a merge made while the Mac is away reaches the
   phone once it's back. `~/.phone-installer/phone-installer status` says what the phone has and whether an install is
   pending
 - `MAC_FOOTPRINT.md` — everything the project puts on the Mac outside the repo (background jobs, containers,

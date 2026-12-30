@@ -17,6 +17,7 @@ function newCall() {
     you: null, // your turn in progress
     answered: null, // your last finished turn, waiting for its reply
     archie: null,
+    early: [], // words that arrived just ahead of "Archie started speaking"
   };
 }
 
@@ -123,16 +124,18 @@ const HANDLERS = {
     if (call.answered) call.answered.latency = data;
   },
   bot_started(call, t) {
-    call.archie = { who: "archie", start: t, end: null, text: "", lost: "" };
+    call.archie = { who: "archie", start: t, end: null, text: call.early.join(" "), lost: "" };
+    call.early = [];
     call.items.push(call.archie);
     if (call.answered && !call.answered.reply) call.answered.reply = call.archie;
-    openBar(call, "Archie", t, "archie");
+    openBar(call, "Archie", t, "archie", call.archie.text);
     call.state = "Archie is speaking";
   },
   word(call, t, { text }) {
-    if (!call.archie) return;
+    // The first word of a reply can be reported before the reply itself.
+    if (!call.open.Archie) return call.early.push(text);
     call.archie.text = `${call.archie.text} ${text}`.trim();
-    if (call.open.Archie) call.open.Archie.label = call.archie.text;
+    call.open.Archie.label = call.archie.text;
   },
   archie_said(call, t, { text }) {
     if (call.archie) call.archie.text = text;

@@ -176,7 +176,7 @@ const HANDLERS = {
 };
 
 // Too frequent to read in a list.
-const NOT_LOGGED = new Set(["vad_score", "word", "interim"]);
+const NOT_LOGGED = new Set(["vad_score", "word", "interim", "recorded"]);
 
 function fold(call, { t, kind, data }) {
   call.now = Math.max(call.now, t);

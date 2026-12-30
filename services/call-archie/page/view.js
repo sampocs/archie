@@ -126,6 +126,21 @@ function drawTimeline(call, from, to, head) {
   }
   rows.push(lane("Call seconds", ticks, null));
   $("timeline").replaceChildren(...rows);
+  spreadChips();
+}
+
+// Chips mark moments, so two can land on top of each other or hang off the edge. Each is nudged clear.
+function spreadChips() {
+  for (const track of $("timeline").querySelectorAll(".track")) {
+    const chips = [...track.querySelectorAll(".chip")].sort((a, b) => a.offsetLeft - b.offsetLeft);
+    let free = track.clientWidth;
+    // From the right, so the newest stays inside the card and earlier ones make room for it.
+    for (const chip of chips.reverse()) {
+      const left = Math.min(chip.offsetLeft, free - chip.offsetWidth);
+      chip.style.left = `${left}px`;
+      free = left - 2;
+    }
+  }
 }
 
 // Pipecat names a stage's owner after its service class or the setting behind it.

@@ -23,8 +23,12 @@ rules (needs ffmpeg with flite). It spends real API credits.
 | `CALL_ARCHIE_DATA` | where calls are saved (the volume, `/data` on Railway) |
 | `CALL_ARCHIE_MODEL`, `CALL_ARCHIE_VOICE` | Claude model and Cartesia voice |
 
+The page shows each call live from the same events that are saved: the conversation, a timeline of the last ten seconds,
+time per stage and every event. Picking one of your turns replays its audio. `page/fold.js` turns events into what is
+shown and `page/view.js` draws it.
+
 Calls are saved as events in `calls.db` and audio as MP3, deleted after 30 days. Signed in, `/calls` lists the latest
-calls and `/calls/<id>` gives one call's events.
+calls, `/calls/<id>` gives one call's events and `/calls/<id>/audio?start=&end=` a stretch of its recording.
 
 ## Switching it off or removing it
 

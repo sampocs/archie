@@ -129,6 +129,9 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     @recorder.event_handler("on_audio_data")
     async def on_audio(processor: object, audio: bytes, sample_rate: int, num_channels: int) -> None:
         record.add_audio(audio)
+        # Where the recording sits on the call's clock, so the page can find a turn's audio in it. The microphone
+        # never stops sending, so the audio on disk ends now.
+        call_events.emit(events.Kind.RECORDED, secs=round(record.recorded_secs(), 3))
 
     @transport.event_handler("on_client_connected")
     async def on_connected(transport_: object, client: object) -> None:

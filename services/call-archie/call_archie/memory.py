@@ -1,12 +1,16 @@
 """Saved calls: events in SQLite and one stereo MP3 per call (caller left, Archie right)."""
 
 import datetime
+import io
 import logging
+import re
 import subprocess
 import uuid
+import wave
 from pathlib import Path
 from typing import Any
 
+import numpy
 import sqlalchemy
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
@@ -14,6 +18,10 @@ from call_archie import config, events
 
 SAMPLE_RATE = 16_000
 CHANNELS = 2
+# One 16-bit sample for each channel.
+FRAME_BYTES = 2 * CHANNELS
+# A turn is far shorter; this stops one request from reading a whole call into memory.
+MAX_CLIP_SECS = 180
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +86,12 @@ class CallRecord:
         except OSError:
             logger.exception("could not save audio")
 
+    def recorded_secs(self) -> float:
+        """How much audio is on disk so far."""
+        if not self._raw.exists():
+            return 0.0
+        return self._raw.stat().st_size / (FRAME_BYTES * SAMPLE_RATE)
+
     def close(self) -> None:
         """Mark the call ended and encode its audio."""
         try:
@@ -125,6 +139,50 @@ def _engine(data_dir: Path) -> sqlalchemy.Engine:
         connection.execute("PRAGMA synchronous=NORMAL")
 
     return engine
+
+
+def clip(data_dir: Path, *, call_id: str, start: float, end: float) -> bytes | None:
+    """Both sides of `start` to `end` seconds of a call's recording, mixed into one WAV.
+
+    Works during the call, from the raw audio, and afterwards, from the MP3. None if there is no such audio.
+    """
+    start = max(0.0, start)
+    length = min(end - start, MAX_CLIP_SECS)
+    # The id names a file, so nothing but an id may get through.
+    if not re.fullmatch(r"[0-9a-f]{32}", call_id) or length <= 0:
+        return None
+
+    stereo = _read_audio(data_dir / "recordings" / call_id, start=start, length=length)
+    if not stereo:
+        return None
+    both = numpy.frombuffer(stereo, dtype=numpy.int16).reshape(-1, CHANNELS).astype(numpy.int32)
+    mono = numpy.clip(both.sum(axis=1), -32768, 32767).astype(numpy.int16)
+
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(SAMPLE_RATE)
+        out.writeframes(mono.tobytes())
+    return buffer.getvalue()
+
+
+def _read_audio(path: Path, *, start: float, length: float) -> bytes:
+    """Interleaved stereo samples from `path`.pcm or `path`.mp3, whichever is there."""
+    try:
+        with path.with_suffix(".pcm").open("rb") as file:
+            file.seek(int(start * SAMPLE_RATE) * FRAME_BYTES)
+            data = file.read(int(length * SAMPLE_RATE) * FRAME_BYTES)
+        return data[: len(data) - len(data) % FRAME_BYTES]
+    except FileNotFoundError:
+        pass
+
+    mp3 = path.with_suffix(".mp3")
+    if not mp3.exists():
+        return b""
+    command = ["ffmpeg", "-loglevel", "error", "-ss", str(start), "-t", str(length), "-i", str(mp3)]
+    command += ["-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", str(CHANNELS), "-"]
+    return subprocess.run(command, check=True, capture_output=True).stdout
 
 
 def delete_old_recordings(data_dir: Path) -> None:

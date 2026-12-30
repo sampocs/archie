@@ -80,6 +80,13 @@ def create_app() -> fastapi.FastAPI:
         rows = memory.saved_events(_signed_in(request).data_dir, call_id=call_id)
         return [SavedEventOut.model_validate(row) for row in rows]
 
+    @app.get("/calls/{call_id}/audio")
+    def audio(call_id: str, start: float, end: float, request: fastapi.Request) -> fastapi.Response:
+        wav = memory.clip(_signed_in(request).data_dir, call_id=call_id, start=start, end=end)
+        if wav is None:
+            raise fastapi.HTTPException(status_code=404, detail="No audio for that stretch")
+        return fastapi.Response(wav, media_type="audio/wav")
+
     @app.post("/login")
     def login(form: Login, response: fastapi.Response) -> dict[str, bool]:
         passcode = config.get_settings().passcode

@@ -93,7 +93,7 @@ class CallObserver(BaseObserver):
             self._events.emit(events.Kind.INTERIM, text=frame.text)
         elif isinstance(frame, TranscriptionFrame):
             self._events.emit(events.Kind.TRANSCRIPT, text=frame.text)
-        elif isinstance(frame, UserTurnCompletionFrame):
+        elif isinstance(frame, UserTurnCompletionFrame) and frame.kind:
             self._events.emit(events.Kind.TURN_MARK, mark=frame.kind)
         elif isinstance(frame, LLMFullResponseStartFrame):
             self._generated = []

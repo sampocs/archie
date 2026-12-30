@@ -105,7 +105,9 @@ def test_a_fairly_sure_score_waits_half_a_second_more() -> None:
     assert at >= 0.5
 
 
-@pytest.mark.parametrize(("words", "interrupts"), [("Okay, got it.", False), ("Okay, next.", True)])
+@pytest.mark.parametrize(
+    ("words", "interrupts"), [("Okay, got it.", False), ("M m h m.", False), ("Okay, next.", True)]
+)
 def test_only_real_words_interrupt(words: str, interrupts: bool) -> None:
     """An acknowledgement with more after it is a real interruption."""
     frames = [BotStartedSpeakingFrame(), SleepFrame(sleep=0.1), InterimTranscriptionFrame(words, "sam", "now")]

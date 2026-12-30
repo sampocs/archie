@@ -50,7 +50,9 @@ _NO_WORDS_AFTER_SECS = 1.5
 def is_only_acknowledgement(text: str) -> bool:
     """Whether `text` holds nothing but listening noises."""
     words = re.findall(r"[\w'-]+", text.lower())
-    return all(word in ACKNOWLEDGEMENTS for word in words)
+    # A hum can come back spelled out letter by letter ("M m h m").
+    hum = re.fullmatch(r"[mh-]+", "".join(words))
+    return bool(hum) or all(word in ACKNOWLEDGEMENTS for word in words)
 
 
 async def _not_thinking(speaking: bool) -> bool:

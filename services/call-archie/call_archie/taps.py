@@ -9,8 +9,12 @@ from pipecat.frames.frames import (
     BotStoppedSpeakingFrame,
     ErrorFrame,
     Frame,
+    FunctionCallCancelFrame,
+    FunctionCallInProgressFrame,
+    FunctionCallResultFrame,
     InterimTranscriptionFrame,
     InterruptionFrame,
+    LLMFullResponseEndFrame,
     LLMFullResponseStartFrame,
     LLMTextFrame,
     TranscriptionFrame,
@@ -66,6 +70,13 @@ class CallObserver(BaseObserver):
         self._seen: deque[int] = deque(maxlen=2000)
         self._generated: list[str] = []
         self._bot_speaking = False
+        self._user_speaking = False
+        self._replying = False
+        self._running_tools: set[str] = set()
+
+    def busy(self) -> bool:
+        """Whether anyone is making sound, or a reply or a lookup is under way."""
+        return self._bot_speaking or self._user_speaking or self._replying or bool(self._running_tools)
 
     async def on_push_frame(self, data: FramePushed) -> None:
         """Report the frames that matter."""
@@ -82,6 +93,20 @@ class CallObserver(BaseObserver):
         self._seen.append(frame.id)
         self._report(frame)
 
+    def _follow(self, frame: Frame) -> None:
+        if isinstance(frame, (VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame)):
+            self._user_speaking = isinstance(frame, VADUserStartedSpeakingFrame)
+        elif isinstance(frame, (LLMFullResponseStartFrame, LLMFullResponseEndFrame)):
+            self._replying = isinstance(frame, LLMFullResponseStartFrame)
+        elif isinstance(frame, FunctionCallInProgressFrame):
+            self._running_tools.add(frame.tool_call_id)
+        elif isinstance(frame, (FunctionCallResultFrame, FunctionCallCancelFrame)):
+            self._running_tools.discard(frame.tool_call_id)
+        elif isinstance(frame, InterruptionFrame):
+            # What was being worked on is dropped, and may never say it ended.
+            self._replying = False
+            self._running_tools.clear()
+
     def take_generated(self) -> str:
         """The text written for the reply in progress, spoken or not."""
         return "".join(self._generated)
@@ -89,6 +114,7 @@ class CallObserver(BaseObserver):
     def _report(self, frame: Frame) -> None:
         if isinstance(frame, (BotStartedSpeakingFrame, BotStoppedSpeakingFrame)):
             self._bot_speaking = isinstance(frame, BotStartedSpeakingFrame)
+        self._follow(frame)
         # Pipecat also "interrupts" at the start of every turn; only one that cuts Archie off is worth reporting.
         if isinstance(frame, InterruptionFrame) and not self._bot_speaking:
             return

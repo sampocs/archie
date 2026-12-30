@@ -32,6 +32,11 @@ class Kind(StrEnum):
     BOT_STOPPED = "bot_stopped"
     INTERRUPTION = "interruption"
     LATENCY = "latency"
+    STORY = "story"
+    STORY_HEARD = "story_heard"
+    PREPARED = "prepared"
+    TOOL_CALL = "tool_call"
+    TOOL_RESULT = "tool_result"
     ERROR = "error"
 
 

@@ -5,12 +5,19 @@ version = "0.1.0"
 description = "A voice assistant to talk to about the day's news."
 requires-python = ">=3.13,<3.14"
 dependencies = [
+  # Archie's own database code, for reading the news and the library.
+  "archie-db",
+  "anthropic>=0.75",
+  "httpx>=0.28",
   "pipecat-ai[anthropic,cartesia,deepgram,local-smart-turn-v3,silero,websocket]==1.19.0",
   "fastapi>=0.115",
   "pydantic-settings>=2.6",
   "sqlalchemy>=2.0.36",
   "uvicorn[standard]>=0.34",
 ]
+
+[tool.uv.sources]
+archie-db = { path = "../../packages/archie-db", editable = true }
 
 [dependency-groups]
 dev = ["pytest>=8.0.0", "httpx>=0.28", "httpx2>=2.13.0", "websockets>=15"]

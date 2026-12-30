@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from call_archie import events, library, prompts
+from call_archie import events, library, prompts, turns
 
 # A story counts as heard once this many of its sentences have played.
 _HEARD_SENTENCES = 2
@@ -77,6 +77,7 @@ class NewsDesk:
         self._telling = False
         self._said_story = False
         self._tries = 0
+        self._speaking = False
 
     def upcoming(self) -> int | None:
         """The story the radio would tell now: the current one if it was never heard, else the next one."""
@@ -95,7 +96,7 @@ class NewsDesk:
         """Move to story `index` and return what the model needs to tell it."""
         story = self.stories[index]
         self._tries = self._tries + 1 if index == self.current and by == "radio" else 0
-        if self._tries >= _MAX_TRIES:
+        if self._tries + 1 >= _MAX_TRIES:
             self._done.add(index)
         self.current = index
         self.paused = False
@@ -123,7 +124,13 @@ class NewsDesk:
         """Count what of the current story has played."""
         match event.kind:
             case events.Kind.BOT_STARTED:
+                self._speaking = True
                 self._said_story = self._telling
+            case events.Kind.TRANSCRIPT:
+                # The caller has moved on, so what is said next answers them and isn't the story. A listening noise
+                # over Archie changes nothing.
+                if not self._speaking or not turns.is_only_acknowledgement(event.data["text"]):
+                    self._telling = False
             case events.Kind.WORD if self._telling:
                 self._said_story = True
                 self._words += 1
@@ -133,8 +140,9 @@ class NewsDesk:
             case events.Kind.INTERRUPTION:
                 self._cut = True
                 self._telling = False
-            case events.Kind.BOT_STOPPED if self._telling and self._words:
-                if self._words >= _HEARD_WORDS and not self._cut:
+            case events.Kind.BOT_STOPPED:
+                self._speaking = False
+                if self._telling and self._words >= _HEARD_WORDS and not self._cut:
                     self._mark_heard()
 
     def _mark_heard(self) -> None:
@@ -207,7 +215,7 @@ class Radio:
             self._tell(prompts.story_note(self._desk.tell(index, by="radio")))
             return False
 
-        # A caller who asked for quiet gets it; the call's time limit still applies.
+        # A caller who asked for quiet gets it. Pipecat's idle timeout and the call's time limit still apply.
         if self._desk.paused or quiet < _STILL_THERE_SECS:
             return False
         self._quiet_since = now

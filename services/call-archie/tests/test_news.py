@@ -54,6 +54,23 @@ def test_a_story_cut_off_early_is_told_again_and_a_heard_one_is_not() -> None:
     asyncio.run(scenario())
 
 
+def test_the_answer_to_a_question_is_not_taken_for_the_story_it_replaced() -> None:
+    """Asked before the story played, the answer's sentences must not mark that story heard."""
+
+    async def scenario() -> None:
+        saved: list[news.Heard] = []
+        desk, call_events = _desk([], saved)
+
+        desk.tell(0, by="radio")
+        call_events.emit(events.Kind.TRANSCRIPT, text="wait, what time is it")
+        _say(call_events, "It is noon. Lunch time.")
+        call_events.emit(events.Kind.BOT_STOPPED)
+        await asyncio.sleep(0)
+        assert not saved and desk.upcoming() == 0
+
+    asyncio.run(scenario())
+
+
 def test_skipping_moves_on_without_marking_the_story_heard() -> None:
     """A skipped story stays unheard for the next call, and the radio doesn't go back to it on this one."""
 

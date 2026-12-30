@@ -92,6 +92,8 @@ class RealWordsStartStrategy(BaseUserTurnStartStrategy):
         # Set by `only_words_interrupt`: drops the reply being worked on, if there is one.
         self.drop_pending_reply: Callable[[bool], Awaitable[bool]] = _not_thinking
         self.is_thinking: Callable[[], bool] = lambda: False
+        # A reply or lookup nobody's turn asked for, like the radio's next story. Set by the call.
+        self.is_working: Callable[[], bool] = lambda: False
         self._speaking = False
         self._turn_has_words = False
         self._heard_words = False
@@ -111,11 +113,11 @@ class RealWordsStartStrategy(BaseUserTurnStartStrategy):
         elif isinstance(frame, VADUserStartedSpeakingFrame):
             self._speaking = True
             self._heard_words = False
-            if not self._busy:
+            if not (self._busy or self.is_working()):
                 await self.report_user_turn_started()
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
             self._speaking = False
-            if self._busy and not self._heard_words:
+            if (self._busy or self.is_working()) and not self._heard_words:
                 self._no_words_task = self.task_manager.create_task(self._report_no_words(), f"{self}::no_words")
         elif isinstance(frame, (TranscriptionFrame, InterimTranscriptionFrame)):
             await self._handle_words(frame)
@@ -131,7 +133,7 @@ class RealWordsStartStrategy(BaseUserTurnStartStrategy):
             return
 
         self._heard_words = True
-        if not (self._busy or self.is_thinking()) or not is_only_acknowledgement(
+        if not (self._busy or self.is_thinking() or self.is_working()) or not is_only_acknowledgement(
             frame.text, unfinished=isinstance(frame, InterimTranscriptionFrame)
         ):
             self._turn_has_words = True

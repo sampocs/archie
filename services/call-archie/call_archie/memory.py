@@ -159,7 +159,8 @@ def _read[Row](data_dir: Path, query: sqlalchemy.Select[tuple[Row]]) -> list[Row
 
 
 def _engine(data_dir: Path) -> sqlalchemy.Engine:
-    engine = sqlalchemy.create_engine(f"sqlite:///{data_dir / 'calls.db'}")
+    # A logged error would otherwise quote what was said.
+    engine = sqlalchemy.create_engine(f"sqlite:///{data_dir / 'calls.db'}", hide_parameters=True)
 
     @sqlalchemy.event.listens_for(engine, "connect")
     def set_pragmas(connection: Any, record: object) -> None:

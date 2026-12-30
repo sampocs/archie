@@ -74,9 +74,13 @@ class CallObserver(BaseObserver):
         self._replying = False
         self._running_tools: set[str] = set()
 
+    def working(self) -> bool:
+        """Whether a reply is being written or a lookup is running."""
+        return self._replying or bool(self._running_tools)
+
     def busy(self) -> bool:
         """Whether anyone is making sound, or a reply or a lookup is under way."""
-        return self._bot_speaking or self._user_speaking or self._replying or bool(self._running_tools)
+        return self._bot_speaking or self._user_speaking or self.working()
 
     async def on_push_frame(self, data: FramePushed) -> None:
         """Report the frames that matter."""

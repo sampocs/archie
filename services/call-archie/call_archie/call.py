@@ -132,6 +132,9 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     )
 
     observer = taps.CallObserver(call_events)
+    # So a cough can't drop a story or a lookup the radio started.
+    [start] = strategies.start
+    start.is_working = observer.working
     latency = UserBotLatencyObserver()
     pipeline = Pipeline([transport.input(), stt, user_side, llm, tts, transport.output(), recorder, assistant_side])
     worker = PipelineWorker(

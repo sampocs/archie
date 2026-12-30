@@ -160,20 +160,22 @@ function describe({ kind, data }) {
   return `${kind} ${fields.join(" ")}`;
 }
 
+function logRow(entry) {
+  const row = el("div", entry.kind === "error" ? "error" : "");
+  row.append(el("time", "", entry.t.toFixed(2)), el("span", "", describe(entry)));
+  return row;
+}
+
+// Only the new rows are added: rebuilding thousands of them late in a call would stall the audio.
 function drawLog(entries) {
   const box = $("log");
-  const last = entries.at(-1);
-  const signature = `${entries.length} ${entries[0]?.t} ${last?.t}`;
-  if (box.dataset.key === signature) return;
-  box.dataset.key = signature;
+  const same = box.first === entries[0] && box.childElementCount <= entries.length;
+  if (same && box.childElementCount === entries.length) return;
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-  const rows = entries.map((entry) => {
-    const row = el("div", entry.kind === "error" ? "error" : "");
-    row.append(el("time", "", entry.t.toFixed(2)), el("span", "", describe(entry)));
-    return row;
-  });
-  box.replaceChildren(...rows);
-  if (atBottom) box.scrollTop = box.scrollHeight;
+  if (!same) box.replaceChildren();
+  box.first = entries[0];
+  box.append(...entries.slice(box.childElementCount).map(logRow));
+  if (atBottom || !same) box.scrollTop = box.scrollHeight;
 }
 
 function canPlay(call, item) {

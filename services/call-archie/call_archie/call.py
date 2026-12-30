@@ -107,8 +107,9 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
 
     @user_side.event_handler("on_user_turn_stopped")
     async def on_user_said(aggregator: object, strategy: object, message: UserTurnStoppedMessage) -> None:
-        if message.content:
-            call_events.emit(events.Kind.USER_SAID, text=message.content)
+        # A turn with no words was only a noise: say so, or it looks like a turn still waiting.
+        kind = events.Kind.USER_SAID if message.content else events.Kind.IGNORED
+        call_events.emit(kind, text=message.content)
 
     @assistant_side.event_handler("on_assistant_turn_stopped")
     async def on_archie_said(aggregator: object, message: AssistantTurnStoppedMessage) -> None:

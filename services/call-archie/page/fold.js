@@ -55,7 +55,7 @@ const HANDLERS = {
     you.paused = false;
     openBar(call, "You", t - VAD_LAG, "you");
     closeBar(call, "Turn check", t);
-    closeBar(call, "LLM", t);
+    // The LLM bar stays: if this is only a noise, the reply being worked on still comes.
     call.state = "You’re speaking";
   },
   vad_stopped(call, t) {
@@ -64,7 +64,8 @@ const HANDLERS = {
       call.you.paused = true;
       call.you.end = t - VAD_LAG;
     }
-    call.state = call.open.Archie ? "Archie is speaking" : "Checking if you’re done";
+    if (call.open.Archie) call.state = "Archie is speaking";
+    else call.state = call.open.LLM ? "Thinking" : "Checking if you’re done";
   },
   interim(call, t, { text }) {
     const you = yourTurn(call, t);
@@ -80,10 +81,16 @@ const HANDLERS = {
   ignored(call, t, { text }) {
     call.chips.push({ lane: "Turn check", t, kind: "no", label: "ignored" });
     const noise = { who: "ignored", start: t, end: t, text };
+    const you = call.you;
+    // An "okay" said on top of a turn in progress is taken back out of it.
+    if (you && text && you.finals.endsWith(text)) {
+      you.finals = you.finals.slice(0, -text.length).trim();
+      you.text = you.finals;
+    }
     // A noise that had started a turn of its own becomes the note about it.
-    if (call.you && !call.you.done) {
-      noise.start = call.you.start;
-      call.items[call.items.lastIndexOf(call.you)] = noise;
+    if (you && !you.text) {
+      noise.start = you.start;
+      call.items[call.items.lastIndexOf(you)] = noise;
       call.you = null;
     } else {
       call.items.push(noise);
@@ -102,6 +109,8 @@ const HANDLERS = {
   llm_started(call, t) {
     closeBar(call, "Turn check", t);
     openBar(call, "LLM", t, "llm", "LLM");
+    // The last reply is over, so nothing written from here on belongs to it.
+    if (!call.open.Archie) call.archie = null;
     call.state = "Thinking";
   },
   turn_mark(call, t, { mark }) {
@@ -141,7 +150,9 @@ const HANDLERS = {
     if (call.archie) call.archie.text = text;
   },
   never_spoken(call, t, { text }) {
-    if (call.archie) call.archie.lost = text;
+    // A reply can be dropped before any of it plays.
+    if (!call.archie) call.items.push({ who: "archie", start: t, end: t, text: "", lost: text });
+    else call.archie.lost = text;
   },
   interruption(call) {
     const by = call.you || call.answered;

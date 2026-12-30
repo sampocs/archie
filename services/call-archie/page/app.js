@@ -65,28 +65,41 @@ $("play").addEventListener("click", async () => {
   const [from, to] = turnRange(history, view.picked);
   const { offset } = history.recorded;
   const start = Math.max(0, from - offset);
-  const audio = new Audio(`/calls/${callId}/audio?start=${start.toFixed(2)}&end=${(to - offset).toFixed(2)}`);
+  // Made inside the click, or iPhone Safari won't let it play.
+  const audio = new AudioContext();
   view.playing = audio;
-  audio.onended = () => {
-    stopReplay();
-    redraw();
-  };
-  const follow = () => {
-    if (view.playing !== audio) return;
-    draw(history, start + offset + audio.currentTime);
-    requestAnimationFrame(follow);
-  };
+  redraw();
   try {
-    await audio.play();
+    const response = await fetch(`/calls/${callId}/audio?start=${start.toFixed(2)}&end=${(to - offset).toFixed(2)}`);
+    if (!response.ok) throw new Error(`${response.status}`);
+    const clip = await audio.decodeAudioData(await response.arrayBuffer());
+    if (view.playing !== audio) return;
+    const source = audio.createBufferSource();
+    source.buffer = clip;
+    source.connect(audio.destination);
+    source.onended = () => {
+      if (view.playing !== audio) return;
+      stopReplay();
+      redraw();
+    };
+    source.start();
+    const began = audio.currentTime;
+    const follow = () => {
+      if (view.playing !== audio) return;
+      draw(history, start + offset + audio.currentTime - began);
+      requestAnimationFrame(follow);
+    };
     follow();
   } catch {
+    if (view.playing !== audio) return;
     stopReplay();
+    redraw();
     $("notice").textContent = "Couldn’t play that turn";
   }
 });
 
 function stopReplay() {
-  view.playing?.pause();
+  view.playing?.close();
   view.playing = null;
 }
 

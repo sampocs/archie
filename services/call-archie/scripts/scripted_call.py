@@ -209,7 +209,8 @@ async def a_library_question(call: Call) -> str:
 
 async def a_web_question(call: Call) -> str:
     """A fact outside the news and library goes to the web."""
-    return await _asked(call, "Search the web for where the 1940 N F L championship game was played.", tool="search_web")
+    text = "Search the web for where the 1940 N F L championship game was played."
+    return await _asked(call, text, tool="search_web")
 
 
 async def quiet(call: Call) -> str:

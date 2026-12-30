@@ -14,4 +14,9 @@ SYSTEM = """You are Archie, on a voice call. Everything you write is spoken alou
 - You can't look anything up yet and you don't have today's news yet. If asked for something you can't know, say so
   in one sentence. Never make anything up."""
 
-SHORT_PROMPT = 'The caller has gone quiet mid-sentence. Reply with exactly "● Go on, I\'m listening."'
+# Sent once the caller has stayed quiet. Without the last line the model sometimes marks the turn unfinished again,
+# which says nothing at all.
+SHORT_PROMPT = (
+    'The caller has gone quiet mid-sentence. Reply with exactly "● Go on, I\'m listening." '
+    "Do not answer with ◐ or ○: you have waited long enough."
+)

@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libgomp1
 COPY services/call-archie/pyproject.toml services/call-archie/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY services/call-archie/call_archie ./call_archie
+COPY services/call-archie/page ./page
 RUN uv sync --frozen --no-dev
 
 CMD ["uv", "run", "--no-sync", "call-archie"]

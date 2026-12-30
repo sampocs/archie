@@ -23,8 +23,6 @@ from pipecat.services.anthropic.llm import AnthropicLLMService
 from pipecat.services.cartesia.tts import CartesiaTTSService
 from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
-from pipecat.turns.user_turn_completion import UserTurnCompletionConfig
-from pipecat.turns.user_turn_strategies import FilterIncompleteUserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 
 from call_archie import config, events, memory, prompts, serializer, taps, turns
@@ -63,6 +61,10 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     )
     tts = CartesiaTTSService(api_key=settings.cartesia_key, settings=CartesiaTTSService.Settings(voice=settings.voice))
 
+    analyzer = LocalSmartTurnAnalyzerV3(
+        params=SmartTurnParams(stop_secs=rules.unsure_silence_secs - rules.vad_stop_secs)
+    )
+    strategies = turns.strategies(analyzer=analyzer, rules=rules, call_events=call_events)
     context = LLMContext([{"role": "user", "content": prompts.CALL_STARTED_NOTE}])
     user_side, assistant_side = LLMContextAggregatorPair(
         context,
@@ -70,9 +72,10 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
             vad_analyzer=taps.ScoredVADAnalyzer(
                 call_events=call_events, params=VADParams(stop_secs=rules.vad_stop_secs)
             ),
-            user_turn_strategies=_turn_strategies(rules, call_events),
+            user_turn_strategies=strategies,
         ),
     )
+    turns.only_words_interrupt(user_side, strategies)
     recorder = AudioBufferProcessor(
         sample_rate=memory.SAMPLE_RATE,
         num_channels=memory.CHANNELS,
@@ -153,18 +156,3 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
         record.close()
         logger.info("call %s ended", record.id)
 
-
-def _turn_strategies(rules: turns.TurnRules, call_events: events.Events) -> FilterIncompleteUserTurnStrategies:
-    analyzer = LocalSmartTurnAnalyzerV3(
-        params=SmartTurnParams(stop_secs=rules.unsure_silence_secs - rules.vad_stop_secs)
-    )
-    return FilterIncompleteUserTurnStrategies(
-        start=[turns.RealWordsStartStrategy(call_events)],
-        stop=[turns.HoldingTurnStopStrategy(turn_analyzer=analyzer, rules=rules, call_events=call_events)],
-        config=UserTurnCompletionConfig(
-            incomplete_short_timeout=rules.incomplete_wait_secs,
-            incomplete_long_timeout=rules.incomplete_wait_secs,
-            incomplete_short_prompt=prompts.SHORT_PROMPT,
-            incomplete_long_prompt=prompts.SHORT_PROMPT,
-        ),
-    )

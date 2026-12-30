@@ -94,9 +94,9 @@ def create_app() -> fastapi.FastAPI:
 def main() -> None:
     """Serve on $PORT."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
-    # Pipecat's debug lines quote what was said; logs must never hold that.
+    # Pipecat's debug lines, and some of its warnings, quote what was said; logs must never hold that.
     loguru.logger.remove()
-    loguru.logger.add(sys.stderr, level="WARNING")
+    loguru.logger.add(sys.stderr, level="ERROR")
     uvicorn.run(create_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
 
 

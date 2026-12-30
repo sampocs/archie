@@ -23,7 +23,16 @@ $("login").addEventListener("submit", async (event) => {
   await showSignedIn();
 });
 
-$("toggle").addEventListener("click", () => (call ? hangUp("Call ended") : start()));
+$("toggle").addEventListener("click", async () => {
+  if (call) return hangUp("Call ended");
+  // Starting takes a while (the microphone prompt), and a second click must not start a second call.
+  $("toggle").disabled = true;
+  try {
+    await start();
+  } finally {
+    $("toggle").disabled = false;
+  }
+});
 
 function add(className, text) {
   const item = document.createElement("li");

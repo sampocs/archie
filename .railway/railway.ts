@@ -57,6 +57,8 @@ export default defineRailway(() => {
       INGEST_SECRET: preserve(),
       INGEST_EMAIL_DOMAIN: preserve(),
       QUERY_SECRET: preserve(),
+      // Creates the read-only account Call Archie (the voice service) signs in with.
+      CALL_ARCHIE_DB_PASSWORD: preserve(),
       // Pinned because the generated domain targets port 8000.
       PORT: "8000",
     },

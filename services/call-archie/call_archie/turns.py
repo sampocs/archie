@@ -162,6 +162,8 @@ def only_words_interrupt(aggregator: LLMUserAggregator, strategies: UserTurnStra
         controller._user_speaking = speaking
         return True
 
+    # By default Pipecat asks Sam to repeat after any turn with no words, which makes a cough get an answer.
+    aggregator._params.empty_user_turn = None
     controller._handle_speech_started = from_sound
     start.is_thinking = is_thinking
     start.drop_pending_reply = from_words

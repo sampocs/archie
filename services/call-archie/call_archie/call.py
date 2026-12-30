@@ -155,4 +155,3 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
         await asyncio.to_thread(memory.delete_old_recordings, settings.data_dir)
         record.close()
         logger.info("call %s ended", record.id)
-

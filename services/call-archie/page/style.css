@@ -1,0 +1,23 @@
+/* Colors from Archie's app/src/theme/tokens.ts. */
+:root { --bg: #F4F2EC; --surface: #FFFFFF; --ink: #0E0E0C; --ink2: #55534D; --ink3: #9A978F; --line: #E8E6DF;
+  --chrome: #1C1B18; --on-chrome: #FFFFFF; --bubble: #E6E3DA; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111010; --surface: #282622; --ink: #F1EFE9; --ink2: #B3AFA5; --ink3: #7E7A70; --line: #36332E;
+    --chrome: #F1EFE9; --on-chrome: #141311; --bubble: #36332E; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+main { max-width: 36rem; margin: 0 auto; padding: 24px 16px; }
+h1 { font-size: 1.25rem; margin: 0 0 24px; }
+form { display: grid; gap: 8px; }
+input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); }
+button { font: inherit; font-weight: 600; padding: 12px 20px; border: 0; border-radius: 999px;
+  background: var(--chrome); color: var(--on-chrome); cursor: pointer; }
+#status, #heard { color: var(--ink2); }
+ol { list-style: none; margin: 24px 0 8px; padding: 0; display: grid; gap: 8px; }
+li { padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+li.sam { background: var(--bubble); justify-self: end; max-width: 85%; }
+li s, li.note { color: var(--ink3); }
+li.note { background: none; border: 0; padding: 0 14px; font-size: .875rem; }

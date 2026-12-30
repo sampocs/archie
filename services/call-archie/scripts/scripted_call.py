@@ -130,11 +130,13 @@ async def a_pause_mid_question(call: Call) -> str:
 
 
 async def a_listening_noise(call: Call) -> str:
-    """'mm hmm' while Archie talks doesn't stop it."""
+    """'mm hmm' and 'I see' while Archie talks don't stop it."""
     began = await call.say("Tell me a long story about a lighthouse keeper, at least eight sentences.")
     check(bool(await call.wait("bot_started", after=began, timeout=30)), "no story")
     await asyncio.sleep(2)
     noise = await call.say("mm hmm.")
+    await asyncio.sleep(2)
+    await call.say("I see.")
     await asyncio.sleep(2)
     check(not call.find("interruption", after=noise), "Archie stopped for a listening noise")
     return f"ignored: {[event['data']['text'] for event in call.find('ignored', after=noise)]}"

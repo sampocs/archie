@@ -1,4 +1,4 @@
-"""Cutting a reply at the last word Sam heard."""
+"""Cutting a reply at the last word the user heard."""
 
 from call_archie import taps
 

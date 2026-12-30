@@ -1,4 +1,4 @@
-"""The rules for when Sam is done talking and what counts as an interruption."""
+"""The rules for when the user is done talking and what counts as an interruption."""
 
 import asyncio
 import dataclasses
@@ -81,13 +81,13 @@ async def _not_thinking(speaking: bool) -> bool:
 
 
 class RealWordsStartStrategy(BaseUserTurnStartStrategy):
-    """Starts Sam's turn. While Archie is busy, only a real word does, so noise never cuts it off."""
+    """Starts the user's turn. While Archie is busy, only a real word does, so noise never cuts it off."""
 
     def __init__(self, call_events: events.Events, **kwargs: Any) -> None:
         """Start with Archie quiet."""
         super().__init__(**kwargs)
         self._events = call_events
-        # Archie is busy from the end of Sam's turn until it stops speaking.
+        # Archie is busy from the end of the user's turn until it stops speaking.
         self._busy = False
         # Set by `only_words_interrupt`: drops the reply being worked on, if there is one.
         self.drop_pending_reply: Callable[[bool], Awaitable[bool]] = _not_thinking
@@ -103,7 +103,7 @@ class RealWordsStartStrategy(BaseUserTurnStartStrategy):
         self._turn_has_words = False
 
     async def process_frame(self, frame: Frame) -> None:
-        """Decide whether this frame starts Sam's turn."""
+        """Decide whether this frame starts the user's turn."""
         if isinstance(frame, BotStartedSpeakingFrame):
             self._busy = True
         elif isinstance(frame, BotStoppedSpeakingFrame):
@@ -156,7 +156,7 @@ class WordsOnlyGate(LLMTurnCompletionUserTurnStopStrategy):
         """Leave the pending reply and re-prompt alone: it may be a cough."""
 
     async def words_heard(self) -> None:
-        """Sam really is speaking again."""
+        """The user really is speaking again."""
         await super()._handle_user_started_speaking()
 
 
@@ -187,7 +187,7 @@ def only_words_interrupt(aggregator: LLMUserAggregator, strategies: UserTurnStra
         controller._user_speaking = speaking
         return True
 
-    # By default Pipecat asks Sam to repeat after any turn with no words, which makes a cough get an answer.
+    # By default Pipecat asks the user to repeat after any turn with no words, which makes a cough get an answer.
     aggregator._params.empty_user_turn = None
     controller._handle_speech_started = from_sound
     start.is_thinking = is_thinking
@@ -195,7 +195,7 @@ def only_words_interrupt(aggregator: LLMUserAggregator, strategies: UserTurnStra
 
 
 class HoldingTurnStopStrategy(TurnAnalyzerUserTurnStopStrategy):
-    """Smart Turn, plus a short extra wait when it is only fairly sure Sam has finished.
+    """Smart Turn, plus a short extra wait when it is only fairly sure the user has finished.
 
     Pipecat fixes the model's cut-off at 0.5, so the 0.5 to 0.8 band is handled here.
     """
@@ -208,7 +208,7 @@ class HoldingTurnStopStrategy(TurnAnalyzerUserTurnStopStrategy):
         self._hold_task: asyncio.Task | None = None
 
     async def report_user_turn_stopped(self, **kwargs: Any) -> None:
-        """Say Sam is done, unless the hold is still running."""
+        """Say the user is done, unless the hold is still running."""
         if self._hold_task:
             return
         await super().report_user_turn_stopped(**kwargs)
@@ -216,7 +216,7 @@ class HoldingTurnStopStrategy(TurnAnalyzerUserTurnStopStrategy):
     async def handle_user_turn_started(self) -> None:
         """Keep what Smart Turn concluded when the turn starts late.
 
-        While Archie is busy a turn starts from a transcript, which can arrive after Sam has gone
+        While Archie is busy a turn starts from a transcript, which can arrive after the user has gone
         quiet. Resetting then would lose the score and end the turn with no wait at all.
         """
         if self._vad_stopped and not self._vad_user_speaking:
@@ -240,7 +240,7 @@ class HoldingTurnStopStrategy(TurnAnalyzerUserTurnStopStrategy):
             self._hold_task = self.task_manager.create_task(self._hold(), f"{self}::hold")
 
     async def _discard_pending_end_of_turn(self) -> None:
-        # Runs when Sam speaks again and at turn boundaries: either way the hold is stale.
+        # Runs when the user speaks again and at turn boundaries: either way the hold is stale.
         await self._cancel_hold()
         await super()._discard_pending_end_of_turn()
 
@@ -256,7 +256,7 @@ class HoldingTurnStopStrategy(TurnAnalyzerUserTurnStopStrategy):
 
 
 def strategies(*, analyzer: BaseTurnAnalyzer, rules: TurnRules, call_events: events.Events) -> UserTurnStrategies:
-    """When Sam's turn starts and ends. Pass the result to `only_words_interrupt` too."""
+    """When the user's turn starts and ends. Pass the result to `only_words_interrupt` too."""
     completion = UserTurnCompletionConfig(
         incomplete_short_timeout=rules.incomplete_wait_secs,
         incomplete_long_timeout=rules.incomplete_wait_secs,

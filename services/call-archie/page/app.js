@@ -98,8 +98,8 @@ function onMessage(message) {
   if (kind === "bot_started") $("status").textContent = "Archie is talking";
   if (kind === "bot_stopped") $("status").textContent = "Listening";
   if (kind === "interim") $("heard").textContent = data.text;
-  if (kind === "sam_said") {
-    add("sam", data.text);
+  if (kind === "user_said") {
+    add("user", data.text);
     $("heard").textContent = "";
   }
   if (kind === "archie_said") add("archie", data.text);

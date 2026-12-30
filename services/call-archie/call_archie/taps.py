@@ -106,6 +106,6 @@ class CallObserver(BaseObserver):
 
 
 def unspoken(generated: str, spoken: str) -> str:
-    """The part of a reply Sam never heard: everything after as many words as were played."""
+    """The part of a reply the user never heard: everything after as many words as were played."""
     words = generated.split()
     return " ".join(words[len(spoken.split()) :])

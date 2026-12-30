@@ -21,7 +21,7 @@ class Kind(StrEnum):
     TURN_SCORE = "turn_score"
     HOLD = "hold"
     TURN_MARK = "turn_mark"
-    SAM_SAID = "sam_said"
+    USER_SAID = "user_said"
     ARCHIE_SAID = "archie_said"
     NEVER_SPOKEN = "never_spoken"
     IGNORED = "ignored"

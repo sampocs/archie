@@ -85,10 +85,10 @@ def run_turn(
 
 
 def said(text: str) -> list[Frame]:
-    """Sam says `text` and goes quiet."""
+    """The user says `text` and goes quiet."""
     return [
         VADUserStartedSpeakingFrame(start_secs=0.2),
-        TranscriptionFrame(text, "sam", "now", finalized=True),
+        TranscriptionFrame(text, "user", "now", finalized=True),
         VADUserStoppedSpeakingFrame(stop_secs=0.2),
     ]
 
@@ -119,7 +119,7 @@ def test_a_fairly_sure_score_waits_half_a_second_more() -> None:
 )
 def test_only_real_words_interrupt(words: str, interrupts: bool) -> None:
     """An acknowledgement with more after it is a real interruption."""
-    frames = [BotStartedSpeakingFrame(), SleepFrame(sleep=0.1), InterimTranscriptionFrame(words, "sam", "now")]
+    frames = [BotStartedSpeakingFrame(), SleepFrame(sleep=0.1), InterimTranscriptionFrame(words, "user", "now")]
     down, _ = run_turn(frames)
     assert any(isinstance(frame, InterruptionFrame) for frame in down) is interrupts
 
@@ -168,7 +168,7 @@ def test_words_arriving_after_sam_goes_quiet_still_wait_for_smart_turn() -> None
         VADUserStartedSpeakingFrame(start_secs=0.2),
         VADUserStoppedSpeakingFrame(stop_secs=0.2),
         SleepFrame(sleep=0.1),
-        TranscriptionFrame("what about the", "sam", "now", finalized=True),
+        TranscriptionFrame("what about the", "user", "now", finalized=True),
     ]
     _, at = run_turn(frames, score=0.2, state=EndOfTurnState.INCOMPLETE)
     # Anything this late is the test shutting the pipeline down.

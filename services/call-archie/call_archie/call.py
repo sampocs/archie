@@ -106,9 +106,9 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
             await worker.queue_frame(OutputTransportMessageUrgentFrame(message=event.as_message()))
 
     @user_side.event_handler("on_user_turn_stopped")
-    async def on_sam_said(aggregator: object, strategy: object, message: UserTurnStoppedMessage) -> None:
+    async def on_user_said(aggregator: object, strategy: object, message: UserTurnStoppedMessage) -> None:
         if message.content:
-            call_events.emit(events.Kind.SAM_SAID, text=message.content)
+            call_events.emit(events.Kind.USER_SAID, text=message.content)
 
     @assistant_side.event_handler("on_assistant_turn_stopped")
     async def on_archie_said(aggregator: object, message: AssistantTurnStoppedMessage) -> None:

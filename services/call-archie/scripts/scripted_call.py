@@ -111,7 +111,7 @@ def check(passed: bool, what: str) -> None:
 async def a_question(call: Call) -> str:
     """A plain question gets an answer."""
     began = await call.say("What is the tallest mountain in the world?")
-    check(bool(await call.wait("sam_said", after=began)), "the question was never taken as a turn")
+    check(bool(await call.wait("user_said", after=began)), "the question was never taken as a turn")
     reply = await call.wait("archie_said", after=began, timeout=30)
     check(bool(reply), "no answer")
     latency = call.find("latency", after=began)
@@ -153,7 +153,7 @@ async def an_interruption(call: Call) -> str:
     await speaking
     check(bool(stopped), "Archie kept talking")
     check(bool(await call.wait("never_spoken", after=cut, timeout=5)), "no record of the unplayed text")
-    return f"stopped {stopped['at'] - cut:.2f}s after Sam started"
+    return f"stopped {stopped['at'] - cut:.2f}s after speaking began"
 
 
 async def an_unfinished_thought(call: Call) -> str:

@@ -1,8 +1,9 @@
 """Settings, all from the environment."""
 
-import dataclasses
-import os
 from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # A British voice from Cartesia's library; override with CALL_ARCHIE_VOICE.
 DEFAULT_VOICE = "71a7ad14-091c-4e8e-a314-022ece01c121"
@@ -11,29 +12,24 @@ MAX_CALL_SECS = 30 * 60
 KEEP_RECORDING_DAYS = 30
 
 
-@dataclasses.dataclass(frozen=True)
-class Settings:
-    """Everything a call needs from the environment."""
+class Settings(BaseSettings):
+    """Everything the service reads from the environment. Missing keys are empty so the page can still say so."""
 
-    enabled: bool
-    passcode: str
-    data_dir: Path
-    model: str
-    voice: str
-    anthropic_key: str
-    deepgram_key: str
-    cartesia_key: str
+    model_config = SettingsConfigDict(env_ignore_empty=True, extra="ignore")
+
+    enabled: bool = Field(default=True, validation_alias="CALL_ARCHIE_ENABLED")
+    passcode: str = Field(default="", validation_alias="CALL_ARCHIE_PASSCODE")
+    data_dir: Path = Field(default=Path("data"), validation_alias="CALL_ARCHIE_DATA")
+    model: str = Field(default=DEFAULT_MODEL, validation_alias="CALL_ARCHIE_MODEL")
+    voice: str = Field(default=DEFAULT_VOICE, validation_alias="CALL_ARCHIE_VOICE")
+    # Only for running on http://localhost, where a browser drops a secure cookie.
+    insecure_cookie: bool = Field(default=False, validation_alias="CALL_ARCHIE_INSECURE_COOKIE")
+    port: int = Field(default=8000, validation_alias="PORT")
+    anthropic_key: str = Field(default="", validation_alias="ANTHROPIC_API_KEY")
+    deepgram_key: str = Field(default="", validation_alias="DEEPGRAM_API_KEY")
+    cartesia_key: str = Field(default="", validation_alias="CARTESIA_API_KEY")
 
 
-def load() -> Settings:
-    """Read the settings; missing keys are empty so the page can still say what is wrong."""
-    return Settings(
-        enabled=os.environ.get("CALL_ARCHIE_ENABLED", "true").strip().lower() != "false",
-        passcode=os.environ.get("CALL_ARCHIE_PASSCODE", ""),
-        data_dir=Path(os.environ.get("CALL_ARCHIE_DATA", "data")),
-        model=os.environ.get("CALL_ARCHIE_MODEL", DEFAULT_MODEL),
-        voice=os.environ.get("CALL_ARCHIE_VOICE", DEFAULT_VOICE),
-        anthropic_key=os.environ.get("ANTHROPIC_API_KEY", ""),
-        deepgram_key=os.environ.get("DEEPGRAM_API_KEY", ""),
-        cartesia_key=os.environ.get("CARTESIA_API_KEY", ""),
-    )
+def get_settings() -> Settings:
+    """Read the settings from the current environment."""
+    return Settings()

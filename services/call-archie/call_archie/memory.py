@@ -1,13 +1,14 @@
-"""Saved calls: events in SQLite and one stereo MP3 per call (Sam left, Archie right)."""
+"""Saved calls: events in SQLite and one stereo MP3 per call (caller left, Archie right)."""
 
-import contextlib
 import datetime
-import json
 import logging
-import sqlite3
 import subprocess
 import uuid
 from pathlib import Path
+from typing import Any
+
+import sqlalchemy
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from call_archie import config, events
 
@@ -15,6 +16,33 @@ SAMPLE_RATE = 16_000
 CHANNELS = 2
 
 logger = logging.getLogger(__name__)
+
+
+class Base(DeclarativeBase):
+    """Call Archie's own tables, in its own SQLite file."""
+
+
+class SavedCall(Base):
+    """One call."""
+
+    __tablename__ = "calls"
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    started_at: Mapped[str]
+    ended_at: Mapped[str | None]
+
+
+class SavedEvent(Base):
+    """One thing that happened on a call."""
+
+    __tablename__ = "events"
+
+    # SQLite's own row number, which keeps events in the order they were written.
+    row_id: Mapped[int] = mapped_column("rowid", primary_key=True)
+    call_id: Mapped[str]
+    t: Mapped[float]
+    kind: Mapped[str]
+    data: Mapped[dict[str, Any]] = mapped_column(sqlalchemy.JSON)
 
 
 class CallRecord:
@@ -27,27 +55,19 @@ class CallRecord:
         self._recordings.mkdir(parents=True, exist_ok=True)
         self._raw = self._recordings / f"{self.id}.pcm"
 
-        self._db = sqlite3.connect(data_dir / "calls.db")
-        # Events arrive ten times a second on the loop that carries the audio, so writes must not wait for the disk.
-        self._db.execute("PRAGMA journal_mode=WAL")
-        self._db.execute("PRAGMA synchronous=NORMAL")
-        self._db.executescript(
-            "CREATE TABLE IF NOT EXISTS calls (id TEXT PRIMARY KEY, started_at TEXT NOT NULL, ended_at TEXT);"
-            "CREATE TABLE IF NOT EXISTS events (call_id TEXT NOT NULL, t REAL NOT NULL, kind TEXT NOT NULL,"
-            " data TEXT NOT NULL);"
-        )
-        with self._db:
-            self._db.execute("INSERT INTO calls (id, started_at) VALUES (?, ?)", (self.id, _now()))
+        self._engine = _engine(data_dir)
+        Base.metadata.create_all(self._engine)
+        with Session(self._engine) as session, session.begin():
+            session.add(SavedCall(id=self.id, started_at=_now()))
 
     def add_event(self, event: events.Event) -> None:
         """Save one event as it happens, so a dropped call keeps what was said."""
         try:
-            with self._db:
-                self._db.execute(
-                    "INSERT INTO events VALUES (?, ?, ?, ?)",
-                    (self.id, event.t, event.kind.value, json.dumps(event.data)),
+            with Session(self._engine) as session, session.begin():
+                session.add(
+                    SavedEvent(call_id=self.id, t=event.t, kind=event.kind.value, data=event.data),
                 )
-        except sqlite3.Error:
+        except sqlalchemy.exc.SQLAlchemyError:
             logger.exception("could not save an event")
 
     def add_audio(self, pcm: bytes) -> None:
@@ -61,33 +81,50 @@ class CallRecord:
     def close(self) -> None:
         """Mark the call ended and encode its audio."""
         try:
-            with self._db:
-                self._db.execute("UPDATE calls SET ended_at = ? WHERE id = ?", (_now(), self.id))
-            self._db.close()
+            with Session(self._engine) as session, session.begin():
+                session.execute(sqlalchemy.update(SavedCall).where(SavedCall.id == self.id).values(ended_at=_now()))
+            self._engine.dispose()
             _encode(self._raw)
-        except (sqlite3.Error, OSError, subprocess.CalledProcessError):
+        except (sqlalchemy.exc.SQLAlchemyError, OSError, subprocess.CalledProcessError):
             logger.exception("could not finish saving the call")
 
 
-def saved_calls(data_dir: Path) -> list[dict[str, str | None]]:
+def saved_calls(data_dir: Path) -> list[SavedCall]:
     """The latest calls, newest first."""
-    rows = _read(data_dir, "SELECT id, started_at, ended_at FROM calls ORDER BY rowid DESC LIMIT 20")
-    return [{"id": call_id, "started_at": started, "ended_at": ended} for call_id, started, ended in rows]
+    query = sqlalchemy.select(SavedCall).order_by(sqlalchemy.text("rowid DESC")).limit(20)
+    return _read(data_dir, query)
 
 
-def saved_events(data_dir: Path, *, call_id: str) -> list[dict[str, object]]:
+def saved_events(data_dir: Path, *, call_id: str) -> list[SavedEvent]:
     """One call's events in order, without the voice scores, which arrive ten times a second."""
-    query = "SELECT t, kind, data FROM events WHERE call_id = ? AND kind != ? ORDER BY rowid"
-    rows = _read(data_dir, query, call_id, events.Kind.VAD_SCORE.value)
-    return [{"t": t, "kind": kind, "data": json.loads(data)} for t, kind, data in rows]
+    query = (
+        sqlalchemy.select(SavedEvent)
+        .where(SavedEvent.call_id == call_id, SavedEvent.kind != events.Kind.VAD_SCORE.value)
+        .order_by(SavedEvent.row_id)
+    )
+    return _read(data_dir, query)
 
 
-def _read(data_dir: Path, query: str, *values: str) -> list[tuple]:
-    path = data_dir / "calls.db"
-    if not path.exists():
+def _read[Row](data_dir: Path, query: sqlalchemy.Select[tuple[Row]]) -> list[Row]:
+    if not (data_dir / "calls.db").exists():
         return []
-    with contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
-        return db.execute(query, values).fetchall()
+    engine = _engine(data_dir)
+    with Session(engine) as session:
+        rows = list(session.scalars(query))
+    engine.dispose()
+    return rows
+
+
+def _engine(data_dir: Path) -> sqlalchemy.Engine:
+    engine = sqlalchemy.create_engine(f"sqlite:///{data_dir / 'calls.db'}")
+
+    @sqlalchemy.event.listens_for(engine, "connect")
+    def set_pragmas(connection: Any, record: object) -> None:
+        # Events arrive ten times a second on the loop that carries the audio, so writes must not wait for the disk.
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA synchronous=NORMAL")
+
+    return engine
 
 
 def delete_old_recordings(data_dir: Path) -> None:

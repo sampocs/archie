@@ -1,7 +1,6 @@
 """The web endpoints: the test page, its login, and the call's websocket."""
 
 import logging
-import os
 import sys
 import urllib.parse
 from pathlib import Path
@@ -31,6 +30,26 @@ class Login(pydantic.BaseModel):
     passcode: str
 
 
+class SavedCallOut(pydantic.BaseModel):
+    """A saved call, as listed."""
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+    id: str
+    started_at: str
+    ended_at: str | None
+
+
+class SavedEventOut(pydantic.BaseModel):
+    """One saved event."""
+
+    model_config = pydantic.ConfigDict(from_attributes=True)
+
+    t: float
+    kind: str
+    data: dict[str, object]
+
+
 def create_app() -> fastapi.FastAPI:
     """Build the app; settings are read on each request so tests can change them."""
     app = fastapi.FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -42,26 +61,28 @@ def create_app() -> fastapi.FastAPI:
 
     @app.get("/")
     def page() -> fastapi.Response:
-        if not config.load().enabled:
+        if not config.get_settings().enabled:
             return PlainTextResponse(OFF_MESSAGE, status_code=503)
         return FileResponse(PAGE / "index.html")
 
     @app.get("/me")
     def me(request: fastapi.Request) -> fastapi.Response:
-        signed_in = auth.is_valid(request.cookies.get(auth.COOKIE), passcode=config.load().passcode)
+        signed_in = auth.is_valid(request.cookies.get(auth.COOKIE), passcode=config.get_settings().passcode)
         return fastapi.Response(status_code=204 if signed_in else 401)
 
     @app.get("/calls")
-    def calls(request: fastapi.Request) -> list[dict[str, str | None]]:
-        return memory.saved_calls(_signed_in(request).data_dir)
+    def calls(request: fastapi.Request) -> list[SavedCallOut]:
+        rows = memory.saved_calls(_signed_in(request).data_dir)
+        return [SavedCallOut.model_validate(row) for row in rows]
 
     @app.get("/calls/{call_id}")
-    def one_call(call_id: str, request: fastapi.Request) -> list[dict[str, object]]:
-        return memory.saved_events(_signed_in(request).data_dir, call_id=call_id)
+    def one_call(call_id: str, request: fastapi.Request) -> list[SavedEventOut]:
+        rows = memory.saved_events(_signed_in(request).data_dir, call_id=call_id)
+        return [SavedEventOut.model_validate(row) for row in rows]
 
     @app.post("/login")
     def login(form: Login, response: fastapi.Response) -> dict[str, bool]:
-        passcode = config.load().passcode
+        passcode = config.get_settings().passcode
         if not auth.passcode_matches(given=form.passcode, passcode=passcode):
             raise fastapi.HTTPException(status_code=401, detail="Wrong passcode")
         response.set_cookie(
@@ -70,13 +91,13 @@ def create_app() -> fastapi.FastAPI:
             max_age=auth.WEEK_SECS,
             httponly=True,
             samesite="strict",
-            secure=os.environ.get("CALL_ARCHIE_INSECURE_COOKIE") != "1",
+            secure=not config.get_settings().insecure_cookie,
         )
         return {"ok": True}
 
     @app.websocket("/ws")
     async def talk(websocket: fastapi.WebSocket) -> None:
-        settings = config.load()
+        settings = config.get_settings()
         await websocket.accept()
         if not settings.enabled:
             await websocket.close(code=CLOSE_SWITCHED_OFF)
@@ -105,12 +126,12 @@ def main() -> None:
     # Pipecat's debug lines, and some of its warnings, quote what was said; logs must never hold that.
     loguru.logger.remove()
     loguru.logger.add(sys.stderr, level="ERROR")
-    uvicorn.run(create_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+    uvicorn.run(create_app(), host="0.0.0.0", port=config.get_settings().port)
 
 
 def _signed_in(request: fastapi.Request) -> config.Settings:
     """The settings, for a request allowed to read what was said on calls."""
-    settings = config.load()
+    settings = config.get_settings()
     if not auth.is_valid(request.cookies.get(auth.COOKIE), passcode=settings.passcode):
         raise fastapi.HTTPException(status_code=401, detail="Sign in first")
     return settings

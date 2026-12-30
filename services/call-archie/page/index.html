@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Archie</title>
+<link rel="stylesheet" href="/page/style.css">
+</head>
+<body>
+<main>
+  <h1>Call Archie</h1>
+
+  <form id="login" hidden>
+    <label for="passcode">Passcode</label>
+    <input id="passcode" type="password" autocomplete="current-password" required>
+    <button>Sign in</button>
+    <p id="login-error" role="alert"></p>
+  </form>
+
+  <section id="call" hidden>
+    <button id="toggle">Start call</button>
+    <p id="status" role="status">Not on a call</p>
+    <ol id="transcript" aria-live="polite"></ol>
+    <p id="heard"></p>
+  </section>
+</main>
+<script src="/page/app.js"></script>
+</body>
+</html>

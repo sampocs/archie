@@ -1,6 +1,8 @@
 [tool.uv.workspace]
 # Every importable library lives in packages/; every deployable/runnable service in services/.
 members = ["packages/*", "services/*"]
+# Call Archie is its own uv project: its voice libraries never reach Archie's install or image.
+exclude = ["services/call-archie"]
 
 # Dev tooling is installed once into the shared workspace .venv, so `uv run ruff` / `mypy` /
 # `pytest` work from the repo root across every member.
@@ -54,9 +56,9 @@ check_untyped_defs = true
 warn_unused_ignores = true
 no_implicit_optional = true
 strict_optional = true
-exclude = ["app", "spikes", "maestro"]
+exclude = ["app", "spikes", "maestro", "services/call-archie"]
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "services"]
 addopts = "--import-mode=importlib"
-norecursedirs = ["app", "spikes", "maestro", ".venv"]
+norecursedirs = ["app", "spikes", "maestro", ".venv", "call-archie"]

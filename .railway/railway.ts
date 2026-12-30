@@ -62,7 +62,27 @@ export default defineRailway(() => {
     },
   });
 
+  const callArchieVolume = volume("call-archie-volume", { region: REGION, sizeMB: 1000 });
+
+  // The voice service (services/call-archie/README.md says how to switch it off or remove it).
+  const callArchie = service("call-archie", {
+    source: github("sampocs/archie", { branch: "main", checkSuites: true }),
+    deploy: { healthcheckPath: "/health" },
+    replicas: { [REGION]: 1 },
+    volumeMounts: { "/data": callArchieVolume },
+    env: {
+      RAILWAY_DOCKERFILE_PATH: "services/call-archie/Dockerfile",
+      PORT: "8000",
+      ANTHROPIC_API_KEY: "${{archie.ANTHROPIC_API_KEY}}",
+      DEEPGRAM_API_KEY: preserve(),
+      CARTESIA_API_KEY: preserve(),
+      CALL_ARCHIE_PASSCODE: preserve(),
+      CALL_ARCHIE_ENABLED: preserve(),
+      CALL_ARCHIE_DATA: "/data",
+    },
+  });
+
   return project("archie", {
-    resources: [Postgres, archie, postgresVolume],
+    resources: [Postgres, archie, postgresVolume, callArchie, callArchieVolume],
   });
 });

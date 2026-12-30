@@ -1,0 +1,29 @@
+# Its own uv project, deliberately not part of the root workspace: the voice libraries never reach Archie's server.
+[project]
+name = "call-archie"
+version = "0.1.0"
+description = "A voice assistant to talk to about the day's news."
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "pipecat-ai[anthropic,cartesia,deepgram,local-smart-turn-v3,silero,websocket]==1.19.0",
+  "fastapi>=0.115",
+  "pydantic-settings>=2.6",
+  "sqlalchemy>=2.0.36",
+  "uvicorn[standard]>=0.34",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0.0", "httpx>=0.28", "httpx2>=2.13.0", "websockets>=15"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["call_archie"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[project.scripts]
+call-archie = "call_archie.server:main"

@@ -69,3 +69,21 @@ jobs:
 
     - name: Run tests
       run: make test
+
+  # Call Archie has its own lock file, so the jobs above don't cover its tests.
+  CallArchie:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        version: "latest"
+        enable-cache: true
+        cache-dependency-glob: "**/uv.lock"
+
+    - name: Run tests
+      working-directory: services/call-archie
+      run: uv run --locked pytest

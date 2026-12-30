@@ -106,7 +106,16 @@ def test_a_fairly_sure_score_waits_half_a_second_more() -> None:
 
 
 @pytest.mark.parametrize(
-    ("words", "interrupts"), [("Okay, got it.", False), ("M m h m.", False), ("Okay, next.", True)]
+    ("words", "interrupts"),
+    [
+        ("Okay, got it.", False),
+        ("M m h m.", False),
+        ("I see.", False),
+        ("I", False),
+        ("Oh, that makes sense.", False),
+        ("Okay, next.", True),
+        ("I see, but why", True),
+    ],
 )
 def test_only_real_words_interrupt(words: str, interrupts: bool) -> None:
     """An acknowledgement with more after it is a real interruption."""

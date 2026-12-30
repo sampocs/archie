@@ -23,7 +23,8 @@ rules (needs ffmpeg with flite). It spends real API credits.
 | `CALL_ARCHIE_DATA` | where calls are saved (the volume, `/data` on Railway) |
 | `CALL_ARCHIE_MODEL`, `CALL_ARCHIE_VOICE` | Claude model and Cartesia voice |
 
-Calls are saved as events in `calls.db` and audio as MP3, deleted after 30 days.
+Calls are saved as events in `calls.db` and audio as MP3, deleted after 30 days. Signed in, `/calls` lists the latest
+calls and `/calls/<id>` gives one call's events.
 
 ## Switching it off or removing it
 

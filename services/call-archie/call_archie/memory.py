@@ -1,5 +1,6 @@
 """Saved calls: events in SQLite and one stereo MP3 per call (Sam left, Archie right)."""
 
+import contextlib
 import datetime
 import json
 import logging
@@ -66,6 +67,27 @@ class CallRecord:
             _encode(self._raw)
         except (sqlite3.Error, OSError, subprocess.CalledProcessError):
             logger.exception("could not finish saving the call")
+
+
+def saved_calls(data_dir: Path) -> list[dict[str, str | None]]:
+    """The latest calls, newest first."""
+    rows = _read(data_dir, "SELECT id, started_at, ended_at FROM calls ORDER BY rowid DESC LIMIT 20")
+    return [{"id": call_id, "started_at": started, "ended_at": ended} for call_id, started, ended in rows]
+
+
+def saved_events(data_dir: Path, *, call_id: str) -> list[dict[str, object]]:
+    """One call's events in order, without the voice scores, which arrive ten times a second."""
+    query = "SELECT t, kind, data FROM events WHERE call_id = ? AND kind != ? ORDER BY rowid"
+    rows = _read(data_dir, query, call_id, events.Kind.VAD_SCORE.value)
+    return [{"t": t, "kind": kind, "data": json.loads(data)} for t, kind, data in rows]
+
+
+def _read(data_dir: Path, query: str, *values: str) -> list[tuple]:
+    path = data_dir / "calls.db"
+    if not path.exists():
+        return []
+    with contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+        return db.execute(query, values).fetchall()
 
 
 def delete_old_recordings(data_dir: Path) -> None:

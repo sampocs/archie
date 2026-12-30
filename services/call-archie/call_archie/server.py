@@ -13,7 +13,7 @@ import uvicorn
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from call_archie import auth, call, config
+from call_archie import auth, call, config, memory
 
 PAGE = Path(__file__).resolve().parent.parent / "page"
 OFF_MESSAGE = "Call Archie is switched off"
@@ -50,6 +50,14 @@ def create_app() -> fastapi.FastAPI:
     def me(request: fastapi.Request) -> fastapi.Response:
         signed_in = auth.is_valid(request.cookies.get(auth.COOKIE), passcode=config.load().passcode)
         return fastapi.Response(status_code=204 if signed_in else 401)
+
+    @app.get("/calls")
+    def calls(request: fastapi.Request) -> list[dict[str, str | None]]:
+        return memory.saved_calls(_signed_in(request).data_dir)
+
+    @app.get("/calls/{call_id}")
+    def one_call(call_id: str, request: fastapi.Request) -> list[dict[str, object]]:
+        return memory.saved_events(_signed_in(request).data_dir, call_id=call_id)
 
     @app.post("/login")
     def login(form: Login, response: fastapi.Response) -> dict[str, bool]:
@@ -98,6 +106,14 @@ def main() -> None:
     loguru.logger.remove()
     loguru.logger.add(sys.stderr, level="ERROR")
     uvicorn.run(create_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+
+
+def _signed_in(request: fastapi.Request) -> config.Settings:
+    """The settings, for a request allowed to read what was said on calls."""
+    settings = config.load()
+    if not auth.is_valid(request.cookies.get(auth.COOKIE), passcode=settings.passcode):
+        raise fastapi.HTTPException(status_code=401, detail="Sign in first")
+    return settings
 
 
 def _same_origin(websocket: fastapi.WebSocket) -> bool:

@@ -39,20 +39,41 @@ class TurnRules:
     incomplete_wait_secs: float = 4.0
 
 
-# Sounds that don't stop Archie mid-sentence. "got it" is covered by its two words.
+# Sounds that don't stop Archie mid-sentence, alone or strung together.
 ACKNOWLEDGEMENTS = frozenset(
-    {"yeah", "yep", "mm", "hmm", "mm-hm", "mhm", "mhmm", "mm-hmm", "uh-huh", "okay", "ok", "right", "got", "it"}
+    {"yeah", "yep", "mm", "hmm", "mm-hm", "mhm", "mhmm", "mm-hmm", "uh-huh", "okay", "ok", "right"}
+    | {"oh", "sure", "cool", "nice", "wow", "interesting", "gotcha"}
 )
+# Ones that are only listening noises as a whole: "see" or "sense" alone is a real word.
+ACKNOWLEDGING_PHRASES = (("i", "see"), ("got", "it"), ("makes", "sense"), ("that", "makes", "sense"))
 # Deepgram's final transcript can trail the end of a sound by this much.
 _NO_WORDS_AFTER_SECS = 1.5
 
 
-def is_only_acknowledgement(text: str) -> bool:
-    """Whether `text` holds nothing but listening noises."""
+def is_only_acknowledgement(text: str, *, unfinished: bool = False) -> bool:
+    """Whether `text` holds nothing but listening noises.
+
+    An `unfinished` (interim) transcript may end partway through a phrase: "I" could still become "I see".
+    """
     words = re.findall(r"[\w'-]+", text.lower())
     # A hum can come back spelled out letter by letter ("M m h m").
-    hum = re.fullmatch(r"[mh-]+", "".join(words))
-    return bool(hum) or all(word in ACKNOWLEDGEMENTS for word in words)
+    if re.fullmatch(r"[mh-]+", "".join(words)):
+        return True
+    while words:
+        length = _acknowledgement_length(words, unfinished=unfinished)
+        if not length:
+            return False
+        words = words[length:]
+    return True
+
+
+def _acknowledgement_length(words: list[str], *, unfinished: bool) -> int:
+    """How many of the leading words are one acknowledgement, or 0."""
+    for phrase in ACKNOWLEDGING_PHRASES:
+        head = tuple(words[: len(phrase)])
+        if head == phrase or (unfinished and head == phrase[: len(words)]):
+            return len(head)
+    return 1 if words[0] in ACKNOWLEDGEMENTS else 0
 
 
 async def _not_thinking(speaking: bool) -> bool:
@@ -110,7 +131,9 @@ class RealWordsStartStrategy(BaseUserTurnStartStrategy):
             return
 
         self._heard_words = True
-        if not (self._busy or self.is_thinking()) or not is_only_acknowledgement(frame.text):
+        if not (self._busy or self.is_thinking()) or not is_only_acknowledgement(
+            frame.text, unfinished=isinstance(frame, InterimTranscriptionFrame)
+        ):
             self._turn_has_words = True
             await self.drop_pending_reply(self._speaking)
             await self.report_user_turn_started()

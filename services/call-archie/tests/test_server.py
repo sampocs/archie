@@ -48,3 +48,9 @@ def test_switched_off_serves_no_page_and_takes_no_call(client: TestClient, monke
     monkeypatch.setenv("CALL_ARCHIE_ENABLED", "false")
     assert client.get("/").status_code == 503
     assert closed_with(client) == server.CLOSE_SWITCHED_OFF
+
+
+def test_saved_calls_are_only_read_signed_in(client: TestClient) -> None:
+    """What was said is behind the passcode."""
+    assert client.get("/calls").status_code == 401
+    assert client.get("/calls/anything").status_code == 401

@@ -10,7 +10,8 @@ function el(tag, className, text) {
   return node;
 }
 
-const secs = (value) => `${value.toFixed(2)} s`;
+// A space that doesn't break, so a time never wraps away from its unit.
+const secs = (value) => `${value.toFixed(2)}\u00a0s`;
 
 // The stretch of the call that is this turn: what you said, through the end of Archie's reply.
 function turnRange(call, item) {
@@ -146,7 +147,9 @@ function drawStages(reply, picked) {
     const row = el("div", part.duration_secs === longest ? "stage top" : "stage");
     const meter = el("i");
     meter.style.width = `${Math.max(1, (part.duration_secs / longest) * 100)}%`;
-    row.append(el("span", "", part.label), el("small", "", ownerName(part.owner)), meter);
+    // Pipecat calls the time no stage accounts for "pipeline"; most of it is waiting to see if you have finished.
+    const [label, owner] = part.key === "pipeline" ? ["waiting and other", ""] : [part.label, ownerName(part.owner)];
+    row.append(el("span", "", label), el("small", "", owner), meter);
     row.append(el("b", "", secs(part.duration_secs)));
     return row;
   });

@@ -45,6 +45,12 @@ function yourTurn(call, t) {
   return call.you;
 }
 
+// The words can arrive after you have gone quiet, when the bar is already closed.
+function labelYou(call, text) {
+  const bar = call.open.You ?? call.bars.findLast((each) => each.lane === "You");
+  if (bar) bar.label = text;
+}
+
 // VAD needs a moment of sound, or of silence, before it says so.
 const VAD_LAG = 0.2;
 
@@ -70,13 +76,13 @@ const HANDLERS = {
   interim(call, t, { text }) {
     const you = yourTurn(call, t);
     you.text = `${you.finals} ${text}`.trim();
-    if (call.open.You) call.open.You.label = text;
+    labelYou(call, text);
   },
   transcript(call, t, { text }) {
     const you = yourTurn(call, t);
     you.finals = `${you.finals} ${text}`.trim();
     you.text = you.finals;
-    if (call.open.You) call.open.You.label = text;
+    labelYou(call, text);
   },
   ignored(call, t, { text }) {
     call.chips.push({ lane: "Turn check", t, kind: "no", label: "ignored" });

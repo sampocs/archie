@@ -94,6 +94,8 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
             enable_metrics=True,
         ),
         observers=[observer, latency],
+        # Pipecat's own client protocol, which the page doesn't speak. It would send every frame's text a second time.
+        enable_rtvi=False,
     )
 
     outbox: asyncio.Queue[events.Event] = asyncio.Queue()

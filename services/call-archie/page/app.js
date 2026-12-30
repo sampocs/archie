@@ -153,6 +153,8 @@ function onMessage(message) {
     call.playAt = 0;
     return;
   }
+  // Only the call's own events have a time to draw them at.
+  if (message.type !== "event") return;
   if (message.kind === "call_started") {
     // The last call stays on screen until the next one actually connects.
     history = newCall();

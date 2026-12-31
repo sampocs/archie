@@ -56,9 +56,10 @@ appId: com.sampocs.archie
     visible:
       id: "library-search"
     timeout: 5000
+# Slanted, as a thumb swipes: about 36 degrees off level.
 - swipe:
-    start: "80%, 60%"
-    end: "20%, 60%"
+    start: "80%, 45%"
+    end: "30%, 62%"
 - extendedWaitUntil:
     visible:
       id: "collections-list"

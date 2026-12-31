@@ -25,6 +25,8 @@ type ScreenProps = {
   // Drawn in place of the large title, e.g. Library's two titles that switch sides.
   titleView?: ReactNode;
   children?: ReactNode;
+  // Drawn in place of the scrolling content, for a screen whose sides each scroll by themselves (in a ScreenPage).
+  pager?: ReactNode;
   headerRight?: ReactNode;
   onBack?: () => void;
   // A compact nav bar instead of the large title: "‹ backLabel" on the left, the title on one ellipsized line.
@@ -56,6 +58,7 @@ export function Screen({
   title,
   titleView,
   children,
+  pager,
   headerRight,
   onBack,
   nav,
@@ -122,25 +125,27 @@ export function Screen({
         </Pressable>
       )}
       {subheader}
-      <ScrollView
-        ref={scrollRef}
-        onLayout={onScrollLayout}
-        onContentSizeChange={onContentSizeChange}
-        onScroll={onScroll}
-        scrollEventThrottle={onScroll ? SCROLL_EVENT_THROTTLE_MS : undefined}
-        contentContainerStyle={composer ? styles.grow : contentStyle}
-        scrollIndicatorInsets={{ bottom: bottomInset }}
-        // Under a composer the page decides itself when a touch closes the keyboard (TapToDismiss): the scroll view's
-        // own "handled" check took the end of a drag over the card for a tap and closed the keyboard mid-read.
-        keyboardShouldPersistTaps={composer ? "always" : "handled"}
-        // Dragging the page puts the keyboard away, so controls under it (like the take editor's switch) are reachable.
-        keyboardDismissMode={composer ? "none" : "on-drag"}
-        // Scrolls a focused field (search, adding a topic) above the keyboard. A composer lives in the footer, which the
-        // KeyboardAvoidingView already lifts: an inset here too would leave a keyboard's height of blank space under a chat.
-        automaticallyAdjustKeyboardInsets={!composer}
-      >
-        {composer ? <TapToDismiss style={[styles.grow, contentStyle]}>{children}</TapToDismiss> : children}
-      </ScrollView>
+      {pager ?? (
+        <ScrollView
+          ref={scrollRef}
+          onLayout={onScrollLayout}
+          onContentSizeChange={onContentSizeChange}
+          onScroll={onScroll}
+          scrollEventThrottle={onScroll ? SCROLL_EVENT_THROTTLE_MS : undefined}
+          contentContainerStyle={composer ? styles.grow : contentStyle}
+          scrollIndicatorInsets={{ bottom: bottomInset }}
+          // Under a composer the page decides itself when a touch closes the keyboard (TapToDismiss): the scroll view's
+          // own "handled" check took the end of a drag over the card for a tap and closed the keyboard mid-read.
+          keyboardShouldPersistTaps={composer ? "always" : "handled"}
+          // Dragging the page puts the keyboard away, so controls under it (like the take editor's switch) are reachable.
+          keyboardDismissMode={composer ? "none" : "on-drag"}
+          // Scrolls a focused field (search, adding a topic) above the keyboard. A composer lives in the footer, which the
+          // KeyboardAvoidingView already lifts: an inset here too would leave a keyboard's height of blank space under a chat.
+          automaticallyAdjustKeyboardInsets={!composer}
+        >
+          {composer ? <TapToDismiss style={[styles.grow, contentStyle]}>{children}</TapToDismiss> : children}
+        </ScrollView>
+      )}
       {footer ? (
         <DragDownToDismiss enabled={composer === true}>
           <View
@@ -157,6 +162,39 @@ export function Screen({
         </DragDownToDismiss>
       ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+type ScreenPageProps = {
+  // Whether this is the side showing; only it answers a tap on the status bar, the keyboard and VoiceOver.
+  active: boolean;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  children: ReactNode;
+};
+
+/** One side of a tab screen's `pager`: its content, scrolling as a plain Screen's does. */
+export function ScreenPage({ active, onScroll, children }: ScreenPageProps) {
+  const theme = useTheme();
+  const tabBarInset = useContext(TabBarInsetContext);
+
+  return (
+    <ScrollView
+      onScroll={onScroll}
+      scrollEventThrottle={onScroll ? SCROLL_EVENT_THROTTLE_MS : undefined}
+      contentContainerStyle={{
+        padding: theme.spacing.gutterCards,
+        paddingBottom: theme.spacing.gutterCards + tabBarInset,
+        gap: theme.spacing.section,
+      }}
+      scrollIndicatorInsets={{ bottom: tabBarInset }}
+      scrollsToTop={active}
+      accessibilityElementsHidden={!active}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets={active}
+    >
+      {children}
+    </ScrollView>
   );
 }
 

@@ -31,9 +31,10 @@ const MOSAIC_GAP = 1;
 const MAX_RESULTS = 50;
 
 /** Library's Collections side: every collection in one compact list, and a search across all their posts. */
-export function CollectionsView({ query, onQueryChange }: { query: string; onQueryChange: (query: string) => void }) {
+export function CollectionsView() {
   const theme = useTheme();
   const { collections, loaded } = useCollectionsState();
+  const [query, setQuery] = useState("");
 
   return (
     <View testID="collections-view" style={{ gap: theme.spacing.lg }}>
@@ -41,7 +42,7 @@ export function CollectionsView({ query, onQueryChange }: { query: string; onQue
         testID="collections-search"
         placeholder="Search everything you saved"
         value={query}
-        onChangeText={onQueryChange}
+        onChangeText={setQuery}
         clearButtonMode="while-editing"
       />
       {query.trim() === "" ? (

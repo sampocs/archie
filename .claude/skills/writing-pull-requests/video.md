@@ -10,7 +10,7 @@ Correctness line by line belongs to code review by Claude and to the tests.
 
 ## What goes in it, in order
 
-1. The risk block, in a sentence or two.
+1. Why, and the risk, in a few sentences.
 2. Each decision: what was chosen, what it was chosen over, and what it costs.
 3. The lines to read, shown and explained. Pick the ones that are hard to undo or that other code builds on, such as
    database changes, permissions and main interfaces. Aim for under 50 lines, even in a huge PR.

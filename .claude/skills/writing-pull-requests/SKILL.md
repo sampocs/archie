@@ -5,15 +5,31 @@ description: Use when opening a pull request, writing or editing a PR descriptio
 
 # Writing pull requests
 
-The reader decides from the description how closely to review the change. Put this block first in every PR, below
-any attribution at the top. Keep each line to one or two sentences and put further detail in the body:
+The description and its video or screenshots should be all the reader needs. Everything visible fits on one screen, below
+any attribution at the top:
 
 ```markdown
-**Risk**
-- **Review level: <Skim | Check | Read closely>.** <One-line reason.> Look at <the one to three files that matter, and what to look for>.
-- **<Two-way | One-way> door.** <What undoing it takes, and what a revert leaves behind.>
-- **Blast radius: <what could break or change>.** <Who or what is affected if it's wrong, and what isn't.>
+**Why:** <The problem, and what's different now. One to three sentences.>
+
+**Risk:** <Skim | Check | Read closely>, <reason in a few words> · <Two-way | One-way> door · Blast radius: <what could break or change>
+
+**Your call:** <Each decision or question that needs the reader, with the alternative, and anything they must do after merging. Otherwise "Nothing to decide.">
+
+**Proof:** <The video, screenshots or test result. "What to show" below says which.>
 ```
+
+Add these two only when they're needed:
+
+- **Not sure about:** what wasn't tested, known weak spots, and what a revert leaves behind.
+- **Background:** for a reader who'd be lost without it. Put it last and collapse it with `<details>`.
+
+### Keep it short
+
+1. Leave out a part with nothing to say, except Risk and Your call.
+2. Don't describe what the code already shows. A note about one line goes in a comment on that line.
+3. Every sentence helps the reader decide something. Cut the ones that don't.
+4. Too long for one screen? Collapse the background, then ask whether the PR should be split.
+5. When the PR changes, rewrite the description. Don't add updates at the bottom.
 
 ## Review level
 
@@ -73,6 +89,5 @@ the recipe only after they've reacted to a real PR of that type, and write down 
 ## Keep it true
 
 - Work it out from the diff, not from the plan. Follow what calls the changed code before you write the blast radius.
-- A bug you find while writing this gets fixed, or named in the body. It isn't a risk to list.
-- Put what hasn't been tested in the body, under its own heading.
-- When a later push changes any of the three, edit the block in the same turn.
+- A bug you find while writing this gets fixed, or named under Not sure about.
+- When a later push makes any part untrue, fix the description in the same turn.

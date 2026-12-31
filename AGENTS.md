@@ -78,8 +78,8 @@ network or read `.env` (root `conftest.py`); Postgres tests are marked `@pytest.
 
 ## Pull requests
 
-Use the `writing-pull-requests` skill (`.claude/skills/writing-pull-requests/SKILL.md`) for every PR: each description
-opens with its risk (review level, one-way or two-way door, blast radius), then shows what fits the kind of change.
+Use the `writing-pull-requests` skill (`.claude/skills/writing-pull-requests/SKILL.md`) for every PR. It keeps each
+description to one screen: why, risk, what needs a decision, and proof.
 
 ## Python house style
 

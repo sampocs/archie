@@ -104,6 +104,8 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
             max_tokens=1024,
             effort="low",
             enable_prompt_caching=True,
+            # Pipecat runs only the last tool call of a reply and silently drops the others.
+            extra={"tool_choice": {"type": "auto", "disable_parallel_tool_use": True}},
         ),
     )
     tts = CartesiaTTSService(api_key=settings.cartesia_key, settings=CartesiaTTSService.Settings(voice=settings.voice))

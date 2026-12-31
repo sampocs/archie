@@ -47,6 +47,22 @@ appId: com.sampocs.archie
     id: "library-side-collections"
 - assertVisible:
     id: "collections-list"
+# A swipe right, even starting on a collection's row, goes to Library without opening the collection; left comes back.
+- swipe:
+    from:
+      id: "collection-row-.*"
+    direction: RIGHT
+- extendedWaitUntil:
+    visible:
+      id: "library-search"
+    timeout: 5000
+- swipe:
+    start: "80%, 60%"
+    end: "20%, 60%"
+- extendedWaitUntil:
+    visible:
+      id: "collections-list"
+    timeout: 5000
 # A post is found by its link, from any collection.
 - tapOn:
     id: "collections-search"

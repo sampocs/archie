@@ -118,6 +118,8 @@ class CallObserver(BaseObserver):
     def _report(self, frame: Frame) -> None:
         if isinstance(frame, (BotStartedSpeakingFrame, BotStoppedSpeakingFrame)):
             self._bot_speaking = isinstance(frame, BotStartedSpeakingFrame)
+        if isinstance(frame, InterruptionFrame) and self._replying:
+            self._events.emit(events.Kind.LLM_DROPPED)
         self._follow(frame)
         # Pipecat also "interrupts" at the start of every turn; only one that cuts Archie off is worth reporting.
         if isinstance(frame, InterruptionFrame) and not self._bot_speaking:

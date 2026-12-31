@@ -22,6 +22,7 @@ class Kind(StrEnum):
     HOLD = "hold"
     TURN_MARK = "turn_mark"
     LLM_STARTED = "llm_started"
+    LLM_DROPPED = "llm_dropped"
     WORD = "word"
     RECORDED = "recorded"
     USER_SAID = "user_said"
@@ -37,6 +38,7 @@ class Kind(StrEnum):
     PREPARED = "prepared"
     TOOL_CALL = "tool_call"
     TOOL_RESULT = "tool_result"
+    TOOL_DROPPED = "tool_dropped"
     ERROR = "error"
 
 

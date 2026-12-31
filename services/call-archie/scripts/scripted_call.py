@@ -156,6 +156,17 @@ async def an_interruption(call: Call) -> str:
     return f"stopped {stopped['at'] - cut:.2f}s after speaking began"
 
 
+async def a_dropped_lookup(call: Call) -> str:
+    """Moving on while Archie looks something up drops the lookup, and the call says so."""
+    began = await call.say("Search the web for where the 1940 N F L championship game was played.")
+    used = await call.wait("tool_call", after=began, timeout=20)
+    check(bool(used), "nothing was looked up")
+    await call.say("Never mind, forget it.")
+    dropped = await call.wait("tool_dropped", after=used["at"], timeout=5)
+    check(bool(dropped), "the lookup finished first, or was never reported as dropped")
+    return f"dropped {dropped['data']['name']} after {dropped['data']['secs']}s"
+
+
 async def an_unfinished_thought(call: Call) -> str:
     """A sentence left hanging gets silence, then a nudge."""
     began = await call.say("What I was really wondering about is the")
@@ -228,6 +239,7 @@ SCENARIOS = [
     a_pause_mid_question,
     a_listening_noise,
     an_interruption,
+    a_dropped_lookup,
     an_unfinished_thought,
     the_radio_moves_on,
     next_story,

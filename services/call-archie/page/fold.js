@@ -129,9 +129,11 @@ const HANDLERS = {
     call.state = "Thinking";
   },
   llm_dropped(call, t) {
+    // Before its mark, a first reply is to the turn still in progress, not to the last finished one.
+    const toFinishedTurn = !call.open.LLM || call.answered?.awaiting;
     closeBar(call, "LLM", t);
     call.chips.push({ lane: "LLM", t, kind: "no", label: "dropped" });
-    extend(call.answered, t);
+    if (toFinishedTurn) extend(call.answered, t);
   },
   turn_mark(call, t, { mark }) {
     closeBar(call, "LLM", t);
@@ -163,7 +165,8 @@ const HANDLERS = {
   tool_call(call, t, { name, query, number }) {
     const about = query ?? number;
     const bar = openBar(call, "Tools", t, "tool", about === undefined ? name : `${name}: ${about}`);
-    bar.by = call.you || call.answered;
+    // Not `call.you`: only a finished turn gets a lookup, so that would be a cough or the start of the next turn.
+    bar.by = call.answered;
     bar.tagged = Boolean(bar.by) && !bar.by.tags.includes(name);
     if (bar.tagged) bar.by.tags.push(name);
     extend(bar.by, t);

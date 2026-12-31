@@ -51,6 +51,7 @@ export default function LibraryScreen() {
   // The sides slide in only after a switch, not when the tab first opens.
   const [hasSwitched, setHasSwitched] = useState(false);
   const [query, setQuery] = useState("");
+  const [collectionsQuery, setCollectionsQuery] = useState("");
   const [chip, setChip] = useState<LibraryChip>("queued");
   const [narrowing, setNarrowing] = useState<Narrowing | null>(null);
 
@@ -107,7 +108,7 @@ export default function LibraryScreen() {
               />
             </View>
           ) : (
-            <CollectionsView />
+            <CollectionsView query={collectionsQuery} onQueryChange={setCollectionsQuery} />
           )}
         </Animated.View>
       </Screen>

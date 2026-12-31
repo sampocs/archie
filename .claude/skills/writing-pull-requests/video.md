@@ -4,19 +4,9 @@ A video replaces reading the diff for everything except the few lines that need 
 they can judge: whether this is the right thing to build, whether the design is right, and whether the risk is worth it.
 Correctness line by line belongs to code review by Claude and to the tests.
 
-**The look and the tools aren't chosen yet. Until this file says how to make one, post the risk block without a video.**
+`SKILL.md` says which PRs get one and how long it runs.
 
-## Whether to make one, and how long
-
-Count decisions, not lines. A decision is a choice with a real alternative that the reader could want changed. The numbers
-are starting points.
-
-| The PR has | Video |
-|---|---|
-| Nothing to decide | None |
-| One or two decisions | About 1 minute |
-| A new design, a wide blast radius, or three or more decisions | 3 to 5 minutes, in chapters |
-| More than 5 minutes' worth | Suggest splitting the PR first |
+**The look and the tools aren't chosen yet. Until this file says how to make one, explain the PR in notes instead.**
 
 ## What goes in it, in order
 

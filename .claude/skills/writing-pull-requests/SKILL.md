@@ -31,9 +31,44 @@ Use the first row that matches.
 something, messages sent to people, a public format or address others now rely on. **Two-way** if a revert, plus any
 cleanup you name, gets you back.
 
-## Video
+## What to show
 
-Some PRs also get a short review video. `video.md`, next to this file, says which ones and what goes in it.
+Ask two questions. They're separate: a risky PR can need no screenshots, and a safe one can need plenty.
+
+**How much explaining does it need?** Count decisions, not lines. A decision is a choice with a real alternative that the
+reader could want changed. The lengths are starting points.
+
+| The PR has | Explain it with |
+|---|---|
+| Nothing to decide | Notes only |
+| One or two decisions | A short video, about 1 minute |
+| A new design, a wide blast radius, or three or more decisions | A full video, 3 to 5 minutes, in chapters |
+| More than 5 minutes' worth | Suggest splitting the PR first |
+
+`video.md`, next to this file, has the rules for videos.
+
+**What changed?** That sets the proof. A PR that mixes types gets a piece from each.
+
+| Change | Show |
+|---|---|
+| Look and layout | Before and after screenshots |
+| Interaction or flow | A short screen recording |
+| Backend logic | The big picture, then a code tour |
+| Database or permissions | A table map, the decisions, how to undo it |
+| Prompts or AI behavior | Before and after examples, eval scores |
+| Speed or cost | Before and after numbers |
+| Refactor | Old and new structure, proof that behavior is unchanged |
+| Bug fix | The bug happening, the cause, then it fixed |
+| Dependencies or config | Notes only, unless risky |
+
+Proof comes from running the change, not from describing it. In a public repository, it shows invented data only.
+
+### Recipes
+
+A recipe says in detail how to show one type of change. Each is a file in `recipes/`, next to this file.
+
+None yet. For a type without a recipe, make your best attempt from the table and tell the reader it's a first try. Add
+the recipe only after they've reacted to a real PR of that type, and write down what they liked and didn't.
 
 ## Keep it true
 

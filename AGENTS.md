@@ -79,7 +79,7 @@ network or read `.env` (root `conftest.py`); Postgres tests are marked `@pytest.
 ## Pull requests
 
 Use the `writing-pull-requests` skill (`.claude/skills/writing-pull-requests/SKILL.md`) for every PR: each description
-opens with its risk (review level, one-way or two-way door, blast radius).
+opens with its risk (review level, one-way or two-way door, blast radius), then shows what fits the kind of change.
 
 ## Python house style
 

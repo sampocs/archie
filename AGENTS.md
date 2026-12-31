@@ -76,6 +76,11 @@ constant or checks that a thin function calls another. Outside services are repl
 responses (pytest-recording cassettes), never hand-made mocks of their bodies. Tests can't reach the
 network or read `.env` (root `conftest.py`); Postgres tests are marked `@pytest.mark.postgres`.
 
+## Pull requests
+
+Use the `writing-pull-requests` skill (`.claude/skills/writing-pull-requests/SKILL.md`) for every PR: each description
+opens with its risk (review level, one-way or two-way door, blast radius).
+
 ## Python house style
 
 - Module-qualified imports: `import archie_db.session` then `session.engine_for(...)`. Classes,

@@ -31,6 +31,10 @@ Use the first row that matches.
 something, messages sent to people, a public format or address others now rely on. **Two-way** if a revert, plus any
 cleanup you name, gets you back.
 
+## Video
+
+Some PRs also get a short review video. `video.md`, next to this file, says which ones and what goes in it.
+
 ## Keep it true
 
 - Work it out from the diff, not from the plan. Follow what calls the changed code before you write the blast radius.

@@ -17,8 +17,8 @@ export const PagerGestureContext = createContext<NativeGesture | undefined>(unde
 
 // How far a drag on the header goes before it is a swipe rather than a tap on a title.
 const HEADER_CLAIM_OFFSET = 10;
-// A swipe on the header that ends this fast switches sides however short it was.
-const HEADER_FLICK_VELOCITY = 300;
+// A header swipe still moving this fast when it ends goes on the way it was going, as one on the pager does.
+const HEADER_FLICK_VELOCITY = 50;
 
 export type SidePagerControl = {
   scroller: AnimatedRef<Animated.ScrollView>;
@@ -61,6 +61,8 @@ export function SidePager({ control, pages, onPageChange }: SidePagerProps) {
   // Built once: every swipe row holds it back, so a new one each render would set all of them up again.
   const gesture = useNativeGesture(useMemo(() => ({ disallowInterruption: true, shouldCancelWhenOutside: false }), []));
 
+  const snapOffsets = useMemo(() => Array.from({ length: pages.length }, (_, index) => index * width), [pages.length, width]);
+
   const onScroll = useAnimatedScrollHandler((event) => {
     position.value = event.contentOffset.x / width;
   });
@@ -77,7 +79,10 @@ export function SidePager({ control, pages, onPageChange }: SidePagerProps) {
         <Animated.ScrollView
           ref={scroller}
           horizontal
-          pagingEnabled
+          // Letting go settles on the side the finger was moving towards, however gentle the swipe; stock paging springs
+          // back unless the swipe passes halfway or ends in a flick.
+          snapToOffsets={snapOffsets}
+          decelerationRate="fast"
           bounces={false}
           // One swipe goes one way: sideways to the other side, or up and down the page.
           directionalLockEnabled
@@ -120,10 +125,10 @@ export function SidePagerHeader(props: { control: SidePagerControl; pageCount: n
     },
     onDeactivate: (event) => {
       "worklet";
-      const flicked = Math.abs(event.velocityX) > HEADER_FLICK_VELOCITY;
+      const moving = Math.abs(event.velocityX) > HEADER_FLICK_VELOCITY;
       const nearest = Math.round(position.value);
       const ahead = event.velocityX < 0 ? Math.ceil(position.value) : Math.floor(position.value);
-      scrollTo(scroller, (flicked ? ahead : nearest) * width, 0, true);
+      scrollTo(scroller, (moving ? ahead : nearest) * width, 0, true);
     },
   });
 

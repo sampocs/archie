@@ -5,7 +5,6 @@ import Animated, {
   Extrapolation,
   interpolate,
   useAnimatedStyle,
-  useSharedValue,
   type SharedValue,
 } from "react-native-reanimated";
 
@@ -27,7 +26,7 @@ import { TextField } from "@/theme/components/TextField";
 import { useTheme } from "@/theme/useTheme";
 import { AddButton } from "@/ui/AddButton";
 import { haptic } from "@/ui/haptics";
-import { SidePager, type SidePagerHandle } from "@/ui/SidePager";
+import { SidePager, SidePagerHeader, useSidePager } from "@/ui/SidePager";
 import { useScrollPaging } from "@/ui/useScrollPaging";
 
 // The list draws a page of rows at a time: drawing a whole library at once would hold up the tab's first view. In a
@@ -49,33 +48,41 @@ export default function LibraryScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ filter?: string; at?: string }>();
   const [side, setSide] = useState<Side>("library");
-  const pager = useRef<SidePagerHandle>(null);
-  const position = useSharedValue(0);
+  // Known before the next render, so a link's own jump to Library isn't taken for a swipe.
+  const shownSide = useRef<Side>("library");
+  const pager = useSidePager();
   // Collections is drawn right after the tab's first view, so a swipe finds it ready without holding that view up.
   const drawCollections = useDeferredValue(true, false);
 
   // Today links here with a filter (LibrarySide applies it) while the tab may be on Collections.
   useEffect(() => {
-    if (isLibraryFilter(params.filter)) pager.current?.show(0, false);
+    if (!isLibraryFilter(params.filter)) return;
+    shownSide.current = "library";
+    setSide("library");
+    pager.show(0, false);
   }, [params.filter, params.at]);
 
   function handlePageChange(index: number): void {
+    const next = SIDES[index].side;
+    if (next === shownSide.current) return;
+    shownSide.current = next;
     haptic("selection");
     Keyboard.dismiss();
-    setSide(SIDES[index].side);
+    setSide(next);
   }
 
   return (
     <Screen
       title="Library"
       titleView={
-        <SideTitles side={side} position={position} onPress={(index) => pager.current?.show(index, true)} />
+        <SidePagerHeader control={pager} pageCount={SIDES.length}>
+          <SideTitles side={side} position={pager.position} onPress={(index) => pager.show(index, true)} />
+        </SidePagerHeader>
       }
       headerRight={<AddButton testID="library-add" onPress={() => router.push("/add")} />}
       pager={
         <SidePager
-          ref={pager}
-          position={position}
+          control={pager}
           onPageChange={handlePageChange}
           pages={[
             { key: "library", content: <LibrarySide active={side === "library"} /> },

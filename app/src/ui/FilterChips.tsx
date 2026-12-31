@@ -23,6 +23,8 @@ export function FilterChips<Key extends string>({ options, selected, onChange, t
   return (
     <ScrollView
       horizontal
+      // Leaves a tap on the status bar to the page: iOS ignores it when two scroll views claim it.
+      scrollsToTop={false}
       // Chips that all fit leave a sideways drag to the page around them.
       alwaysBounceHorizontal={false}
       showsHorizontalScrollIndicator={false}

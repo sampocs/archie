@@ -64,6 +64,21 @@ appId: com.sampocs.archie
     visible:
       id: "collections-list"
     timeout: 5000
+# The header swipes too, for when the list below is all rows that swipe themselves.
+- swipe:
+    from:
+      id: "library-side-library"
+    direction: RIGHT
+- extendedWaitUntil:
+    visible:
+      id: "library-search"
+    timeout: 5000
+- tapOn:
+    id: "library-side-collections"
+- extendedWaitUntil:
+    visible:
+      id: "collections-list"
+    timeout: 5000
 # A post is found by its link, from any collection.
 - tapOn:
     id: "collections-search"

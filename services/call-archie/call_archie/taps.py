@@ -15,12 +15,14 @@ from pipecat.frames.frames import (
     LLMTextFrame,
     TranscriptionFrame,
     TTSSpeakFrame,
+    TTSTextFrame,
     UserTurnCompletionFrame,
     VADUserStartedSpeakingFrame,
     VADUserStoppedSpeakingFrame,
 )
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.services.llm_service import LLMService
+from pipecat.transports.base_output import BaseOutputTransport
 
 from call_archie import events
 
@@ -71,6 +73,9 @@ class CallObserver(BaseObserver):
         # The text as the LLM service lets it through, so turn marks are already stripped.
         if isinstance(frame, LLMTextFrame) and not isinstance(data.source, LLMService):
             return
+        # A word counts when the transport plays it, not when the voice service makes it.
+        if isinstance(frame, TTSTextFrame) and not isinstance(data.source, BaseOutputTransport):
+            return
         # A broadcast frame goes both ways as two frames with two ids.
         if frame.id in self._seen or frame.broadcast_sibling_id in self._seen:
             return
@@ -97,6 +102,9 @@ class CallObserver(BaseObserver):
             self._events.emit(events.Kind.TURN_MARK, mark=frame.kind)
         elif isinstance(frame, LLMFullResponseStartFrame):
             self._generated = []
+            self._events.emit(events.Kind.LLM_STARTED)
+        elif isinstance(frame, TTSTextFrame):
+            self._events.emit(events.Kind.WORD, text=frame.text)
         elif isinstance(frame, LLMTextFrame):
             self._generated.append(frame.text)
         elif isinstance(frame, TTSSpeakFrame):

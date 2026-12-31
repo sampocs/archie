@@ -54,3 +54,4 @@ def test_saved_calls_are_only_read_signed_in(client: TestClient) -> None:
     """What was said is behind the passcode."""
     assert client.get("/calls").status_code == 401
     assert client.get("/calls/anything").status_code == 401
+    assert client.get("/calls/anything/audio?start=0&end=1").status_code == 401

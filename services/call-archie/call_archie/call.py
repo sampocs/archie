@@ -94,6 +94,8 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
             enable_metrics=True,
         ),
         observers=[observer, latency],
+        # Pipecat's own client protocol, which the page doesn't speak. It would send every frame's text a second time.
+        enable_rtvi=False,
     )
 
     outbox: asyncio.Queue[events.Event] = asyncio.Queue()
@@ -107,8 +109,9 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
 
     @user_side.event_handler("on_user_turn_stopped")
     async def on_user_said(aggregator: object, strategy: object, message: UserTurnStoppedMessage) -> None:
-        if message.content:
-            call_events.emit(events.Kind.USER_SAID, text=message.content)
+        # A turn with no words was only a noise: say so, or it looks like a turn still waiting.
+        kind = events.Kind.USER_SAID if message.content else events.Kind.IGNORED
+        call_events.emit(kind, text=message.content)
 
     @assistant_side.event_handler("on_assistant_turn_stopped")
     async def on_archie_said(aggregator: object, message: AssistantTurnStoppedMessage) -> None:
@@ -129,6 +132,9 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     @recorder.event_handler("on_audio_data")
     async def on_audio(processor: object, audio: bytes, sample_rate: int, num_channels: int) -> None:
         record.add_audio(audio)
+        # Where the recording sits on the call's clock, so the page can find a turn's audio in it. The microphone
+        # never stops sending, so the audio on disk ends now.
+        call_events.emit(events.Kind.RECORDED, secs=round(record.recorded_secs(), 3))
 
     @transport.event_handler("on_client_connected")
     async def on_connected(transport_: object, client: object) -> None:

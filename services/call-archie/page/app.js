@@ -1,15 +1,30 @@
-const $ = (id) => document.getElementById(id);
+// The call itself: sign in, microphone, speaker, events coming in, and replaying a turn.
 const CLOSE_REASONS = {
   4000: "Call Archie is switched off",
   4001: "Sign in again to call",
   4002: "Another call is already on",
 };
-let call = null;
+let call = null; // the connection, while on a call
+let history = newCall(); // what happened on the latest call
+let callId = null;
+let dirty = false;
+
+function redraw() {
+  if (dirty) return;
+  dirty = true;
+  requestAnimationFrame(() => {
+    dirty = false;
+    draw(history);
+  });
+}
 
 async function showSignedIn() {
   const signedIn = (await fetch("/me")).ok;
   $("login").hidden = signedIn;
   $("call").hidden = !signedIn;
+  $("toggle").hidden = !signedIn;
+  $("live").hidden = !signedIn;
+  if (signedIn) redraw();
 }
 
 $("login").addEventListener("submit", async (event) => {
@@ -34,25 +49,70 @@ $("toggle").addEventListener("click", async () => {
   }
 });
 
-function add(className, text) {
-  const item = document.createElement("li");
-  item.className = className;
-  item.textContent = text;
-  $("transcript").append(item);
-  item.scrollIntoView({ block: "nearest" });
-  return item;
+function pick(item) {
+  stopReplay();
+  view.picked = item;
+  redraw();
+}
+
+$("follow").addEventListener("click", () => pick(null));
+
+$("play").addEventListener("click", async () => {
+  if (view.playing) {
+    stopReplay();
+    return redraw();
+  }
+  const [from, to] = turnRange(history, view.picked);
+  const { offset } = history.recorded;
+  const start = Math.max(0, from - offset);
+  // Made inside the click, or iPhone Safari won't let it play.
+  const audio = new AudioContext();
+  view.playing = audio;
+  redraw();
+  try {
+    const response = await fetch(`/calls/${callId}/audio?start=${start.toFixed(2)}&end=${(to - offset).toFixed(2)}`);
+    if (!response.ok) throw new Error(`${response.status}`);
+    const clip = await audio.decodeAudioData(await response.arrayBuffer());
+    if (view.playing !== audio) return;
+    const source = audio.createBufferSource();
+    source.buffer = clip;
+    source.connect(audio.destination);
+    source.onended = () => {
+      if (view.playing !== audio) return;
+      stopReplay();
+      redraw();
+    };
+    source.start();
+    const began = audio.currentTime;
+    const follow = () => {
+      if (view.playing !== audio) return;
+      draw(history, start + offset + audio.currentTime - began);
+      requestAnimationFrame(follow);
+    };
+    follow();
+  } catch {
+    if (view.playing !== audio) return;
+    stopReplay();
+    redraw();
+    $("notice").textContent = "Couldn’t play that turn";
+  }
+});
+
+function stopReplay() {
+  view.playing?.close();
+  view.playing = null;
 }
 
 async function start() {
-  $("status").textContent = "Connecting…";
-  $("transcript").replaceChildren();
+  stopReplay();
+  $("notice").textContent = "Connecting…";
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
   } catch {
-    $("status").textContent = "Allow the microphone to call";
+    $("notice").textContent = "Allow the microphone to call";
     return;
   }
 
@@ -93,25 +153,18 @@ function onMessage(message) {
     call.playAt = 0;
     return;
   }
-  const { kind, data } = message;
-  if (kind === "call_started") $("status").textContent = "Listening";
-  if (kind === "bot_started") $("status").textContent = "Archie is talking";
-  if (kind === "bot_stopped") $("status").textContent = "Listening";
-  if (kind === "interim") $("heard").textContent = data.text;
-  if (kind === "user_said") {
-    add("user", data.text);
-    $("heard").textContent = "";
+  // Only the call's own events have a time to draw them at.
+  if (message.type !== "event") return;
+  if (message.kind === "call_started") {
+    // The last call stays on screen until the next one actually connects.
+    history = newCall();
+    view.picked = null;
+    callId = message.data.call_id;
+    $("notice").textContent = "";
   }
-  if (kind === "archie_said") add("archie", data.text);
-  if (kind === "never_spoken") {
-    const struck = document.createElement("s");
-    struck.textContent = ` ${data.text}`;
-    [...$("transcript").querySelectorAll("li.archie")].at(-1)?.append(struck);
-  }
-  if (kind === "ignored") add("note", data.text ? `Ignored “${data.text}”` : "Ignored a sound with no words");
-  if (kind === "turn_mark" && data.mark !== "complete" && data.mark) add("note", "Waiting, you sounded mid-thought");
-  if (kind === "latency") add("note", `Reply took ${data.total_secs.toFixed(1)} s`);
-  if (kind === "error") add("note", `Something went wrong: ${data.message}`);
+  if (message.kind === "error") $("notice").textContent = `Something went wrong: ${message.data.message}`;
+  fold(history, message);
+  redraw();
 }
 
 function hangUp(reason) {
@@ -122,9 +175,10 @@ function hangUp(reason) {
   socket.close();
   stream.getTracks().forEach((track) => track.stop());
   audio.close();
+  history.ended = true;
   $("toggle").textContent = "Start call";
-  $("status").textContent = reason;
-  $("heard").textContent = "";
+  $("notice").textContent = reason === "Call ended" ? "" : reason;
+  redraw();
 }
 
 showSignedIn();

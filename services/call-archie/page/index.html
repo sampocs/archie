@@ -7,23 +7,42 @@
 <link rel="stylesheet" href="/page/style.css">
 </head>
 <body>
-<main>
-  <h1>Call Archie</h1>
+<header>
+  <h1>Call Archie<i>.</i></h1>
+  <button id="toggle" class="go" hidden>Start call</button>
+  <p id="notice" role="status"></p>
+  <div id="live" hidden>
+    <p class="now">Now <b id="state">Not on a call</b></p>
+    <p>Voice score <b id="score">0.00</b></p>
+    <p>Last reply <b id="last-reply">None yet</b></p>
+    <p>Average <b id="average">None yet</b></p>
+    <p>Call time <b id="clock">0:00</b></p>
+  </div>
+</header>
 
-  <form id="login" hidden>
-    <label for="passcode">Passcode</label>
-    <input id="passcode" type="password" autocomplete="current-password" required>
-    <button>Sign in</button>
-    <p id="login-error" role="alert"></p>
-  </form>
+<form id="login" hidden>
+  <label for="passcode">Passcode</label>
+  <input id="passcode" type="password" autocomplete="current-password" required>
+  <button class="go">Sign in</button>
+  <p id="login-error" role="alert"></p>
+</form>
 
-  <section id="call" hidden>
-    <button id="toggle">Start call</button>
-    <p id="status" role="status">Not on a call</p>
-    <ol id="transcript" aria-live="polite"></ol>
-    <p id="heard"></p>
+<main id="call" hidden>
+  <div id="talk" aria-label="Conversation" aria-live="polite"></div>
+  <section>
+    <div class="toolbar">
+      <h2 id="view-title">Live</h2>
+      <button id="follow" class="go alt" hidden>Follow live</button>
+      <button id="play" class="go alt" hidden>Play turn</button>
+    </div>
+    <div class="card" id="timeline"></div>
+    <div class="card"><h2 id="stages-title">Time to reply</h2><div id="stages"></div></div>
+    <div class="card"><h2>Events</h2><div id="log" tabindex="0" aria-label="Events"></div></div>
   </section>
 </main>
+
+<script src="/page/fold.js"></script>
+<script src="/page/view.js"></script>
 <script src="/page/app.js"></script>
 </body>
 </html>

@@ -21,7 +21,13 @@ export function FilterChips<Key extends string>({ options, selected, onChange, t
   const theme = useTheme();
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
+    <ScrollView
+      horizontal
+      // Chips that all fit leave a sideways drag to the page around them.
+      alwaysBounceHorizontal={false}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 5 }}
+    >
       {options.map(({ key, label, count }) => {
         const isSelected = key === selected;
         const tone = isSelected ? "onChrome" : "ink2";

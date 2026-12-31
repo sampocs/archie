@@ -6,6 +6,7 @@ import { Text } from "@/theme/components/Text";
 import { useTheme } from "@/theme/useTheme";
 import { NO_BLEED, RowBleedContext } from "@/ui/GroupedList";
 import { haptic } from "@/ui/haptics";
+import { PageSwipeContext } from "@/ui/PageSwipe";
 
 export type SwipeTone = "neutral" | "chrome" | "gotIt" | "missed";
 
@@ -28,6 +29,7 @@ const ACTION_WIDTH = 80;
 export function SwipeRow({ actions, children, testID, tint, background: rowBackground }: SwipeRowProps) {
   const theme = useTheme();
   const bleed = useContext(RowBleedContext);
+  const pageSwipe = useContext(PageSwipeContext);
 
   // Over the row's opaque surface, so a tint never lets the actions behind it show through.
   const tintLayer = tint ? (
@@ -81,6 +83,8 @@ export function SwipeRow({ actions, children, testID, tint, background: rowBackg
   return (
     <ReanimatedSwipeable
       testID={testID}
+      // A swipe that starts on this row is always the row's, never the page's.
+      block={pageSwipe}
       friction={2}
       rightThreshold={ACTION_WIDTH / 2}
       overshootRight={false}

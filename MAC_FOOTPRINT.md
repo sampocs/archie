@@ -16,6 +16,7 @@ PR.
 | --- | --- | --- | --- |
 | phone-installer's build checkout for Archie (its own clone of the repo from GitHub, with node_modules and the iOS build) | `~/.phone-installer/builds/archie/` | About 2 to 3 GB | `~/.phone-installer/phone-installer unregister archie` |
 | Local Postgres container and image (`make db-up`) | Docker: container `archie-postgres-1`, image `pgvector/pgvector:pg16`; data in the main checkout's `.data/postgres` | Image about 500 MB | `make db-down`, then `docker image rm pgvector/pgvector:pg16` |
+| Git worktrees (`~/.agents/bin/new-worktree`) | `~/.worktrees/archie/` | Up to a few GB each with the app's packages and builds | `git worktree remove <path>` (list them with `git worktree list`) |
 | Per-worktree simulators (`make sim`) | Xcode simulators named `Archie <worktree>` | About 1 to 3 GB each once used | `xcrun simctl delete "Archie <worktree>"` (list them with `xcrun simctl list devices \| grep Archie`) |
 | Per-worktree databases | Inside the Postgres container above (`archie_<worktree>`, `archie_test_<worktree>`) | Small | Go with the container |
 | Xcode build cache for the debug app (`make app-ios`) | `~/Library/Developer/Xcode/DerivedData/Archie-*` | A few GB | `rm -rf ~/Library/Developer/Xcode/DerivedData/Archie-*` |

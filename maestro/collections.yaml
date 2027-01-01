@@ -47,6 +47,38 @@ appId: com.sampocs.archie
     id: "library-side-collections"
 - assertVisible:
     id: "collections-list"
+# A swipe right, even starting on a collection's row, goes to Library without opening the collection; left comes back.
+# Maestro stops its finger before lifting it, so its swipes only count past halfway; a thumb's count sooner. This one
+# starts on the first row, by position.
+- swipe:
+    start: "25%, 27%"
+    end: "90%, 27%"
+- extendedWaitUntil:
+    visible:
+      id: "library-search"
+    timeout: 5000
+# Slanted, as a thumb swipes: about 36 degrees off level.
+- swipe:
+    start: "90%, 42%"
+    end: "30%, 62%"
+- extendedWaitUntil:
+    visible:
+      id: "collections-list"
+    timeout: 5000
+# The header swipes too, for when the list below is all rows that swipe themselves.
+- swipe:
+    start: "10%, 11%"
+    end: "75%, 11%"
+- extendedWaitUntil:
+    visible:
+      id: "library-search"
+    timeout: 5000
+- tapOn:
+    id: "library-side-collections"
+- extendedWaitUntil:
+    visible:
+      id: "collections-list"
+    timeout: 5000
 # A post is found by its link, from any collection.
 - tapOn:
     id: "collections-search"

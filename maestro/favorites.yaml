@@ -61,7 +61,7 @@ appId: com.sampocs.archie
 - assertNotVisible:
     id: "queue-menu"
 # A swipe from the row element doesn't open it here (the gesture never reaches the swipeable), so swipe the first row by
-# screen position.
+# screen position. It opens the row and leaves the page on Library: the page's own swipe to Collections keeps off it.
 - waitForAnimationToEnd
 - swipe:
     start: "80%, 33%"

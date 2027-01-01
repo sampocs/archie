@@ -12,6 +12,7 @@ truth); how it's built lives in `docs/superpowers/specs/2026-11-02-backend-archi
 ## Commands
 
 - `make install` — `uv sync` the workspace
+- `make setup` — `make install` plus the app's `npm ci`, for a fresh checkout (`new-worktree` runs it)
 - `make lint` — ruff check, ruff format check, mypy; `make format` fixes; `make tidy` does both
 - `make test` — all Python tests on up to 8 parallel workers (Postgres tests skip without a database)
 - `make db-up` / `make db-down` — local Postgres + pgvector on `127.0.0.1:5434` (dbs `archie`, `archie_test`)
@@ -101,8 +102,7 @@ DB session, migrations) is real foundation and stays.
 
 ## Worktree policy
 
-When starting new changes from `main` in a **local Claude Code or Codex session**, always make them in a
-worktree — `git gtr new <branch> --yes` — never on a branch created in place, so the main checkout stays
-on `main`. Every other harness (Cursor, OpenCode, Conductor, cloud sessions) manages its own isolation, so
-branch in place in the directory you were handed. If you're already on a feature branch (or in its
-worktree), keep working there.
+When starting new changes from `main` in a **local session**, always make them in a worktree —
+`~/.agents/bin/new-worktree <branch>` — never on a branch created in place, so the main checkout stays
+on `main`. Cloud sessions and Conductor are already isolated, so branch in place there. If you're already
+on a feature branch (or in its worktree), keep working there.

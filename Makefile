@@ -21,6 +21,10 @@ install:
 	$(check_uv)
 	$(UV) sync
 
+# Everything a fresh checkout needs. ~/.agents/bin/new-worktree runs it in each new worktree.
+setup: install
+	cd app && npm ci --silent
+
 check:
 	@$(UV_RUN) ruff check .
 	@$(UV_RUN) ruff format --check --diff .

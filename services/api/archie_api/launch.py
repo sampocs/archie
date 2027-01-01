@@ -1,4 +1,4 @@
-"""`archie-launch`: the container's one command. Migrates the database, then runs the API and the worker.
+"""`archie-launch`: the container's one command. Runs the API and the worker on an already set-up database.
 
 If either child exits, the other is stopped and the launcher exits with the first one's code, so the
 platform restarts the whole container instead of leaving half a service running.
@@ -13,10 +13,9 @@ import sys
 import time
 from types import FrameType
 
-import psycopg
 import sqlalchemy.exc
 import sqlalchemy.orm
-from archie_db import backfill_embed, migrate, read_role, session
+from archie_db import backfill_embed, session
 from archie_shared import config, logging
 
 _DEFAULT_PORT = "8000"
@@ -27,12 +26,9 @@ _logger = logging.get_logger(logging.LoggerName.API, "launch")
 
 
 def main() -> None:
-    """Prepare the database (schema, read-only accounts, search index), start both processes, exit when either does."""
+    """Queue unindexed items for search, start both processes, exit when either does."""
     logging.configure()
     database_url = config.get_settings().require_database_url()
-    migrate.upgrade(database_url)
-    _ensure_read_role(database_url)
-    _ensure_call_archie_role(database_url)
     _queue_unindexed_items(database_url)
 
     port = os.environ.get("PORT", _DEFAULT_PORT)
@@ -61,38 +57,6 @@ def main() -> None:
         sys.exit(0)
     # A child that quits on its own is a failure even with code 0, or the restart policy would not restart us.
     sys.exit(exit_code or 1)
-
-
-def _ensure_read_role(database_url: str) -> None:
-    """Set up the account `POST /query` reads through when `QUERY_SECRET` is set; a failure is logged, never raised."""
-    query_secret = config.get_settings().query_secret
-    if not query_secret:
-        return
-
-    try:
-        read_role.ensure_role(database_url, query_secret=query_secret)
-    except psycopg.Error:
-        # Only agents use it, so it must never keep the app from starting.
-        _logger.exception("Could not set up the read-only database account; starting anyway")
-        return
-
-    _logger.info("Read-only database account is ready")
-
-
-def _ensure_call_archie_role(database_url: str) -> None:
-    """Set up Call Archie's read-only account when its password is set; a failure is logged, never raised."""
-    password = config.get_settings().call_archie_db_password
-    if not password:
-        return
-
-    try:
-        read_role.ensure_call_archie_role(database_url, password=password)
-    except psycopg.Error:
-        # Only the voice service uses it, so it must never keep the app from starting.
-        _logger.exception("Could not set up Call Archie's database account; starting anyway")
-        return
-
-    _logger.info("Call Archie's database account is ready")
 
 
 def _queue_unindexed_items(database_url: str) -> None:

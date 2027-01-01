@@ -38,12 +38,14 @@ export default defineRailway(() => {
     },
   });
 
-  // One container: migrations, then the API and the worker (archie-launch).
+  // One container: the API and the worker (archie-launch). The database is set up before each deploy starts it.
   const archie = service("archie", {
     // checkSuites: deploy a commit only after its GitHub Actions checks pass.
     source: github("sampocs/archie", { branch: "main", checkSuites: true }),
     // Railway builds the root Dockerfile without being told to, and restarts on failure by default.
-    deploy: { healthcheckPath: "/health" },
+    // A migration stuck on a lock would otherwise hold the deploy open forever.
+    deploy: { healthcheckPath: "/health", preDeployTimeoutSeconds: 900 },
+    preDeploy: "uv run --no-sync archie-setup-database",
     replicas: { [REGION]: 1 },
     env: {
       DATABASE_URL: Postgres.env.DATABASE_URL,

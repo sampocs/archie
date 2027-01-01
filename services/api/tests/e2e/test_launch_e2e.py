@@ -1,4 +1,4 @@
-"""The real `archie-launch` process: a burst of stop signals stops it cleanly instead of deadlocking."""
+"""The real deploy processes: database setup, then `archie-launch`, which a burst of stop signals stops cleanly."""
 
 import os
 import pathlib
@@ -34,11 +34,12 @@ def test_a_burst_of_stop_signals_exits_cleanly_and_leaves_no_children(migrated_d
         "PORT": str(port),
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
     }
+    subprocess.run([str(bin_dir / "archie-setup-database")], env=env, check=True, timeout=STARTUP_TIMEOUT_SECONDS)
+    read_role.connect(migrated_database_url, query_secret=QUERY_SECRET).close()  # the setup step created it
     launcher = subprocess.Popen([str(bin_dir / "archie-launch")], env=env, start_new_session=True)
 
     try:
         _wait_for_health(port=port, launcher=launcher)
-        read_role.connect(migrated_database_url, query_secret=QUERY_SECRET).close()  # the launcher set it up
 
         child_pids = _child_pids(launcher.pid)
         assert len(child_pids) == 2, f"expected the API and the worker as children, found {child_pids}"

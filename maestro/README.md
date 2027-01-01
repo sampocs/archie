@@ -22,7 +22,7 @@ UI flows that drive the debug app on the iOS simulator against the local backend
 | `blocked_page.yaml` + `run_blocked_page.sh` | Save a page that answers the server 403 (`/test/blocked-page`); the phone reads it in a hidden web view and its title and text land on the source (no model; `make maestro-blocked-page`) |
 | `problems.yaml` + `run_problems.sh` | Seed a failed summary job through `/test/failed-job`, see Today's "problems-banner", tap it, and the sheet lists "Summaries failing" (no model; `make maestro-problems`) |
 | `favorites.yaml` | Star an item from its page, find it under Library's Favorites filter, unstar it with a swipe; the filter shows its empty state |
-| `collections.yaml` | Save a link from the Library ＋ into a new collection, find it by search, see it on the collection page and not in Everything, move it to a new collection, delete both |
+| `collections.yaml` | Save a link from the Library ＋ into a new collection, swipe to Library and back, find it by search, see it on the collection page and not in Everything, move it to a new collection, delete both |
 | `topics.yaml` | Settings → Topics: add, remove and restore a topic |
 | `finish_item.yaml` | Finish an item offline with "Make cards" ticked: it leaves the queue, its page goes back to Library, "Cards saved for later" shows, Today's banner offers to finish its cards once back online, and no cards were written; then add a link as done with "Make cards" on, tap Make cards now (the link can't be read, so no chat opens), and the banner counts it too |
 | `topic_picker.yaml` | Signs in as `picker-user` (no topics chosen yet), the topic picker appears, pick topics and continue |

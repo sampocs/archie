@@ -71,6 +71,9 @@ removal. `MAC_FOOTPRINT.md` lists everything the project puts on the Mac.
   - `GROQ_API_KEY` and `OPENAI_API_KEY`: podcast transcription (Groq first, OpenAI as the fallback).
   - `SUPADATA_API_KEY` (optional): YouTube captions. Without it YouTube links fail with "needs setup" on Railway.
   - `INGEST_SECRET`: the shared secret for `POST /ingest/email`; use the same value as the newsletter Worker's secret.
+  - `CALL_ARCHIE_DB_PASSWORD`: a long random hex string. When set, each start creates or refreshes the read-only
+    account Call Archie (the voice service) signs in with: the brief, newsletters, search passages, topic primers,
+    takes and users' ids and emails, nothing else.
   - `QUERY_SECRET`: the password for `POST /query` (agents' read-only SQL). On each start the launcher creates or
     updates a read-only Postgres account (`railway_reader`) whose password is derived from it. Unset turns `/query` off
     on the next deploy; `DROP OWNED BY railway_reader; DROP ROLE railway_reader` removes the account.

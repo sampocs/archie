@@ -11,7 +11,10 @@ any attribution at the top:
 ```markdown
 **Why:** <The problem, and what's different now. One to three sentences.>
 
-**Risk:** <Skim | Check | Read closely>, <reason in a few words> · <Two-way | One-way> door · Blast radius: <what could break or change>
+**Risk:**
+- **Review level:** <Skim | Check | Read closely>. <Reason, in one short sentence.>
+- **Door:** <Two-way | One-way>.
+- **Blast radius:** <What could break or change.>
 
 **Your call:** <Each decision or question that needs the reader, with the alternative, and anything they must do after merging. Otherwise "Nothing to decide.">
 

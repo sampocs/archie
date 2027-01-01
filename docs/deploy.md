@@ -7,7 +7,9 @@ volume and variables are declared in `.railway/railway.ts` (Railway Infrastructu
 
 - **App code:** merge to `main`, the branch the `archie` service watches (`source` in `.railway/railway.ts`).
   Railway waits for that commit's GitHub Actions checks (`checkSuites: true`), then builds the root
-  `Dockerfile` and deploys it. The deploy goes live only after `/health` answers.
+  `Dockerfile`, runs `archie-setup-database` in it (the pre-deploy command: migrations, then the read-only database
+  accounts) and deploys it. A failed migration stops the deploy and the old version keeps running. The deploy goes
+  live only after `/health` answers.
 - **Infrastructure:** edit `.railway/railway.ts`, run `railway config plan` to see the diff against
   Railway, then `railway config apply`. Railway doesn't read `.railway/` during deploys, so an
   unapplied edit changes nothing. `npm install` at the repo root first, so the CLI can load the SDK.
@@ -71,10 +73,10 @@ removal. `MAC_FOOTPRINT.md` lists everything the project puts on the Mac.
   - `GROQ_API_KEY` and `OPENAI_API_KEY`: podcast transcription (Groq first, OpenAI as the fallback).
   - `SUPADATA_API_KEY` (optional): YouTube captions. Without it YouTube links fail with "needs setup" on Railway.
   - `INGEST_SECRET`: the shared secret for `POST /ingest/email`; use the same value as the newsletter Worker's secret.
-  - `CALL_ARCHIE_DB_PASSWORD`: a long random hex string. When set, each start creates or refreshes the read-only
+  - `CALL_ARCHIE_DB_PASSWORD`: a long random hex string. When set, each deploy creates or refreshes the read-only
     account Call Archie (the voice service) signs in with: the brief, newsletters, search passages, topic primers,
     takes and users' ids and emails, nothing else.
-  - `QUERY_SECRET`: the password for `POST /query` (agents' read-only SQL). On each start the launcher creates or
+  - `QUERY_SECRET`: the password for `POST /query` (agents' read-only SQL). Each deploy creates or
     updates a read-only Postgres account (`railway_reader`) whose password is derived from it. Unset turns `/query` off
     on the next deploy; `DROP OWNED BY railway_reader; DROP ROLE railway_reader` removes the account.
   - `INGEST_EMAIL_DOMAIN`: the domain newsletter addresses live on (`example.com`).
@@ -111,7 +113,7 @@ removal. `MAC_FOOTPRINT.md` lists everything the project puts on the Mac.
    first start, so let IaC create it rather than adding the stock Postgres first. Postgres refuses to
    initialize until it has a password, so set `POSTGRES_PASSWORD` on `Postgres` and `OWNER_EMAILS` and `ANTHROPIC_API_KEY` on
    `archie` right after (`railway variable set --service <name> KEY=value`). Both services then
-   redeploy and come up.
+   redeploy and come up. A failed pre-deploy isn't retried, so redeploy `archie` if it ran before Postgres was up.
 3. Generate a domain on port 8000: `railway domain --service archie --port 8000`. If it changes,
    update the default in `scripts/install_ios.sh`.
 4. Check that `curl https://<domain>/health` returns `{"ok":true,"database":true}`, and that

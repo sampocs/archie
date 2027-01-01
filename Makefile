@@ -125,7 +125,8 @@ start-worker-local: migrate-local
 	@DATABASE_URL=$(LOCAL_DATABASE_URL) ARCHIE_ENV=dev $(UV_RUN) archie-worker
 
 # Both processes, as the container runs them (Ctrl-C stops both).
-start-local: migrate-local
+start-local: db-create
+	@DATABASE_URL=$(LOCAL_DATABASE_URL) ARCHIE_ENV=dev $(UV_RUN) archie-setup-database
 	@DATABASE_URL=$(LOCAL_DATABASE_URL) ARCHIE_ENV=dev PORT=$(API_PORT) $(UV_RUN) archie-launch
 
 ###################################################

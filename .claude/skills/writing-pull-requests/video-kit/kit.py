@@ -16,6 +16,7 @@ import subprocess
 import numpy as np
 import pygments
 import pygments.lexers
+import pygments.util
 import soundfile
 from pygments.token import Token
 
@@ -125,16 +126,20 @@ class CodeRow:
 def diff(repo: str, *, base: str, head: str, path: str, first: int, last: int, keep_gone: int = 3) -> list[CodeRow]:
     """Lines `first` to `last` of the file at `head`, marked against `base`, with what was removed among them.
 
-    A removed block longer than `keep_gone` lines is cut short, saying how many more there were.
+    A removed block longer than `keep_gone` lines is cut short, saying how many more there were. One that starts above
+    `first` is only counted.
     """
     old, new = _file(repo, base, path), _file(repo, head, path)
     old_html, new_html = _highlight(path, old), _highlight(path, new)
     rows: list[CodeRow] = []
     matcher = difflib.SequenceMatcher(None, old.split("\n"), new.split("\n"), autojunk=False)
     for tag, old_start, old_end, new_start, new_end in matcher.get_opcodes():
-        if tag in ("delete", "replace") and first <= new_start + 1 <= last:
+        removed = old_end - old_start if tag in ("delete", "replace") else 0
+        if removed and new_start + 1 < first <= new_end:
+            rows.append(CodeRow(None, f'<span class="more">… {removed} lines removed, starting above</span>', "gone"))
+        elif removed and first <= new_start + 1 <= last:
             rows += [CodeRow(n + 1, old_html[n], "gone") for n in range(old_start, min(old_end, old_start + keep_gone))]
-            if (more := old_end - old_start - keep_gone) > 0:
+            if (more := removed - keep_gone) > 0:
                 rows.append(CodeRow(None, f'<span class="more">… {more} more lines removed</span>', "gone"))
         kind = "same" if tag == "equal" else "new"
         rows += [CodeRow(n + 1, new_html[n], kind) for n in range(new_start, new_end) if first <= n + 1 <= last]
@@ -303,7 +308,9 @@ class Video:
         for index, caption in enumerate(captions):
             self._script.append(f'on("#cap{index}",{caption.start - 0.08:.2f},.2,{{y:0}});')
             if index + 1 < len(captions):
-                self._script.append(f'off("#cap{index}",{captions[index + 1].start - 0.16:.2f},.08);')
+                # Never before its own fade-in ends, or a very short sentence would stay on screen.
+                gone = max(captions[index + 1].start - 0.16, caption.start + 0.13)
+                self._script.append(f'off("#cap{index}",{gone:.2f},.08);')
 
         ends = [start for _, start in self._chapters[1:]] + [total]
         nav = ""
@@ -349,13 +356,18 @@ def _split(line: Say, *, audio: np.ndarray, start: float, end: float) -> list[_S
         raise ValueError(f"{line.key}: the caption and the spoken text have different sentences")
 
     pauses = _pauses(audio, start=start + 0.3, end=end - 0.2)
-    edges, said, letters = [start], 0, sum(map(len, spoken))
-    for sentence in spoken[:-1]:
-        said += len(sentence)
-        guess = start + (end - start) * said / letters
-        # A long pause a little further off is a likelier sentence end than a short one nearby.
-        _, edge = min(pauses, key=lambda pause: abs(pause[0] - guess) + 4 * max(0, 0.3 - (pause[1] - pause[0])))
-        edges.append(edge)
+    edges = [start]
+    for index, sentence in enumerate(spoken[:-1]):
+        letters, after = sum(map(len, spoken[index:])), len(spoken) - index - 2
+        guess = edges[-1] + (end - edges[-1]) * len(sentence) / letters
+        # Each sentence end needs a later pause than the one before, and leaves one for every sentence still to come.
+        pauses = [pause for pause in pauses if pause[0] > edges[-1]]
+        if choices := pauses[: len(pauses) - after]:
+            # A long pause a little further off is a likelier sentence end than a short one nearby.
+            _, guess = min(
+                choices, key=lambda pause, near=guess: abs(pause[0] - near) + 4 * max(0, 0.3 - (pause[1] - pause[0]))
+            )
+        edges.append(guess)
     edges.append(end)
     return [_Sentence(text, *pair) for text, pair in zip(shown, itertools.pairwise(edges), strict=True)]
 
@@ -382,7 +394,10 @@ def _file(repo: str, commit: str, path: str) -> str:
 
 
 def _highlight(path: str, source: str) -> list[str]:
-    lexer = pygments.lexers.get_lexer_for_filename(path, stripnl=False, ensurenl=False)
+    try:
+        lexer = pygments.lexers.get_lexer_for_filename(path, stripnl=False, ensurenl=False)
+    except pygments.util.ClassNotFound:
+        lexer = pygments.lexers.TextLexer(stripnl=False, ensurenl=False)
     lines = [""]
     for token, text in pygments.lex(source, lexer):
         color = next((_COLORS[kind] for kind in reversed(token.split()) if kind in _COLORS), None)

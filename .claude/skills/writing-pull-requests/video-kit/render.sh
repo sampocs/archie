@@ -4,4 +4,6 @@
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/$1"
+# So a failed render can't leave the last one looking new.
+rm -f "../$1.mp4" "../$1.log"
 DO_NOT_TRACK=1 nohup npx --yes hyperframes@0.10.84 render -f 30 -q delivery -w 4 -o "../$1.mp4" >"../$1.log" 2>&1 </dev/null &

@@ -34,8 +34,10 @@ The kit in `video-kit/` turns a talk into an MP4. It runs on this machine, with 
 3. **Build:** `venv/bin/python <script>.py <repository>`. It prints the length and the end time of every sentence.
 4. **Look at every sentence's frame:** `node frames.js <name> <those times>` (needs Playwright). Check for cut-off text,
    an empty screen, and a picture that doesn't match what's being said.
-5. **Render:** `./render.sh <name>`, about as long as the video plus a minute. Then play it through with
-   `ffmpeg -v error -i <name>.mp4 -f null -` to check it's whole.
+5. **Render:** `./render.sh <name>`. It returns at once and renders in the background, for about as long as the video plus
+   a minute. Wait until `<name>.log` ends with `@hf-result`. If it stops growing without that line, the render failed and
+   the log says why. Then check the video is whole with `ffmpeg -v error -i <name>.mp4 -f null -`, which prints nothing
+   when it is.
 6. **Share it** where the reader can open it, and link that place under Proof. Don't commit the video.
 
 You can't hear the result, so say so when you hand over a talk with unusual names. Respell them for the voice with

@@ -12,7 +12,7 @@ any attribution at the top:
 **Why:** <The problem, and what's different now. One to three sentences.>
 
 **Risk:**
-- **Review level:** <Skim | Check | Read closely>. <Reason, in one short sentence.>
+- **Review level:** <Light review | Normal review | Close review>. <Reason, in one short sentence.>
 - **Door:** <Two-way | One-way>.
 - **Blast radius:** <What could break or change.>
 
@@ -40,9 +40,9 @@ Use the first row that matches.
 
 | Level | When |
 |---|---|
-| Read closely | One-way door, or it could break parts the PR isn't about, or it adds or changes stored data, logins, permissions, secrets or paid services |
-| Check | It changes what the product does |
-| Skim | Everything else, such as docs, or a fix to how something looks |
+| Close review | One-way door, or it could break parts the PR isn't about, or it adds or changes stored data, logins, permissions, secrets or paid services |
+| Normal review | It changes what the product does |
+| Light review | Everything else, such as docs, or a fix to how something looks |
 
 ## Door
 

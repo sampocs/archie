@@ -165,7 +165,78 @@ async def an_unfinished_thought(call: Call) -> str:
     return f"nudged after {reply['at'] - began:.1f}s"
 
 
-SCENARIOS = [a_question, a_pause_mid_question, a_listening_noise, an_interruption, an_unfinished_thought]
+async def _asked(call: Call, text: str, *, tool: str) -> str:
+    """Say `text` during the news and expect `tool`, then an answer."""
+    check(bool(await call.wait("story", timeout=30)), "no story: is there an open brief?")
+    await asyncio.sleep(3)
+    began = await call.say(text)
+    used = await call.wait("tool_call", after=began, timeout=20)
+    names = [event["data"]["name"] for event in call.find("tool_call", after=began)]
+    check(bool(used) and tool in names, f"expected {tool}, got {names}")
+    reply = await call.wait("archie_said", after=used["at"], timeout=30)
+    check(bool(reply), "no answer")
+    return f"{names}: {reply['data']['text']}"
+
+
+async def the_radio_moves_on(call: Call) -> str:
+    """With nobody talking, one story follows another."""
+    check(bool(await call.wait("story", timeout=30)), "no story: is there an open brief?")
+    first = call.find("story")[0]
+    second = await call.wait("story", after=first["at"], timeout=60)
+    check(bool(second), "no second story")
+    return f"{first['data']['headline']} / {second['data']['headline']}"
+
+
+async def next_story(call: Call) -> str:
+    """'Next' moves on."""
+    return await _asked(call, "Next story please.", tool="next_story")
+
+
+async def a_jump(call: Call) -> str:
+    """A story can be asked for by number."""
+    return await _asked(call, "Skip ahead to story number three.", tool="go_to_story")
+
+
+async def the_newsletters(call: Call) -> str:
+    """A follow-up reads the newsletters behind the story."""
+    return await _asked(call, "What else did the newsletter say about that?", tool="read_story_sources")
+
+
+async def a_library_question(call: Call) -> str:
+    """A question about saved things searches the library."""
+    return await _asked(call, "What have I saved about interest rates?", tool="search_library")
+
+
+async def a_web_question(call: Call) -> str:
+    """A fact outside the news and library goes to the web."""
+    text = "Search the web for where the 1940 N F L championship game was played."
+    return await _asked(call, text, tool="search_web")
+
+
+async def quiet(call: Call) -> str:
+    """'Stop' holds the stories."""
+    detail = await _asked(call, "Stop the news for now.", tool="pause_news")
+    stopped = await call.wait("bot_stopped", after=call.find("tool_call")[-1]["at"], timeout=20)
+    check(bool(stopped), "Archie never finished answering")
+    await asyncio.sleep(8)
+    check(not call.find("story", after=stopped["at"]), "a story started while paused")
+    return detail
+
+
+SCENARIOS = [
+    a_question,
+    a_pause_mid_question,
+    a_listening_noise,
+    an_interruption,
+    an_unfinished_thought,
+    the_radio_moves_on,
+    next_story,
+    a_jump,
+    the_newsletters,
+    a_library_question,
+    a_web_question,
+    quiet,
+]
 
 
 async def main(base: str, names: list[str]) -> int:

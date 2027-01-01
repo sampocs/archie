@@ -1,5 +1,5 @@
 // Turns the call's events into what the page shows. It only knows what the events say.
-const LANES = ["You", "Turn check", "LLM", "Archie"];
+const LANES = ["You", "Turn check", "LLM", "Tools", "News", "Archie"];
 
 function newCall() {
   return {
@@ -134,6 +134,29 @@ const HANDLERS = {
     call.answered = you;
     call.you = null;
   },
+  story(call, t, { number, total, by }) {
+    const label = by === "radio" ? `story ${number} of ${total}` : `story ${number} asked`;
+    call.chips.push({ lane: "News", t, kind: "ok", label });
+  },
+  story_heard(call, t) {
+    call.chips.push({ lane: "News", t, kind: "ok", label: "heard" });
+  },
+  prepared(call, t) {
+    call.chips.push({ lane: "News", t, kind: "ok", label: "prepared" });
+  },
+  tool_call(call, t, { name }) {
+    openBar(call, "Tools", t, "tool", name);
+    const by = call.you || call.answered;
+    if (by && !by.tags.includes(name)) by.tags.push(name);
+    call.state = "Looking it up";
+  },
+  tool_result(call, t, { ok, secs }) {
+    const bar = call.open.Tools;
+    if (!bar) return;
+    // Most lookups take milliseconds, too short to see as a bar.
+    call.chips.push({ lane: "Tools", t, kind: ok ? "ok" : "no", label: `${bar.label} ${ok ? "" : "failed "}${secs.toFixed(1)} s` });
+    closeBar(call, "Tools", t);
+  },
   latency(call, t, data) {
     call.replies.push(data);
     if (call.answered) call.answered.latency = data;
@@ -160,7 +183,9 @@ const HANDLERS = {
     if (!call.archie) call.items.push({ who: "archie", start: t, end: t, text: "", lost: text });
     else call.archie.lost = text;
   },
-  interruption(call) {
+  interruption(call, t) {
+    // A lookup that is cut off never reports back.
+    closeBar(call, "Tools", t);
     const by = call.you || call.answered;
     if (by && !by.tags.includes("interrupted Archie")) by.tags.push("interrupted Archie");
   },

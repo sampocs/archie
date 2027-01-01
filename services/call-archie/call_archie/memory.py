@@ -22,6 +22,7 @@ CHANNELS = 2
 FRAME_BYTES = 2 * CHANNELS
 # A turn is far shorter; this stops one request from reading a whole call into memory.
 MAX_CLIP_SECS = 180
+_KEEP_HEARD_DAYS = 14
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +54,18 @@ class SavedEvent(Base):
     data: Mapped[dict[str, Any]] = mapped_column(sqlalchemy.JSON)
 
 
+class HeardStory(Base):
+    """A story that was heard, so the next call skips it."""
+
+    __tablename__ = "heard_stories"
+
+    row_id: Mapped[int] = mapped_column("rowid", primary_key=True)
+    call_id: Mapped[str]
+    heard_at: Mapped[str]
+    headline: Mapped[str]
+    source_ids: Mapped[list[str]] = mapped_column(sqlalchemy.JSON)
+
+
 class CallRecord:
     """One call being saved. A failed write is logged and the call carries on."""
 
@@ -77,6 +90,15 @@ class CallRecord:
                 )
         except sqlalchemy.exc.SQLAlchemyError:
             logger.exception("could not save an event")
+
+    def add_heard(self, *, headline: str, source_ids: tuple[str, ...]) -> None:
+        """Remember a story that was heard."""
+        try:
+            with Session(self._engine) as session, session.begin():
+                story = HeardStory(call_id=self.id, heard_at=_now(), headline=headline, source_ids=list(source_ids))
+                session.add(story)
+        except sqlalchemy.exc.SQLAlchemyError:
+            logger.exception("could not save a heard story")
 
     def add_audio(self, pcm: bytes) -> None:
         """Append interleaved 16-bit stereo audio."""
@@ -109,6 +131,13 @@ def saved_calls(data_dir: Path) -> list[SavedCall]:
     return _read(data_dir, query)
 
 
+def heard_stories(data_dir: Path) -> list[HeardStory]:
+    """Stories heard lately; a brief doesn't hold anything older."""
+    age = datetime.timedelta(days=_KEEP_HEARD_DAYS)
+    since = (datetime.datetime.now(datetime.UTC) - age).isoformat(timespec="seconds")
+    return _read(data_dir, sqlalchemy.select(HeardStory).where(HeardStory.heard_at >= since))
+
+
 def saved_events(data_dir: Path, *, call_id: str) -> list[SavedEvent]:
     """One call's events in order, without the voice scores, which arrive ten times a second."""
     query = (
@@ -130,7 +159,8 @@ def _read[Row](data_dir: Path, query: sqlalchemy.Select[tuple[Row]]) -> list[Row
 
 
 def _engine(data_dir: Path) -> sqlalchemy.Engine:
-    engine = sqlalchemy.create_engine(f"sqlite:///{data_dir / 'calls.db'}")
+    # A logged error would otherwise quote what was said.
+    engine = sqlalchemy.create_engine(f"sqlite:///{data_dir / 'calls.db'}", hide_parameters=True)
 
     @sqlalchemy.event.listens_for(engine, "connect")
     def set_pragmas(connection: Any, record: object) -> None:

@@ -1,13 +1,22 @@
 """Builds and runs one call: listening, turn checks, LLM, voice."""
 
 import asyncio
+import datetime
 import logging
+import zoneinfo
 
+import sqlalchemy
 from fastapi import WebSocket
 from pipecat.audio.turn.smart_turn.base_smart_turn import SmartTurnParams
 from pipecat.audio.turn.smart_turn.local_smart_turn_v3 import LocalSmartTurnAnalyzerV3
 from pipecat.audio.vad.vad_analyzer import VADParams
-from pipecat.frames.frames import OutputTransportMessageUrgentFrame, TTSSpeakFrame
+from pipecat.frames.frames import (
+    EndFrame,
+    Frame,
+    LLMMessagesAppendFrame,
+    OutputTransportMessageUrgentFrame,
+    TTSSpeakFrame,
+)
 from pipecat.observers.user_bot_latency_observer import LatencyBreakdown, UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -25,12 +34,30 @@ from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 from pipecat.workers.runner import WorkerRunner
 
-from call_archie import config, events, memory, prompts, serializer, taps, turns
+from call_archie import config, events, library, memory, news, prompts, serializer, taps, tools, turns
 
 logger = logging.getLogger("call_archie.call")
 
 # How much audio per track is held before it is written to disk.
 _AUDIO_BUFFER_BYTES = memory.SAMPLE_RATE * 2 * 5
+# The brief is written on this clock, so "today" means the same on both.
+_TIMEZONE = zoneinfo.ZoneInfo("America/Chicago")
+
+
+async def _load_news(settings: config.Settings) -> tuple[library.Library | None, list[library.Story], bool]:
+    """The library, today's stories, and whether the news couldn't be read."""
+    if not settings.archie_database_url:
+        return None, [], True
+    try:
+        archive = library.Library(
+            database_url=settings.archie_database_url,
+            owner_emails=settings.owner_emails,
+            openai_key=settings.openai_key,
+        )
+        return archive, await asyncio.to_thread(archive.stories), False
+    except (sqlalchemy.exc.SQLAlchemyError, LookupError, ValueError) as error:
+        logger.warning("could not read the news: %s", type(error).__name__)
+        return None, [], True
 
 
 async def run(websocket: WebSocket, settings: config.Settings) -> None:
@@ -38,6 +65,22 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     call_events = events.Events()
     record = memory.CallRecord(settings.data_dir)
     rules = turns.TurnRules()
+    archive, stories, unavailable = await _load_news(settings)
+    heard = await asyncio.to_thread(memory.heard_stories, settings.data_dir)
+    desk = news.NewsDesk(
+        stories=stories,
+        heard=[news.Heard(headline=old.headline, source_ids=tuple(old.source_ids)) for old in heard],
+        call_events=call_events,
+        on_heard=lambda story: record.add_heard(headline=story.headline, source_ids=story.source_ids),
+    )
+    toolbox = tools.Toolbox(
+        desk=desk,
+        archive=archive,
+        anthropic_key=settings.anthropic_key,
+        model=settings.model,
+        call_events=call_events,
+    )
+    greeting = prompts.greeting(total=len(stories), unheard=len(stories) - len(desk.heard), unavailable=unavailable)
 
     transport = FastAPIWebsocketTransport(
         websocket=websocket,
@@ -53,10 +96,16 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
         api_key=settings.anthropic_key,
         settings=AnthropicLLMService.Settings(
             model=settings.model,
-            system_instruction=prompts.SYSTEM,
+            system_instruction=prompts.system(
+                headlines=[story.headline for story in stories],
+                heard=desk.heard,
+                today=datetime.datetime.now(_TIMEZONE).date(),
+            ),
             max_tokens=1024,
             effort="low",
             enable_prompt_caching=True,
+            # Pipecat runs only the last tool call of a reply and silently drops the others.
+            extra={"tool_choice": {"type": "auto", "disable_parallel_tool_use": True}},
         ),
     )
     tts = CartesiaTTSService(api_key=settings.cartesia_key, settings=CartesiaTTSService.Settings(voice=settings.voice))
@@ -65,7 +114,8 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
         params=SmartTurnParams(stop_secs=rules.unsure_silence_secs - rules.vad_stop_secs)
     )
     strategies = turns.strategies(analyzer=analyzer, rules=rules, call_events=call_events)
-    context = LLMContext([{"role": "user", "content": prompts.CALL_STARTED_NOTE}])
+    toolbox.register(llm)
+    context = LLMContext([{"role": "user", "content": prompts.CALL_STARTED_NOTE}], tools=toolbox.schemas())
     user_side, assistant_side = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
@@ -84,6 +134,9 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     )
 
     observer = taps.CallObserver(call_events)
+    # So a cough can't drop a story or a lookup the radio started.
+    [start] = strategies.start
+    start.is_working = observer.working
     latency = UserBotLatencyObserver()
     pipeline = Pipeline([transport.input(), stt, user_side, llm, tts, transport.output(), recorder, assistant_side])
     worker = PipelineWorker(
@@ -101,6 +154,24 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     outbox: asyncio.Queue[events.Event] = asyncio.Queue()
     call_events.listen(record.add_event)
     call_events.listen(outbox.put_nowait)
+    call_events.listen(desk.on_event)
+
+    queued: set[asyncio.Task] = set()
+
+    def queue(frame: Frame) -> None:
+        task = asyncio.create_task(worker.queue_frame(frame))
+        queued.add(task)
+        task.add_done_callback(queued.discard)
+
+    turn = user_side._user_turn_controller
+    radio = news.Radio(
+        desk,
+        busy=lambda: observer.busy() or turn._user_turn,
+        tell=lambda note: queue(LLMMessagesAppendFrame(messages=[{"role": "user", "content": note}], run_llm=True)),
+        say=lambda line: queue(TTSSpeakFrame(line, append_to_context=True)),
+        hang_up=lambda: queue(EndFrame()),
+    )
+    call_events.listen(radio.on_event)
 
     async def send_events() -> None:
         while True:
@@ -138,13 +209,16 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
 
     @transport.event_handler("on_client_connected")
     async def on_connected(transport_: object, client: object) -> None:
+        nonlocal show
         call_events.emit(events.Kind.CALL_STARTED, call_id=record.id, model=settings.model)
-        await worker.queue_frame(TTSSpeakFrame(prompts.GREETING, append_to_context=True))
+        await worker.queue_frame(TTSSpeakFrame(greeting, append_to_context=True))
+        show = asyncio.create_task(radio.run())
 
     @transport.event_handler("on_client_disconnected")
     async def on_disconnected(transport_: object, client: object) -> None:
         await worker.cancel()
 
+    show: asyncio.Task | None = None
     sender = asyncio.create_task(send_events())
     time_limit = asyncio.get_running_loop().call_later(
         config.MAX_CALL_SECS, lambda: asyncio.ensure_future(worker.cancel(reason="time limit"))
@@ -156,6 +230,10 @@ async def run(websocket: WebSocket, settings: config.Settings) -> None:
     finally:
         time_limit.cancel()
         sender.cancel()
+        if show:
+            show.cancel()
+        if archive:
+            archive.close()
         call_events.emit(events.Kind.CALL_ENDED)
         await asyncio.sleep(0)
         await asyncio.to_thread(memory.delete_old_recordings, settings.data_dir)

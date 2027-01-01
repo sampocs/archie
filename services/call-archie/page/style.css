@@ -70,6 +70,7 @@ del { color: var(--miss); }
 .bar.you { background: var(--chrome); }
 .bar.archie { background: var(--archie); }
 .bar.llm { background: var(--llm); }
+.bar.tool { background: var(--llm); }
 .bar.wait { color: var(--warn);
   background: repeating-linear-gradient(135deg, var(--warn-soft) 0 6px, transparent 6px 10px); }
 .chip { top: 4px; height: 24px; line-height: 24px; border-radius: 7px; padding: 0 6px; font-size: .8rem;

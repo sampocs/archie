@@ -81,6 +81,11 @@ export default defineRailway(() => {
       CALL_ARCHIE_PASSCODE: preserve(),
       CALL_ARCHIE_ENABLED: preserve(),
       CALL_ARCHIE_DATA: "/data",
+      // Archie's database, as the account that can only read what a call needs.
+      ARCHIE_DATABASE_URL:
+        "postgresql://${{Postgres.PGDATABASE}}_call_archie:${{archie.CALL_ARCHIE_DB_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/${{Postgres.PGDATABASE}}",
+      OWNER_EMAILS: "${{archie.OWNER_EMAILS}}",
+      OPENAI_API_KEY: "${{archie.OPENAI_API_KEY}}",
     },
   });
 

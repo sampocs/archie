@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     anthropic_key: str = Field(default="", validation_alias="ANTHROPIC_API_KEY")
     deepgram_key: str = Field(default="", validation_alias="DEEPGRAM_API_KEY")
     cartesia_key: str = Field(default="", validation_alias="CARTESIA_API_KEY")
+    # Archie's database, as its read-only account; unset, there is no news and no library.
+    archie_database_url: str = Field(default="", validation_alias="ARCHIE_DATABASE_URL")
+    owner_emails: str = Field(default="", validation_alias="OWNER_EMAILS")
+    openai_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
 
 
 def get_settings() -> Settings:

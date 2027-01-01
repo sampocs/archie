@@ -256,7 +256,7 @@ video.code(
     focus_at=at("same", "If they don't"),
 )
 video.code(
-    lines(path=PROMPTS, first=28, last=38),
+    lines(path=PROMPTS, first=29, last=38),
     file="prompts.py",
     label="Decision 3 · Web search",
     show=start("guard") - 0.3,

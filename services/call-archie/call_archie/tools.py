@@ -118,6 +118,11 @@ class Toolbox:
             started = time.monotonic()
             try:
                 result = await asyncio.wait_for(handler(arguments), _LOOKUP_SECS)
+            except asyncio.CancelledError:
+                # The caller spoke, or the call ended, before it was done.
+                secs = round(time.monotonic() - started, 2)
+                self._events.emit(events.Kind.TOOL_DROPPED, name=name, secs=secs)
+                raise
             except TimeoutError:
                 result = {"error": "The lookup took too long."}
             except (sqlalchemy.exc.SQLAlchemyError, httpx.HTTPError, anthropic.AnthropicError, LookupError) as error:

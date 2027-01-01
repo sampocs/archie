@@ -45,6 +45,11 @@ function yourTurn(call, t) {
   return call.you;
 }
 
+// A lookup or a reply can outlast the words said about it, so the turn it belongs to runs on until then.
+function extend(item, t) {
+  if (item) item.until = t;
+}
+
 // The words can arrive after you have gone quiet, when the bar is already closed.
 function labelYou(call, text) {
   const bar = call.open.You ?? call.bars.findLast((each) => each.lane === "You");
@@ -117,7 +122,18 @@ const HANDLERS = {
     openBar(call, "LLM", t, "llm", "LLM");
     // The last reply is over, so nothing written from here on belongs to it.
     if (!call.open.Archie) call.archie = null;
+    if (call.answered?.lookedUp) {
+      call.answered.lookedUp = false;
+      call.answered.awaiting = true;
+    }
     call.state = "Thinking";
+  },
+  llm_dropped(call, t) {
+    // Before its mark, a first reply is to the turn still in progress, not to the last finished one.
+    const toFinishedTurn = !call.open.LLM || call.answered?.awaiting;
+    closeBar(call, "LLM", t);
+    call.chips.push({ lane: "LLM", t, kind: "no", label: "dropped" });
+    if (toFinishedTurn) extend(call.answered, t);
   },
   turn_mark(call, t, { mark }) {
     closeBar(call, "LLM", t);
@@ -137,6 +153,8 @@ const HANDLERS = {
   story(call, t, { number, total, by }) {
     const label = by === "radio" ? `story ${number} of ${total}` : `story ${number} asked`;
     call.chips.push({ lane: "News", t, kind: "ok", label });
+    // Nobody asked for this one, so what happens to it isn't part of the last turn.
+    if (by === "radio") call.answered = null;
   },
   story_heard(call, t) {
     call.chips.push({ lane: "News", t, kind: "ok", label: "heard" });
@@ -144,18 +162,34 @@ const HANDLERS = {
   prepared(call, t) {
     call.chips.push({ lane: "News", t, kind: "ok", label: "prepared" });
   },
-  tool_call(call, t, { name }) {
-    openBar(call, "Tools", t, "tool", name);
-    const by = call.you || call.answered;
-    if (by && !by.tags.includes(name)) by.tags.push(name);
+  tool_call(call, t, { name, query, number }) {
+    const about = query ?? number;
+    const bar = openBar(call, "Tools", t, "tool", about === undefined ? name : `${name}: ${about}`);
+    // Not `call.you`: only a finished turn gets a lookup, so that would be a cough or the start of the next turn.
+    bar.by = call.answered;
+    bar.tagged = Boolean(bar.by) && !bar.by.tags.includes(name);
+    if (bar.tagged) bar.by.tags.push(name);
+    extend(bar.by, t);
     call.state = "Looking it up";
   },
-  tool_result(call, t, { ok, secs }) {
+  tool_result(call, t, { name, ok, secs }) {
     const bar = call.open.Tools;
     if (!bar) return;
     // Most lookups take milliseconds, too short to see as a bar.
-    call.chips.push({ lane: "Tools", t, kind: ok ? "ok" : "no", label: `${bar.label} ${ok ? "" : "failed "}${secs.toFixed(1)} s` });
+    call.chips.push({ lane: "Tools", t, kind: ok ? "ok" : "no", label: `${name} ${ok ? "" : "failed "}${secs.toFixed(1)} s` });
     closeBar(call, "Tools", t);
+    if (bar.by) bar.by.lookedUp = true;
+    extend(bar.by, t);
+  },
+  tool_dropped(call, t, { name }) {
+    const bar = call.open.Tools;
+    if (!bar) return;
+    call.chips.push({ lane: "Tools", t, kind: "no", label: `${name} dropped` });
+    closeBar(call, "Tools", t);
+    // The name stays if an earlier lookup in the same turn did finish.
+    if (bar.tagged) bar.by.tags.splice(bar.by.tags.indexOf(name), 1);
+    bar.by?.tags.push(`${name} dropped`);
+    extend(bar.by, t);
   },
   latency(call, t, data) {
     call.replies.push(data);
@@ -165,7 +199,11 @@ const HANDLERS = {
     call.archie = { who: "archie", start: t, end: null, text: call.early.join(" "), lost: "" };
     call.early = [];
     call.items.push(call.archie);
-    if (call.answered && !call.answered.reply) call.answered.reply = call.archie;
+    // After a lookup, "let me look that up" is followed by the answer itself.
+    if (call.answered && (!call.answered.reply || call.answered.awaiting)) {
+      call.answered.reply = call.archie;
+      call.answered.awaiting = false;
+    }
     openBar(call, "Archie", t, "archie", call.archie.text);
     call.state = "Archie is speaking";
   },
@@ -179,13 +217,18 @@ const HANDLERS = {
     if (call.archie) call.archie.text = text;
   },
   never_spoken(call, t, { text }) {
-    // A reply can be dropped before any of it plays.
-    if (!call.archie) call.items.push({ who: "archie", start: t, end: t, text: "", lost: text });
-    else call.archie.lost = text;
+    const words = text.split(" ").length;
+    call.chips.push({ lane: "Archie", t, kind: "no", label: `${words} ${words === 1 ? "word" : "words"} dropped` });
+    if (call.archie) {
+      call.archie.lost = text;
+      return;
+    }
+    // A reply can be dropped before any of it plays. It came before whatever you are saying now.
+    const at = call.you ? call.items.lastIndexOf(call.you) : call.items.length;
+    call.items.splice(at, 0, { who: "archie", start: t, end: t, text: "", lost: text });
+    extend(call.answered, t);
   },
   interruption(call, t) {
-    // A lookup that is cut off never reports back.
-    closeBar(call, "Tools", t);
     const by = call.you || call.answered;
     if (by && !by.tags.includes("interrupted Archie")) by.tags.push("interrupted Archie");
   },

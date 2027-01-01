@@ -36,8 +36,9 @@ account that `archie` creates on start when `CALL_ARCHIE_DB_PASSWORD` is set.
 | `OPENAI_API_KEY` | embeds library searches; unset, they match words only |
 
 The page shows each call live from the same events that are saved: the conversation, a timeline of the last ten seconds,
-time per stage and every event. Picking one of your turns replays its audio. `page/fold.js` turns events into what is
-shown and `page/view.js` draws it.
+time per stage and every event. When you interrupt, it shows what was thrown away: the words Archie never said, and any
+lookup or reply it was still working on. Picking one of your turns replays its audio. `page/fold.js` turns events into
+what is shown and `page/view.js` draws it.
 
 Calls are saved as events in `calls.db` and audio as MP3, deleted after 30 days. Signed in, `/calls` lists the latest
 calls, `/calls/<id>` gives one call's events and `/calls/<id>/audio?start=&end=` a stretch of its recording.

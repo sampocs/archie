@@ -13,9 +13,9 @@ function el(tag, className, text) {
 // A space that doesn't break, so a time never wraps away from its unit.
 const secs = (value) => `${value.toFixed(2)}\u00a0s`;
 
-// The stretch of the call that is this turn: what you said, through the end of Archie's reply.
+// The stretch of the call that is this turn: what you said, through the end of Archie's reply or what was dropped.
 function turnRange(call, item) {
-  const end = item.reply ? item.reply.end ?? call.now : item.end;
+  const end = Math.max(item.end, item.until ?? 0, item.reply ? item.reply.end ?? call.now : 0);
   return [Math.max(0, item.start - 0.5), end + 0.5];
 }
 

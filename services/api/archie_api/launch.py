@@ -27,11 +27,12 @@ _logger = logging.get_logger(logging.LoggerName.API, "launch")
 
 
 def main() -> None:
-    """Prepare the database (schema, read-only account, search index), start both processes, exit when either does."""
+    """Prepare the database (schema, read-only accounts, search index), start both processes, exit when either does."""
     logging.configure()
     database_url = config.get_settings().require_database_url()
     migrate.upgrade(database_url)
     _ensure_read_role(database_url)
+    _ensure_call_archie_role(database_url)
     _queue_unindexed_items(database_url)
 
     port = os.environ.get("PORT", _DEFAULT_PORT)
@@ -76,6 +77,22 @@ def _ensure_read_role(database_url: str) -> None:
         return
 
     _logger.info("Read-only database account is ready")
+
+
+def _ensure_call_archie_role(database_url: str) -> None:
+    """Set up Call Archie's read-only account when its password is set; a failure is logged, never raised."""
+    password = config.get_settings().call_archie_db_password
+    if not password:
+        return
+
+    try:
+        read_role.ensure_call_archie_role(database_url, password=password)
+    except psycopg.Error:
+        # Only the voice service uses it, so it must never keep the app from starting.
+        _logger.exception("Could not set up Call Archie's database account; starting anyway")
+        return
+
+    _logger.info("Call Archie's database account is ready")
 
 
 def _queue_unindexed_items(database_url: str) -> None:
